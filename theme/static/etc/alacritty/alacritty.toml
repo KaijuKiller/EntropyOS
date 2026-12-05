@@ -1,0 +1,3 @@
+# Entropy_OS system-wide Alacritty config. ~/.config/alacritty/alacritty.toml overrides it.
+[general]
+import = ["/usr/share/entropy/theme/alacritty/entropy.toml"]

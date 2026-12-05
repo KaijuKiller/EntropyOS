@@ -1,0 +1,99 @@
+# Maintainer: Entropy_OS
+#
+# The Entropy_OS desktop session: the compiled Pinnacle config, the niri
+# fallback config, session launchers, the (stand-in) step menu and the
+# background services both sessions share.
+
+pkgname=entropy-session
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Entropy_OS desktop session (Pinnacle, with niri as fallback)"
+arch=('x86_64')
+url="https://github.com/KaijuKiller/EntropyOS"
+license=('GPL-3.0-or-later')
+depends=(
+  'entropy-pinnacle'
+  'entropy-theme'
+  'gcc-libs'
+  'glibc'
+  'libxkbcommon'
+  # fallback session
+  'niri'
+  'xwayland-satellite'
+  # apps and tools the binds and menu use
+  'alacritty'
+  'brightnessctl'
+  'fuzzel'
+  'grim'
+  'playerctl'
+  'slurp'
+  'wl-clipboard'
+  'xdg-utils'
+  # background services
+  'mako'
+  'polkit-gnome'
+  'swaybg'
+  'swayidle'
+  'swaylock'
+  # audio and portals
+  'pipewire-pulse'
+  'wireplumber'
+  'xdg-desktop-portal-gnome'
+  'xdg-desktop-portal-gtk'
+  'xdg-desktop-portal-wlr'
+)
+makedepends=('cargo' 'git' 'protobuf' 'python')
+checkdepends=('niri')
+optdepends=('networkmanager: network name in the step menu')
+options=('!lto' '!debug')
+
+_repo="${ENTROPY_REPO:-$startdir/../..}"
+
+prepare() {
+  # Copy what we need, keeping the layout the config's #[path] expects.
+  mkdir -p "$srcdir/repo/theme"
+  cp -r "$_repo/config" "$_repo/session" "$srcdir/repo/"
+  cp -r "$_repo/theme/generated" "$srcdir/repo/theme/"
+  rm -rf "$srcdir/repo/config/pinnacle/target"
+
+  cd "$srcdir/repo/config/pinnacle"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$srcdir/repo/config/pinnacle"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+check() {
+  niri validate --config "$srcdir/repo/theme/generated/niri/config.kdl"
+}
+
+package() {
+  local r="$srcdir/repo"
+
+  install -Dm755 "$r/config/pinnacle/target/release/entropy-pinnacle-config" \
+                 "$pkgdir/usr/lib/entropy/entropy-pinnacle-config"
+  install -Dm644 "$r/config/pinnacle/pinnacle.toml" "$pkgdir/usr/share/entropy/pinnacle/pinnacle.toml"
+  install -Dm644 "$r/theme/generated/niri/config.kdl" "$pkgdir/usr/share/entropy/niri/config.kdl"
+
+  install -Dm755 -t "$pkgdir/usr/bin" "$r"/session/bin/*
+
+  # Sessions: the standard location for any display manager, plus a directory
+  # holding only ours for the Entropy greeter.
+  install -Dm644 -t "$pkgdir/usr/share/wayland-sessions" "$r"/session/wayland-sessions/*.desktop
+  install -Dm644 -t "$pkgdir/usr/share/entropy/sessions" "$r"/session/wayland-sessions/*.desktop
+
+  # Shared background services, started with any Entropy session.
+  local units="$pkgdir/usr/lib/systemd/user"
+  install -Dm644 -t "$units" "$r"/session/systemd/*.service "$r/theme/generated/session/entropy-wallpaper.service"
+  install -dm755 "$units/graphical-session.target.wants"
+  local unit
+  for unit in "$units"/*.service; do
+    ln -s "../$(basename "$unit")" "$units/graphical-session.target.wants/$(basename "$unit")"
+  done
+
+  install -Dm644 "$r/session/environment.d/50-entropy.conf" "$pkgdir/usr/lib/environment.d/50-entropy.conf"
+}

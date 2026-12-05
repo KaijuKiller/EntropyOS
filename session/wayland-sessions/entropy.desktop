@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Entropy
+Comment=The Entropy_OS desktop (Pinnacle)
+Exec=entropy-session
+Type=Application
+DesktopNames=pinnacle

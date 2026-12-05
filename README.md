@@ -22,21 +22,53 @@ top step shows the usual taskbar information.
 ## Layout
 
 ```
-entropy-os/
+entropyos/
 ├── theme/
 │   ├── palette.toml          # ← every color in the OS comes from here
 │   ├── generate.py           # renders templates/ → generated/
 │   ├── templates/            # *.tmpl files, one per target app
-│   └── generated/            # output (committed, checked in CI with --check)
-├── packages/
-│   └── entropy-pinnacle/     # PKGBUILD: Pinnacle pinned to an exact commit
+│   ├── generated/            # output (committed, checked with --check)
+│   └── static/               # theme files that need no palette values
+├── config/
+│   └── pinnacle/             # the desktop, as a Rust Pinnacle config client
+├── session/                  # launchers, step menu stand-in, user services
+├── greeter/                  # greetd + tuigreet login screen
+├── packages/                 # one PKGBUILD per Entropy package
 ├── scripts/
-│   └── build-package.sh      # build any package in a clean Arch container
+│   ├── build-package.sh      # build a package in a clean Arch container
+│   └── in-arch.sh            # run any command in a throwaway Arch container
+├── docs/
+│   └── keybindings.md
 └── out/                      # build output (not committed)
 ```
 
-Coming in later phases: `stepmenu/`, `config/pinnacle/`, `config/niri/`,
-`packages/entropy-{branding,theme,desktop,calamares-config,keyring}/`, `iso/`, `ci/`.
+## Packages
+
+| Package | Contents |
+|---|---|
+| `entropy-pinnacle` | Pinnacle compositor, pinned to an exact upstream commit |
+| `entropy-theme` | Palette-generated configs: GTK, Qt, Alacritty, fuzzel, mako, swaylock, console colors, dconf defaults, `/etc/skel` |
+| `entropy-session` | Compiled Pinnacle config, niri fallback config, session launchers, step menu stand-in, shared background services |
+| `entropy-greeter` | greetd + tuigreet login screen (lists only Entropy sessions), themed console palette |
+
+Build order matters, because later packages depend on earlier ones:
+`entropy-pinnacle` → `entropy-theme` → `entropy-session` → `entropy-greeter`.
+`build-package.sh` makes packages already in `out/packages/` available to the next build.
+
+## How a session starts
+
+1. greetd shows tuigreet on tty1, offering **Entropy** and **Entropy (fallback)**.
+2. `entropy-session` sets `PINNACLE_CONFIG_DIR` (to `~/.config/pinnacle` if the user
+   made one, otherwise `/usr/share/entropy/pinnacle`) and `ENTROPY_SESSION`, then runs
+   `pinnacle-session`. The fallback does the same for niri with `NIRI_CONFIG`.
+3. Pinnacle runs `/usr/lib/entropy/entropy-pinnacle-config`, which sets up binds,
+   layouts, workspaces, NeXT-style titlebars and input.
+4. Reaching `graphical-session.target` starts the shared user services:
+   wallpaper (swaybg), notifications (mako), idle lock (swayidle) and the polkit agent.
+   They only run when `ENTROPY_SESSION` is set, so other desktops on the same machine
+   are unaffected.
+
+Key bindings: [docs/keybindings.md](docs/keybindings.md).
 
 ## Theme
 
@@ -53,14 +85,19 @@ Currently generated:
 | File | Used by |
 |---|---|
 | `rust/palette.rs` | Pinnacle config and step menu (shared Rust constants) |
-| `niri/theme.kdl` | niri fallback session |
-| `gtk/gtk.css` | GTK 4 / libadwaita, GTK 3 via adw-gtk3 |
-| `qt/entropy.conf` | qt5ct / qt6ct color scheme |
-| `alacritty/entropy.toml` | Default terminal |
+| `niri/config.kdl` | The complete niri fallback config |
+| `gtk/gtk.css`, `skel/gtk-settings.ini`, `dconf/00-entropy` | GTK 3/4 and libadwaita |
+| `qt/entropy.conf`, `skel/qt6ct.conf` | qt5ct / qt6ct |
+| `alacritty/entropy.toml` | Terminal |
+| `fuzzel/fuzzel.ini` | App launcher and step menu stand-in |
+| `mako/config` | Notifications |
+| `swaylock/config` | Lock screen |
+| `vt/vtrgb` | Console and login screen colors |
+| `session/entropy-wallpaper.service` | Wallpaper color |
 | `preview.html` | Your eyes |
 
 Template syntax: `{{ red.primary }}` → `#d41f2f`; filters `nohash`, `rgb`,
-`rgbf` (0–1 floats) and `argb` (Qt format). To theme a new app, add a `.tmpl`
+`rgbf` (0–1 floats), `argb` (Qt format) and `r`/`g`/`b` (one decimal channel). To theme a new app, add a `.tmpl`
 file under `theme/templates/` and rerun the generator.
 
 ## Building packages
@@ -68,8 +105,13 @@ file under `theme/templates/` and rerun the generator.
 On any Linux machine with Docker or Podman:
 
 ```sh
-scripts/build-package.sh entropy-pinnacle
+for p in entropy-pinnacle entropy-theme entropy-session entropy-greeter; do
+  scripts/build-package.sh "$p"
+done
 ```
+
+Behind an HTTPS proxy, set `EXTRA_CA`, `CONTAINER_NET=host` and optionally
+`ARCH_MIRROR` (see the top of the script).
 
 On an Arch machine you can also just run `makepkg -si` in `packages/<name>/`.
 
@@ -79,8 +121,9 @@ On an Arch machine you can also just run `makepkg -si` in `packages/<name>/`.
 2. Get the commit for the new tag:
    `git ls-remote https://github.com/pinnacle-comp/pinnacle "refs/tags/vX.Y.Z^{}"`
 3. Update `pkgver` and `_commit` in the PKGBUILD and reset `pkgrel=1`.
-4. Bump `pinnacle-api` in the Entropy Pinnacle config to match. A broken API
-   shows up as a compile error here, not on a user's desktop.
+4. Update the `rev` in `config/pinnacle/Cargo.toml` to the same commit and run
+   `cargo update` there. A broken API shows up as a compile error here, not on a
+   user's desktop.
 5. Build, test in a VM, publish to `testing`, then promote to `stable`.
 
 Upstream promises the compositor will keep accepting configs built against API
@@ -90,7 +133,7 @@ update don't have to land on the same day.
 ## Roadmap
 
 - [x] **Phase 1, foundation:** layout, palette and generator, pinned Pinnacle package, container build script
-- [ ] **Phase 2, desktop:** Pinnacle Rust config (binds, layouts, right-click hook), niri config, GTK/Qt/icons/cursor, greetd
+- [x] **Phase 2, desktop:** Pinnacle Rust config (binds, layouts, titlebars, Super+right-click hook), niri config, GTK/Qt/icons/cursor, launcher, notifications, lock screen, greetd
 - [ ] **Phase 3, step menu:** status step, submenus, Pinnacle adapter, niri adapter, tear-off menus
 - [ ] **Phase 4, distribution:** branding, meta-package, Calamares config (systemd-boot and btrfs), archiso profile, CI
 - [ ] **Phase 5, polish:** Plymouth, greeter theme, installer slideshow, wallpapers

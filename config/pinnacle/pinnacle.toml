@@ -1,0 +1,5 @@
+# Entropy_OS system-wide Pinnacle config.
+#
+# entropy-session points PINNACLE_CONFIG_DIR here unless the user has their own
+# ~/.config/pinnacle/pinnacle.toml, in which case theirs wins.
+run = ["/usr/lib/entropy/entropy-pinnacle-config"]

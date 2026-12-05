@@ -1,0 +1,71 @@
+# Maintainer: Entropy_OS
+#
+# The red-and-black Entropy_OS look for GTK, Qt, the terminal, launcher,
+# notifications, lock screen and console. Everything is generated from
+# theme/palette.toml; this package only installs the results.
+
+pkgname=entropy-theme
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Entropy_OS theme: palette-generated configs for GTK, Qt, terminal, launcher and more"
+arch=('any')
+url="https://github.com/KaijuKiller/EntropyOS"
+license=('GPL-3.0-or-later')
+depends=(
+  'adw-gtk-theme'
+  'adwaita-cursors'
+  'dconf'
+  'inter-font'
+  'noto-fonts'
+  'noto-fonts-emoji'
+  'papirus-icon-theme'
+  'qt5ct'
+  'qt6ct'
+  'ttf-jetbrains-mono'
+)
+makedepends=('python')
+install=entropy-theme.install
+
+_repo="${ENTROPY_REPO:-$startdir/../..}"
+
+build() {
+  # Refuse to package stale generated files.
+  python "$_repo/theme/generate.py" --check
+}
+
+package() {
+  local g="$_repo/theme/generated" s="$_repo/theme/static"
+  local share="$pkgdir/usr/share/entropy/theme"
+
+  install -Dm644 "$_repo/theme/palette.toml"  "$share/palette.toml"
+  install -Dm644 "$g/gtk/gtk.css"             "$share/gtk/gtk.css"
+  install -Dm644 "$g/qt/entropy.conf"         "$share/qt/entropy.conf"
+  install -Dm644 "$g/alacritty/entropy.toml"  "$share/alacritty/entropy.toml"
+  install -Dm644 "$g/mako/config"             "$share/mako/config"
+  install -Dm644 "$g/vt/vtrgb"                "$share/vt/vtrgb"
+
+  # Qt color scheme where qt5ct/qt6ct list them.
+  install -Dm644 "$g/qt/entropy.conf" "$pkgdir/usr/share/qt6ct/colors/entropy.conf"
+  install -Dm644 "$g/qt/entropy.conf" "$pkgdir/usr/share/qt5ct/colors/entropy.conf"
+
+  # System-wide defaults that per-user configs override.
+  install -Dm644 "$g/fuzzel/fuzzel.ini"            "$pkgdir/etc/xdg/fuzzel/fuzzel.ini"
+  install -Dm644 "$g/swaylock/config"              "$pkgdir/etc/swaylock/config"
+  install -Dm644 "$s/etc/alacritty/alacritty.toml" "$pkgdir/etc/alacritty/alacritty.toml"
+
+  # GTK/libadwaita defaults via dconf (applied by `dconf update` in the install script).
+  install -Dm644 "$g/dconf/00-entropy" "$pkgdir/etc/dconf/db/local.d/00-entropy"
+  install -Dm644 /dev/stdin "$pkgdir/etc/dconf/profile/user" <<'PROFILE'
+user-db:user
+system-db:local
+PROFILE
+
+  # New users start themed; their copies of these files are theirs to edit.
+  local skel="$pkgdir/etc/skel/.config"
+  install -Dm644 "$g/skel/gtk-settings.ini"           "$skel/gtk-3.0/settings.ini"
+  install -Dm644 "$g/skel/gtk-settings.ini"           "$skel/gtk-4.0/settings.ini"
+  install -Dm644 "$s/skel/.config/gtk-3.0/gtk.css"    "$skel/gtk-3.0/gtk.css"
+  install -Dm644 "$s/skel/.config/gtk-4.0/gtk.css"    "$skel/gtk-4.0/gtk.css"
+  install -Dm644 "$g/skel/qt6ct.conf"                 "$skel/qt6ct/qt6ct.conf"
+  install -Dm644 "$g/skel/qt6ct.conf"                 "$skel/qt5ct/qt5ct.conf"
+}

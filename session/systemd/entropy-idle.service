@@ -1,0 +1,12 @@
+[Unit]
+Description=Entropy_OS idle handling (lock after 10 minutes and before sleep)
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=ENTROPY_SESSION
+
+[Service]
+ExecStart=/usr/bin/swayidle -w timeout 600 'swaylock -f' before-sleep 'swaylock -f'
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

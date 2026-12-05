@@ -1,0 +1,57 @@
+# Entropy_OS key bindings
+
+`Super` is the Windows/Command key. When Pinnacle runs nested inside another
+desktop (for testing), `Alt` replaces `Super`.
+
+Both sessions share these bindings where niri has an equivalent. Press
+`Super+S` in either session for an on-screen list.
+
+## Everyday
+
+| Keys | Pinnacle (main) | niri (fallback) |
+|---|---|---|
+| `Super+Space` | Step menu | Step menu |
+| `Super+right-click` | Step menu | (not available) |
+| `Super+Return` | Terminal (Alacritty) | same |
+| `Super+D` | App launcher (fuzzel) | same |
+| `Super+Q` | Close window | same |
+| `Super+Escape` | Lock screen | same |
+| `Super+S` | Show all bindings | same |
+| `Print` | Screenshot a region to the clipboard | Interactive screenshot |
+| `Shift+Print` | Screenshot the screen to `~/Pictures/Screenshots` | same |
+
+## Windows
+
+| Keys | Pinnacle (main) | niri (fallback) |
+|---|---|---|
+| `Super+H/J/K/L` or arrows | Focus left/down/up/right | Focus column / window |
+| `Super+Shift+H/J/K/L` or arrows | Swap with the window in that direction | Move column / window |
+| `Super+F` | Fullscreen | same |
+| `Super+M` | Maximize | Maximize column |
+| `Super+Ctrl+Space` | Toggle floating | same |
+| `Super+left-drag` | Move window | same (built in) |
+| `Super+Shift+left-drag` | Resize window | `Super+right-drag` (built in) |
+| `Super+.` / `Super+,` | Next / previous layout | Cycle column width / center column |
+| `Super+O` | — | Overview |
+
+Pinnacle layouts, in cycle order: master left, master right, dwindle, columns,
+rows, corner, floating.
+
+## Workspaces
+
+| Keys | Pinnacle (main) | niri (fallback) |
+|---|---|---|
+| `Super+1…9` | Go to workspace | same |
+| `Super+Shift+1…9` | Move window to workspace | Move column to workspace |
+| `Super+Ctrl+1…9` | Also show that workspace (tags can combine) | — |
+
+## Session
+
+| Keys | Action |
+|---|---|
+| `Super+Shift+Q` | Log out (asks first) |
+| `Super+Ctrl+Shift+Q` | Log out immediately |
+| `Super+Ctrl+R` | Reload the Pinnacle config |
+
+Media, volume and brightness keys work in both sessions, including on the
+lock screen.

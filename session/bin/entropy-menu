@@ -1,0 +1,66 @@
+#!/bin/sh
+# Entropy_OS step menu — stand-in until the real one (Phase 3) is installed.
+#
+# Same shape as the final design: the top line shows what a taskbar would
+# (time, date, battery, network, volume) and the steps below open submenus.
+# If entropy-stepmenu is installed, this just hands over to it.
+if command -v entropy-stepmenu >/dev/null 2>&1; then
+    exec entropy-stepmenu "$@"
+fi
+
+status() {
+    line="$(date '+%H:%M  %a %d %b')"
+    for bat in /sys/class/power_supply/BAT*; do
+        [ -r "$bat/capacity" ] || continue
+        cap="$(cat "$bat/capacity")"
+        state="$(cat "$bat/status" 2>/dev/null)"
+        [ "$state" = "Charging" ] && cap="$cap%+" || cap="$cap%"
+        line="$line  ·  bat $cap"
+        break
+    done
+    if command -v nmcli >/dev/null 2>&1; then
+        net="$(nmcli -t -f NAME connection show --active 2>/dev/null | grep -v '^lo$' | head -n1)"
+        line="$line  ·  ${net:-offline}"
+    fi
+    if command -v wpctl >/dev/null 2>&1; then
+        vol="$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '{ v = int($2 * 100 + 0.5); m = ($3 ~ /MUTED/) ? " muted" : ""; print "vol " v "%" m }')"
+        [ -n "$vol" ] && line="$line  ·  $vol"
+    fi
+    printf '%s' "$line"
+}
+
+menu() {
+    # $1 = prompt, stdin = items
+    fuzzel --dmenu --prompt "$1  " --width 46 --lines "${2:-8}" 2>/dev/null
+}
+
+confirm() {
+    [ "$(printf 'No\nYes, %s\n' "$1" | menu "$1?" 2)" = "Yes, $1" ]
+}
+
+log_out() {
+    case "$ENTROPY_SESSION" in
+        niri) niri msg action quit --skip-confirmation ;;
+        *)    loginctl terminate-session "${XDG_SESSION_ID:-self}" ;;
+    esac
+}
+
+session_menu() {
+    choice="$(printf 'Lock\nLog out\nSuspend\nReboot\nPower off\n' | menu 'Session' 5)"
+    case "$choice" in
+        Lock)      swaylock ;;
+        "Log out") confirm "log out" && log_out ;;
+        Suspend)   systemctl suspend ;;
+        Reboot)    confirm "reboot" && systemctl reboot ;;
+        "Power off") confirm "power off" && systemctl poweroff ;;
+    esac
+}
+
+choice="$(printf 'Applications  ›\nTerminal\nFiles\nScreenshot\nSession  ›\n' | menu "$(status)" 5)"
+case "$choice" in
+    Applications*) exec fuzzel ;;
+    Terminal)      exec alacritty ;;
+    Files)         exec xdg-open "$HOME" ;;
+    Screenshot)    sleep 0.2; grim -g "$(slurp -d)" - | wl-copy --type image/png ;;
+    Session*)      session_menu ;;
+esac

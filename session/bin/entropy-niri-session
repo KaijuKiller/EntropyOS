@@ -1,0 +1,10 @@
+#!/bin/sh
+# Start the Entropy_OS fallback desktop on niri.
+user_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/niri/config.kdl"
+if [ -f "$user_cfg" ]; then
+    export NIRI_CONFIG="$user_cfg"
+else
+    export NIRI_CONFIG=/usr/share/entropy/niri/config.kdl
+fi
+export ENTROPY_SESSION=niri
+exec niri-session "$@"

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Entropy (fallback)
+Comment=The Entropy_OS desktop on niri, for when the main session has a problem
+Exec=entropy-niri-session
+Type=Application
+DesktopNames=niri

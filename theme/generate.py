@@ -11,6 +11,7 @@ Template syntax (files under theme/templates/, ending in .tmpl):
     {{ red.primary | rgb }}      -> 212, 31, 47
     {{ red.primary | rgbf }}     -> 0.831, 0.122, 0.184
     {{ red.primary | argb }}     -> #ffd41f2f   (Qt color scheme format)
+    {{ red.primary | r }}        -> 212         (also g, b: one decimal channel)
     {{ ui.gaps }}                -> 6           (non-color values print as-is)
 
 The output path mirrors the template path, minus ".tmpl".
@@ -42,6 +43,9 @@ FILTERS = {
     "rgb": lambda v: ", ".join(str(c) for c in _rgb(v)),
     "rgbf": lambda v: ", ".join(f"{c / 255:.3f}" for c in _rgb(v)),
     "argb": lambda v: "#ff" + v[1:].lower(),
+    "r": lambda v: str(_rgb(v)[0]),
+    "g": lambda v: str(_rgb(v)[1]),
+    "b": lambda v: str(_rgb(v)[2]),
 }
 
 
