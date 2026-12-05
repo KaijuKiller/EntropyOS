@@ -37,6 +37,8 @@ entropyos/
 ├── scripts/
 │   ├── build-package.sh      # build a package in a clean Arch container
 │   └── in-arch.sh            # run any command in a throwaway Arch container
+├── tests/
+│   └── live-session.sh       # run the real desktop headless and screenshot it
 ├── docs/
 │   └── keybindings.md
 └── out/                      # build output (not committed)
@@ -112,6 +114,16 @@ done
 
 Behind an HTTPS proxy, set `EXTRA_CA`, `CONTAINER_NET=host` and optionally
 `ARCH_MIRROR` (see the top of the script).
+
+### Smoke test
+
+With all packages built, this installs them in a fresh Arch container, runs
+Pinnacle with the Entropy config nested in a headless compositor, opens a few
+windows and the step menu, and saves screenshots to `out/test/`:
+
+```sh
+scripts/in-arch.sh "bash /repo/tests/live-session.sh"
+```
 
 On an Arch machine you can also just run `makepkg -si` in `packages/<name>/`.
 
