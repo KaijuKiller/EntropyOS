@@ -16,8 +16,8 @@ top step shows the usual taskbar information.
 | Installer | **Calamares** | systemd-boot, btrfs layout, Entropy branding |
 | Boot | **systemd-boot** + Plymouth | Plymouth does the branded splash |
 | Filesystem | **btrfs** + snapper + snap-pac | Snapshot before every update. systemd-boot can't boot snapshots, so rollback happens from the niri session or a live USB |
-| Theme | One palette file → generated configs | `theme/palette.toml` |
-| Fonts | Inter (UI), JetBrains Mono (mono) | Both in Arch's official repos |
+| Theme | One palette file → generated configs | `theme/palette.toml`, the "Crimson" palette shared with the Entropy apps |
+| Fonts | IBM Plex Sans (UI), IBM Plex Mono (mono) | Same as tv_killer; `ttf-ibm-plex` in Arch's official repos |
 
 ## Layout
 

@@ -7,5 +7,5 @@ gtk-theme='adw-gtk3-dark'
 icon-theme='Papirus-Dark'
 cursor-theme='Adwaita'
 cursor-size=24
-font-name='Inter 11'
-monospace-font-name='JetBrains Mono 11'
+font-name='IBM Plex Sans 11'
+monospace-font-name='IBM Plex Mono 11'

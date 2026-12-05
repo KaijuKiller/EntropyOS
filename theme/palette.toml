@@ -4,65 +4,70 @@
 # Every config under theme/generated/ is rebuilt from it.
 #
 # Design notes:
-#   - Near-black neutrals with a very slight warm tint so the red feels at home.
-#   - One primary red; everything else is a lighter/darker step of it.
-#   - Sharp corners (radius 0) and thin solid borders: NeXTSTEP, not glassmorphism.
+#   - This is the "Crimson" house palette the Entropy apps already share
+#     (tv_killer and video_killer use these exact values; file_killer,
+#     app_killer, play_killer, bot_killer and the rest are close variants).
+#     Keep the desktop and the apps in step: change it here and in the apps.
+#   - Near-black backgrounds and greys carry a slight red tint, and borders
+#     and separators are dark red rather than grey.
+#   - Square corners (radius 0) and thin solid borders: NeXTSTEP, not glassmorphism.
 
 [meta]
-name = "Entropy"
+name = "Entropy Crimson"
 variant = "dark"
 
-# Neutrals, darkest → lightest.
+# Backgrounds, darkest → lightest.
 [bg]
-void = "#000000"     # true black: wallpaper base, menu shadow
-base = "#0b0a0a"     # main window background
-surface = "#141213"  # panels, menus, step menu body
-raised = "#1e1b1c"   # hover, selected-but-unfocused rows
-line = "#2c2729"     # inactive borders, separators
+void = "#000000"     # true black: wallpaper, app backgrounds (tv/video_killer BG)
+base = "#080404"     # main window background
+surface = "#0e0002"  # panels, menus, step menu body (tv/video_killer PANEL)
+raised = "#241214"   # hover, buttons, selected-but-unfocused rows
+line = "#5a141e"     # inactive borders, separators (the apps' border red)
 
 [fg]
-primary = "#ece6e6"  # main text
-secondary = "#b5abac" # labels, less important text
-muted = "#7a7072"    # disabled text, hints
+primary = "#ece2e2"  # main text (tv/video_killer TEXT)
+secondary = "#c0acac" # labels, less important text
+muted = "#877070"    # disabled text, hints (tv/video_killer MUTED)
 
-# The red family.
+# The red family (tv/video_killer RED_HI, RED, RED_DIM, RED_DARK).
 [red]
-primary = "#d41f2f"  # focus border, selection, accent
-bright = "#ff3d4f"   # hover-on-accent, urgent, errors
-dim = "#8a1420"      # pressed accent, secondary accent
-deep = "#3b0a10"     # tinted backgrounds (selected row, active step)
+bright = "#ff4e4e"   # highlights, urgent, errors, hover on accent
+primary = "#e11622"  # focus border, focused titlebar, accent
+mid = "#a8101b"      # secondary accent, active-but-unfocused items
+dim = "#7d0c12"      # pressed accent, bars
+deep = "#3a0006"     # tinted backgrounds (selected row, active step, footers)
 
-# Status colors, kept muted so red stays dominant.
+# Status colors, kept soft so red stays dominant.
 [status]
-ok = "#7fa36b"
-warn = "#e0a43a"
-error = "#ff3d4f"
+ok = "#78c878"
+warn = "#f0aa3c"
+error = "#ff4e4e"
 info = "#8a9bb3"
 
-# Terminal ANSI colors (alacritty, foot, tty).
+# Terminal ANSI colors (alacritty, console, login screen).
 [ansi]
-black = "#141213"
-red = "#d41f2f"
-green = "#7fa36b"
-yellow = "#e0a43a"
+black = "#1a0e10"
+red = "#e11622"
+green = "#78c878"
+yellow = "#f0aa3c"
 blue = "#6f86a8"
-magenta = "#b0566e"
+magenta = "#c0567a"
 cyan = "#6a9e9a"
-white = "#b5abac"
-bright_black = "#3d3638"
-bright_red = "#ff3d4f"
-bright_green = "#9cc487"
-bright_yellow = "#f2c063"
+white = "#c0acac"
+bright_black = "#4a3436"
+bright_red = "#ff4e4e"
+bright_green = "#9cdc9c"
+bright_yellow = "#f5c56b"
 bright_blue = "#93a9c9"
-bright_magenta = "#d27891"
+bright_magenta = "#e07e9e"
 bright_cyan = "#8cc2bd"
-bright_white = "#ece6e6"
+bright_white = "#ece2e2"
 
 # Non-color design tokens shared by compositor, menu and toolkit themes.
 [ui]
 border_width = 2
 gaps = 6
 corner_radius = 0
-font_ui = "Inter"
-font_mono = "JetBrains Mono"
+font_ui = "IBM Plex Sans"
+font_mono = "IBM Plex Mono"
 font_size = 11

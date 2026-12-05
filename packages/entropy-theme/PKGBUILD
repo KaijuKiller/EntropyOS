@@ -6,7 +6,7 @@
 
 pkgname=entropy-theme
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Entropy_OS theme: palette-generated configs for GTK, Qt, terminal, launcher and more"
 arch=('any')
 url="https://github.com/KaijuKiller/EntropyOS"
@@ -15,13 +15,12 @@ depends=(
   'adw-gtk-theme'
   'adwaita-cursors'
   'dconf'
-  'inter-font'
   'noto-fonts'
   'noto-fonts-emoji'
   'papirus-icon-theme'
   'qt5ct'
   'qt6ct'
-  'ttf-jetbrains-mono'
+  'ttf-ibm-plex'
 )
 makedepends=('python')
 install=entropy-theme.install

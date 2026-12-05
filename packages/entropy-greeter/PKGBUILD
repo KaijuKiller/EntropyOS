@@ -6,7 +6,7 @@
 
 pkgname=entropy-greeter
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Entropy_OS login screen (greetd + tuigreet) and console colors"
 arch=('any')
 url="https://github.com/KaijuKiller/EntropyOS"

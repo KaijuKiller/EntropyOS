@@ -2,7 +2,7 @@
 # Installed as /etc/swaylock/config; ~/.config/swaylock/config overrides it.
 
 color=000000
-font=Inter
+font=IBM Plex Sans
 font-size=18
 indicator-radius=90
 indicator-thickness=6
@@ -10,32 +10,32 @@ ignore-empty-password
 show-failed-attempts
 indicator-caps-lock
 
-inside-color=141213ff
-inside-clear-color=141213ff
-inside-caps-lock-color=141213ff
-inside-ver-color=141213ff
-inside-wrong-color=3b0a10ff
+inside-color=0e0002ff
+inside-clear-color=0e0002ff
+inside-caps-lock-color=0e0002ff
+inside-ver-color=0e0002ff
+inside-wrong-color=3a0006ff
 
-ring-color=2c2729ff
-ring-clear-color=7a7072ff
-ring-caps-lock-color=e0a43aff
-ring-ver-color=d41f2fff
-ring-wrong-color=ff3d4fff
+ring-color=5a141eff
+ring-clear-color=877070ff
+ring-caps-lock-color=f0aa3cff
+ring-ver-color=e11622ff
+ring-wrong-color=ff4e4eff
 
-key-hl-color=d41f2fff
-bs-hl-color=7a7072ff
-caps-lock-key-hl-color=e0a43aff
-caps-lock-bs-hl-color=7a7072ff
+key-hl-color=e11622ff
+bs-hl-color=877070ff
+caps-lock-key-hl-color=f0aa3cff
+caps-lock-bs-hl-color=877070ff
 
 line-uses-inside
 separator-color=00000000
 
-text-color=ece6e6ff
-text-clear-color=b5abacff
-text-caps-lock-color=e0a43aff
-text-ver-color=ece6e6ff
-text-wrong-color=ff3d4fff
+text-color=ece2e2ff
+text-clear-color=c0acacff
+text-caps-lock-color=f0aa3cff
+text-ver-color=ece2e2ff
+text-wrong-color=ff4e4eff
 
 layout-bg-color=00000000
 layout-border-color=00000000
-layout-text-color=b5abacff
+layout-text-color=c0acacff

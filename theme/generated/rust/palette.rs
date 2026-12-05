@@ -25,32 +25,33 @@ impl Color {
 pub mod bg {
     use super::Color;
     pub const VOID: Color = Color::rgb(0.000, 0.000, 0.000);
-    pub const BASE: Color = Color::rgb(0.043, 0.039, 0.039);
-    pub const SURFACE: Color = Color::rgb(0.078, 0.071, 0.075);
-    pub const RAISED: Color = Color::rgb(0.118, 0.106, 0.110);
-    pub const LINE: Color = Color::rgb(0.173, 0.153, 0.161);
+    pub const BASE: Color = Color::rgb(0.031, 0.016, 0.016);
+    pub const SURFACE: Color = Color::rgb(0.055, 0.000, 0.008);
+    pub const RAISED: Color = Color::rgb(0.141, 0.071, 0.078);
+    pub const LINE: Color = Color::rgb(0.353, 0.078, 0.118);
 }
 
 pub mod fg {
     use super::Color;
-    pub const PRIMARY: Color = Color::rgb(0.925, 0.902, 0.902);
-    pub const SECONDARY: Color = Color::rgb(0.710, 0.671, 0.675);
-    pub const MUTED: Color = Color::rgb(0.478, 0.439, 0.447);
+    pub const PRIMARY: Color = Color::rgb(0.925, 0.886, 0.886);
+    pub const SECONDARY: Color = Color::rgb(0.753, 0.675, 0.675);
+    pub const MUTED: Color = Color::rgb(0.529, 0.439, 0.439);
 }
 
 pub mod red {
     use super::Color;
-    pub const PRIMARY: Color = Color::rgb(0.831, 0.122, 0.184);
-    pub const BRIGHT: Color = Color::rgb(1.000, 0.239, 0.310);
-    pub const DIM: Color = Color::rgb(0.541, 0.078, 0.125);
-    pub const DEEP: Color = Color::rgb(0.231, 0.039, 0.063);
+    pub const PRIMARY: Color = Color::rgb(0.882, 0.086, 0.133);
+    pub const BRIGHT: Color = Color::rgb(1.000, 0.306, 0.306);
+    pub const MID: Color = Color::rgb(0.659, 0.063, 0.106);
+    pub const DIM: Color = Color::rgb(0.490, 0.047, 0.071);
+    pub const DEEP: Color = Color::rgb(0.227, 0.000, 0.024);
 }
 
 pub mod status {
     use super::Color;
-    pub const OK: Color = Color::rgb(0.498, 0.639, 0.420);
-    pub const WARN: Color = Color::rgb(0.878, 0.643, 0.227);
-    pub const ERROR: Color = Color::rgb(1.000, 0.239, 0.310);
+    pub const OK: Color = Color::rgb(0.471, 0.784, 0.471);
+    pub const WARN: Color = Color::rgb(0.941, 0.667, 0.235);
+    pub const ERROR: Color = Color::rgb(1.000, 0.306, 0.306);
     pub const INFO: Color = Color::rgb(0.541, 0.608, 0.702);
 }
 
@@ -58,7 +59,7 @@ pub mod ui {
     pub const BORDER_WIDTH: u32 = 2;
     pub const GAPS: u32 = 6;
     pub const CORNER_RADIUS: u32 = 0;
-    pub const FONT_UI: &str = "Inter";
-    pub const FONT_MONO: &str = "JetBrains Mono";
+    pub const FONT_UI: &str = "IBM Plex Sans";
+    pub const FONT_MONO: &str = "IBM Plex Mono";
     pub const FONT_SIZE: u32 = 11;
 }

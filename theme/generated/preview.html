@@ -7,14 +7,14 @@
 <title>Entropy Palette</title>
 <style>
   :root {
-    --void: #000000; --base: #0b0a0a; --surface: #141213;
-    --raised: #1e1b1c; --line: #2c2729;
-    --fg: #ece6e6; --fg2: #b5abac; --muted: #7a7072;
-    --red: #d41f2f; --red-bright: #ff3d4f; --red-dim: #8a1420; --red-deep: #3b0a10;
+    --void: #000000; --base: #080404; --surface: #0e0002;
+    --raised: #241214; --line: #5a141e;
+    --fg: #ece2e2; --fg2: #c0acac; --muted: #877070;
+    --red: #e11622; --red-bright: #ff4e4e; --red-dim: #7d0c12; --red-deep: #3a0006;
   }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 24px 16px; background: var(--void); color: var(--fg);
-         font: 14px/1.4 "Inter", system-ui, sans-serif; }
+         font: 14px/1.4 "IBM Plex Sans", system-ui, sans-serif; }
   h1 { font-weight: 600; letter-spacing: .04em; margin: 0 0 4px; }
   h1 span { color: var(--red); }
   p.sub { color: var(--muted); margin: 0 0 24px; }
@@ -22,7 +22,7 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
   .sw { width: 128px; border: 1px solid var(--line); }
   .sw div { height: 56px; }
-  .sw small { display: block; padding: 6px 8px; background: var(--surface); font-family: "JetBrains Mono", monospace; font-size: 11px; }
+  .sw small { display: block; padding: 6px 8px; background: var(--surface); font-family: "IBM Plex Mono", monospace; font-size: 11px; }
   .sw small b { display: block; font-weight: 500; color: var(--fg); }
   .sw small i { font-style: normal; color: var(--muted); }
   .demo { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin-top: 8px; }
@@ -35,7 +35,7 @@
   .menu .item .arrow { color: var(--muted); }
   .win { width: 340px; max-width: 100%; border: 2px solid var(--red); background: var(--base); }
   .win.unfocused { border-color: var(--line); }
-  .term { padding: 10px; font-family: "JetBrains Mono", monospace; font-size: 12px; white-space: pre; overflow: hidden; }
+  .term { padding: 10px; font-family: "IBM Plex Mono", monospace; font-size: 12px; white-space: pre; overflow: hidden; }
 </style>
 </head>
 <body>
@@ -45,28 +45,29 @@
   <h2>Neutrals</h2>
   <div class="row">
     <div class="sw"><div style="background:#000000"></div><small><b>bg.void</b><i>#000000</i></small></div>
-    <div class="sw"><div style="background:#0b0a0a"></div><small><b>bg.base</b><i>#0b0a0a</i></small></div>
-    <div class="sw"><div style="background:#141213"></div><small><b>bg.surface</b><i>#141213</i></small></div>
-    <div class="sw"><div style="background:#1e1b1c"></div><small><b>bg.raised</b><i>#1e1b1c</i></small></div>
-    <div class="sw"><div style="background:#2c2729"></div><small><b>bg.line</b><i>#2c2729</i></small></div>
-    <div class="sw"><div style="background:#7a7072"></div><small><b>fg.muted</b><i>#7a7072</i></small></div>
-    <div class="sw"><div style="background:#b5abac"></div><small><b>fg.secondary</b><i>#b5abac</i></small></div>
-    <div class="sw"><div style="background:#ece6e6"></div><small><b>fg.primary</b><i>#ece6e6</i></small></div>
+    <div class="sw"><div style="background:#080404"></div><small><b>bg.base</b><i>#080404</i></small></div>
+    <div class="sw"><div style="background:#0e0002"></div><small><b>bg.surface</b><i>#0e0002</i></small></div>
+    <div class="sw"><div style="background:#241214"></div><small><b>bg.raised</b><i>#241214</i></small></div>
+    <div class="sw"><div style="background:#5a141e"></div><small><b>bg.line</b><i>#5a141e</i></small></div>
+    <div class="sw"><div style="background:#877070"></div><small><b>fg.muted</b><i>#877070</i></small></div>
+    <div class="sw"><div style="background:#c0acac"></div><small><b>fg.secondary</b><i>#c0acac</i></small></div>
+    <div class="sw"><div style="background:#ece2e2"></div><small><b>fg.primary</b><i>#ece2e2</i></small></div>
   </div>
 
   <h2>Red</h2>
   <div class="row">
-    <div class="sw"><div style="background:#3b0a10"></div><small><b>red.deep</b><i>#3b0a10</i></small></div>
-    <div class="sw"><div style="background:#8a1420"></div><small><b>red.dim</b><i>#8a1420</i></small></div>
-    <div class="sw"><div style="background:#d41f2f"></div><small><b>red.primary</b><i>#d41f2f</i></small></div>
-    <div class="sw"><div style="background:#ff3d4f"></div><small><b>red.bright</b><i>#ff3d4f</i></small></div>
+    <div class="sw"><div style="background:#3a0006"></div><small><b>red.deep</b><i>#3a0006</i></small></div>
+    <div class="sw"><div style="background:#7d0c12"></div><small><b>red.dim</b><i>#7d0c12</i></small></div>
+    <div class="sw"><div style="background:#a8101b"></div><small><b>red.mid</b><i>#a8101b</i></small></div>
+    <div class="sw"><div style="background:#e11622"></div><small><b>red.primary</b><i>#e11622</i></small></div>
+    <div class="sw"><div style="background:#ff4e4e"></div><small><b>red.bright</b><i>#ff4e4e</i></small></div>
   </div>
 
   <h2>Status</h2>
   <div class="row">
-    <div class="sw"><div style="background:#7fa36b"></div><small><b>status.ok</b><i>#7fa36b</i></small></div>
-    <div class="sw"><div style="background:#e0a43a"></div><small><b>status.warn</b><i>#e0a43a</i></small></div>
-    <div class="sw"><div style="background:#ff3d4f"></div><small><b>status.error</b><i>#ff3d4f</i></small></div>
+    <div class="sw"><div style="background:#78c878"></div><small><b>status.ok</b><i>#78c878</i></small></div>
+    <div class="sw"><div style="background:#f0aa3c"></div><small><b>status.warn</b><i>#f0aa3c</i></small></div>
+    <div class="sw"><div style="background:#ff4e4e"></div><small><b>status.error</b><i>#ff4e4e</i></small></div>
     <div class="sw"><div style="background:#8a9bb3"></div><small><b>status.info</b><i>#8a9bb3</i></small></div>
   </div>
 
@@ -81,11 +82,11 @@
       <div class="item"><span>Settings</span><span class="arrow">▸</span></div>
       <div class="item"><span>Session</span><span class="arrow">▸</span></div>
     </div>
-    <div class="win"><div class="term"><span style="color:#d41f2f">entropy</span><span style="color:#7a7072">@</span>box <span style="color:#6f86a8">~</span> $ fastfetch
-<span style="color:#d41f2f">  ▲  </span> OS: Entropy_OS x86_64
-<span style="color:#d41f2f"> ▲ ▲ </span> WM: Pinnacle
-<span style="color:#d41f2f">▲ ▲ ▲</span> <span style="color:#7fa36b">ok</span> <span style="color:#e0a43a">warn</span> <span style="color:#ff3d4f">err</span></div></div>
-    <div class="win unfocused"><div class="term" style="color:#7a7072">unfocused window
+    <div class="win"><div class="term"><span style="color:#e11622">entropy</span><span style="color:#877070">@</span>box <span style="color:#6f86a8">~</span> $ fastfetch
+<span style="color:#e11622">  ▲  </span> OS: Entropy_OS x86_64
+<span style="color:#e11622"> ▲ ▲ </span> WM: Pinnacle
+<span style="color:#e11622">▲ ▲ ▲</span> <span style="color:#78c878">ok</span> <span style="color:#f0aa3c">warn</span> <span style="color:#ff4e4e">err</span></div></div>
+    <div class="win unfocused"><div class="term" style="color:#877070">unfocused window
 border: bg.line</div></div>
   </div>
 </body>

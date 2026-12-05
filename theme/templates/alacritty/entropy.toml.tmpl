@@ -54,3 +54,26 @@ blue = "{{ ansi.bright_blue }}"
 magenta = "{{ ansi.bright_magenta }}"
 cyan = "{{ ansi.bright_cyan }}"
 white = "{{ ansi.bright_white }}"
+
+# The Entropy terminal apps (chat_killer, text_killer, EntropySEC) use the
+# xterm 256-colour reds. Remap those few to the house palette so they match
+# the apps that use exact RGB values.
+[[colors.indexed_colors]]
+index = 52   # xterm #5f0000
+color = "{{ red.deep }}"
+
+[[colors.indexed_colors]]
+index = 88   # xterm #870000
+color = "{{ red.dim }}"
+
+[[colors.indexed_colors]]
+index = 124  # xterm #af0000
+color = "{{ red.mid }}"
+
+[[colors.indexed_colors]]
+index = 160  # xterm #d70000
+color = "{{ red.primary }}"
+
+[[colors.indexed_colors]]
+index = 196  # xterm #ff0000
+color = "{{ red.bright }}"
