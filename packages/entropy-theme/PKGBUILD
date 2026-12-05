@@ -49,7 +49,7 @@ package() {
   install -Dm644 "$g/qt/entropy.conf" "$pkgdir/usr/share/qt5ct/colors/entropy.conf"
 
   # System-wide defaults that per-user configs override.
-  install -Dm644 "$g/fuzzel/fuzzel.ini"            "$pkgdir/etc/xdg/fuzzel/fuzzel.ini"
+  install -Dm644 "$g/fuzzel/fuzzel.ini"            "$pkgdir/etc/xdg/entropy/fuzzel/fuzzel.ini"
   install -Dm644 "$g/swaylock/config"              "$pkgdir/etc/swaylock/config"
   install -Dm644 "$s/etc/alacritty/alacritty.toml" "$pkgdir/etc/alacritty/alacritty.toml"
 
