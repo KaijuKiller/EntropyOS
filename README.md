@@ -141,6 +141,13 @@ The VM test boots Entropy_OS, logs in through greetd, checks Pinnacle, its confi
 and the shared services come up, opens windows and the step menu, and screenshots
 both. It's much faster on a machine with KVM.
 
+**Graphics requirement:** Pinnacle (and niri) drive the display through the GPU's
+render node, which every real GPU has. In a virtual machine, turn on 3D
+acceleration (virt-manager: Video "Virtio" with OpenGL; VirtualBox: VMSVGA with
+3D; VMware: "Accelerate 3D graphics"), or the session won't start. The test VM
+has no 3D acceleration, so it runs the session nested inside a software-rendered
+sway instead.
+
 ## Updating Pinnacle (the one manual step)
 
 1. Read upstream `CHANGELOG.md` and `wiki/configuration/breaking-changes-and-migrations.md`.

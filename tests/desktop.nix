@@ -6,7 +6,20 @@
 #   (screenshots land in ./result/)
 #
 # Much faster with KVM; without it QEMU emulates the CPU and this takes a while.
+#
+# The test VM's virtual GPU has no 3D acceleration, so it has no DRM render
+# node, which Pinnacle needs to drive a display directly. So the login session
+# starts a software-rendered sway first and runs the real Entropy session inside
+# it: Pinnacle then uses its nested (winit) backend. Everything from greetd and
+# entropy-session onwards is the same as on real hardware.
 { pkgs, entropyModule }:
+let
+  outerDisplay = pkgs.writeText "outer-sway.conf" ''
+    output * bg #202020 solid_color
+    default_border none
+    exec /run/current-system/sw/bin/entropy-session
+  '';
+in
 
 pkgs.testers.runNixOSTest {
   name = "entropy-desktop";
@@ -22,10 +35,10 @@ pkgs.testers.runNixOSTest {
         password = "entropy";
         uid = 1000;
       };
-      # Log straight in, as the live ISO does.
+      # Log straight in, as the live ISO does (but inside the outer display, above).
       services.greetd.settings.initial_session = {
         user = "alice";
-        command = "/run/current-system/sw/bin/entropy-session";
+        command = "env WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 ${pkgs.sway}/bin/sway -c ${outerDisplay}";
       };
 
       environment.systemPackages = [
