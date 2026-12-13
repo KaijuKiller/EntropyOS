@@ -11,7 +11,9 @@
 # node, which Pinnacle needs to drive a display directly. So the login session
 # starts a software-rendered sway first and runs the real Entropy session inside
 # it: Pinnacle then uses its nested (winit) backend. Everything from greetd and
-# entropy-session onwards is the same as on real hardware.
+# entropy-session onwards is the same as on real hardware, except that Pinnacle
+# runs without --session (which would ignore the outer display), so the test
+# shares Pinnacle's display with the user services itself.
 { pkgs, entropyModule }:
 let
   outerDisplay = pkgs.writeText "outer-sway.conf" ''
@@ -39,6 +41,19 @@ pkgs.testers.runNixOSTest {
       services.greetd.settings.initial_session = {
         user = "alice";
         command = "env WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 ${pkgs.sway}/bin/sway -c ${outerDisplay}";
+      };
+
+      systemd.user.services.pinnacle.serviceConfig = {
+        ExecStart = [
+          ""
+          "${pkgs.entropy.pinnacle}/bin/pinnacle"
+        ];
+        # What --session would do: point the session's services at Pinnacle's
+        # display (the newest wayland-N socket; the outer sway has wayland-1).
+        ExecStartPost = pkgs.writeShellScript "share-pinnacle-display" ''
+          sock=$(ls "$XDG_RUNTIME_DIR" | grep -E '^wayland-[0-9]+$' | sort -V | tail -n1)
+          systemctl --user set-environment WAYLAND_DISPLAY="$sock"
+        '';
       };
 
       environment.systemPackages = [
