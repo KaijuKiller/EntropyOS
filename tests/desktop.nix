@@ -55,6 +55,11 @@ pkgs.testers.runNixOSTest {
     def as_alice(cmd):
         return f"su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 {cmd}'"
 
+    def dump_logs():
+        # Shown when something fails: what greetd, the session and Pinnacle said.
+        print(machine.execute("journalctl -b --no-pager -o cat _SYSTEMD_UNIT=greetd.service + _UID=1000 | tail -n 150")[1])
+        print(machine.execute("ls -la /run/user/1000 /dev/dri; loginctl list-sessions")[1])
+
     def spawn(cmd):
         # Run inside the session: systemd's user environment has WAYLAND_DISPLAY.
         machine.succeed(as_alice(f"systemd-run --user --collect {cmd}"))
@@ -63,8 +68,12 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("greetd.service")
 
     with subtest("Pinnacle starts with the Entropy config"):
-        machine.wait_until_succeeds("pgrep -u alice -x pinnacle", timeout=300)
-        machine.wait_until_succeeds("pgrep -u alice -f entropy-pinnacle-config", timeout=300)
+        try:
+            machine.wait_until_succeeds("pgrep -u alice -x .pinnacle-wrapp", timeout=300)
+            machine.wait_until_succeeds("pgrep -u alice -f entropy-pinnacle-config", timeout=300)
+        except Exception:
+            dump_logs()
+            raise
 
     with subtest("shared session services run"):
         for unit in ["entropy-wallpaper", "entropy-notifications", "entropy-idle", "entropy-polkit"]:
