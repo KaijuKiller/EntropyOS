@@ -19,7 +19,15 @@ in
   config = lib.mkIf config.entropy.enable {
     fonts = {
       packages = with pkgs; [
-        ibm-plex
+        # Only the families the desktop uses; Noto covers other scripts.
+        (ibm-plex.override {
+          families = [
+            "sans"
+            "sans-condensed"
+            "serif"
+            "mono"
+          ];
+        })
         noto-fonts
         noto-fonts-color-emoji
       ];
