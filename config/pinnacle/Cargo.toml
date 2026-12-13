@@ -6,7 +6,7 @@ description = "The Entropy_OS desktop: Pinnacle configuration"
 license = "GPL-3.0-or-later"
 publish = false
 
-# Pinned to the same upstream commit as packages/entropy-pinnacle (v0.2.4).
+# Pinned to the same upstream commit as the `pinnacle` input in flake.nix (v0.2.4).
 # Bump both together; an API break shows up here as a compile error.
 [dependencies]
 pinnacle-api = { git = "https://github.com/pinnacle-comp/pinnacle", rev = "c41cae17df9f2d7acb3f51d6309952ad45687cd1" }

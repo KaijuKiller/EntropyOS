@@ -1,0 +1,99 @@
+# End-to-end test: boot a VM with Entropy_OS, log in through greetd, and check
+# the Pinnacle session, its config and the shared services come up. Takes
+# screenshots of the desktop and the step menu.
+#
+#   nix build .#checks.x86_64-linux.desktop -L
+#   (screenshots land in ./result/)
+#
+# Much faster with KVM; without it QEMU emulates the CPU and this takes a while.
+{ pkgs, entropyModule }:
+
+pkgs.testers.runNixOSTest {
+  name = "entropy-desktop";
+
+  nodes.machine =
+    { pkgs, ... }:
+    {
+      imports = [ entropyModule ];
+      entropy.enable = true;
+
+      users.users.alice = {
+        isNormalUser = true;
+        password = "entropy";
+        uid = 1000;
+      };
+      # Log straight in, as the live ISO does.
+      services.greetd.settings.initial_session = {
+        user = "alice";
+        command = "/run/current-system/sw/bin/entropy-session";
+      };
+
+      environment.systemPackages = [
+        pkgs.foot
+        # What the test windows show.
+        (pkgs.writeShellScriptBin "demo-hello" "echo Entropy_OS; echo; ls --color=always /etc/entropy; sleep 600")
+        (pkgs.writeShellScriptBin "demo-colors" ''
+          printf '\033[31mred \033[32mgreen \033[33myellow \033[34mblue \033[35mmagenta \033[36mcyan\033[0m\n'
+          sleep 600
+        '')
+      ];
+      virtualisation = {
+        memorySize = 4096;
+        cores = 4;
+        resolution = {
+          x = 1600;
+          y = 900;
+        };
+        qemu.options = [
+          "-vga none"
+          "-device virtio-gpu-pci"
+        ];
+      };
+    };
+
+  testScript = ''
+    def as_alice(cmd):
+        return f"su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 {cmd}'"
+
+    def spawn(cmd):
+        # Run inside the session: systemd's user environment has WAYLAND_DISPLAY.
+        machine.succeed(as_alice(f"systemd-run --user --collect {cmd}"))
+
+    start_all()
+    machine.wait_for_unit("greetd.service")
+
+    with subtest("Pinnacle starts with the Entropy config"):
+        machine.wait_until_succeeds("pgrep -u alice -x pinnacle", timeout=300)
+        machine.wait_until_succeeds("pgrep -u alice -f entropy-pinnacle-config", timeout=300)
+
+    with subtest("shared session services run"):
+        for unit in ["entropy-wallpaper", "entropy-notifications", "entropy-idle", "entropy-polkit"]:
+            machine.wait_until_succeeds(as_alice(f"systemctl --user is-active {unit}"), timeout=120)
+        machine.succeed(as_alice("systemctl --user is-active entropy-user-defaults"))
+
+    with subtest("per-user theme defaults were seeded"):
+        machine.succeed("test -f /home/alice/.config/qt6ct/qt6ct.conf")
+        machine.succeed("grep -q /etc/entropy/theme /home/alice/.config/gtk-4.0/gtk.css")
+
+    with subtest("system theme files are in place"):
+        machine.succeed("test -f /etc/entropy/theme/palette.toml")
+        machine.succeed("test -f /etc/entropy/pinnacle/pinnacle.toml")
+        machine.succeed("niri validate --config /etc/entropy/niri/config.kdl")
+
+    with subtest("windows open in the session"):
+        spawn("alacritty -e demo-hello")
+        machine.sleep(10)
+        spawn("alacritty -e demo-colors")
+        machine.sleep(10)
+        spawn("foot demo-hello")
+        machine.wait_until_succeeds("pgrep -u alice -x foot", timeout=60)
+        machine.sleep(15)
+        machine.screenshot("desktop")
+
+    with subtest("step menu opens"):
+        spawn("entropy-menu")
+        machine.wait_until_succeeds("pgrep -u alice -x fuzzel", timeout=60)
+        machine.sleep(10)
+        machine.screenshot("step-menu")
+  '';
+}

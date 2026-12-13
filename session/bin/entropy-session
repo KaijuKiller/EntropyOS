@@ -2,13 +2,13 @@
 # Start the Entropy_OS desktop on Pinnacle.
 #
 # Uses ~/.config/pinnacle/ if the user made their own config, otherwise the
-# system config from entropy-session. Always exported so a stale value can't
+# system config in /etc/entropy/pinnacle. Always exported so a stale value can't
 # linger in the systemd user environment from an earlier login.
 user_dir="${XDG_CONFIG_HOME:-$HOME/.config}/pinnacle"
 if [ -f "$user_dir/pinnacle.toml" ]; then
     export PINNACLE_CONFIG_DIR="$user_dir"
 else
-    export PINNACLE_CONFIG_DIR=/usr/share/entropy/pinnacle
+    export PINNACLE_CONFIG_DIR=/etc/entropy/pinnacle
 fi
 export ENTROPY_SESSION=pinnacle
 exec pinnacle-session "$@"

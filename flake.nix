@@ -1,0 +1,92 @@
+{
+  description = "Entropy_OS: a red-and-black NixOS desktop built on the Pinnacle compositor";
+
+  inputs = {
+    # The NixOS release channel. Its tarball is served from NixOS's own CDN
+    # and pins to an immutable URL in flake.lock.
+    nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
+
+    # Pinnacle, pinned to the reviewed commit (v0.2.4). Bump this together with
+    # the two `rev`s in config/pinnacle/Cargo.toml; see README "Updating Pinnacle".
+    pinnacle = {
+      url = "git+https://github.com/pinnacle-comp/pinnacle?rev=c41cae17df9f2d7acb3f51d6309952ad45687cd1&shallow=1";
+      flake = false;
+    };
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      pinnacle,
+    }:
+    let
+      system = "x86_64-linux";
+      lib = nixpkgs.lib;
+      pkgs = import nixpkgs {
+        inherit system;
+        overlays = [ self.overlays.default ];
+      };
+
+      # One NixOS system per edition, each with the live-ISO settings on top.
+      liveSystem =
+        modules:
+        lib.nixosSystem {
+          modules = [
+            self.nixosModules.default
+            ./nix/iso/live.nix
+            { nixpkgs.hostPlatform = system; }
+          ]
+          ++ modules;
+        };
+    in
+    {
+      # Everything Entropy builds, available to any nixpkgs as pkgs.entropy.*
+      overlays.default = final: _prev: {
+        entropy = final.lib.makeScope final.newScope (self': {
+          pinnacle = self'.callPackage ./nix/packages/pinnacle.nix { src = pinnacle; };
+          theme = self'.callPackage ./nix/packages/theme.nix { };
+          pinnacle-config = self'.callPackage ./nix/packages/pinnacle-config.nix { pinnacleSrc = pinnacle; };
+          session = self'.callPackage ./nix/packages/session.nix { };
+        });
+      };
+
+      # Add Entropy to any NixOS system:  imports = [ entropy.nixosModules.default ];
+      # then set  entropy.enable = true;
+      nixosModules.default = {
+        imports = [ ./nix/modules ];
+        nixpkgs.overlays = [ self.overlays.default ];
+      };
+
+      nixosConfigurations = {
+        live = liveSystem [ ];
+        live-gaming = liveSystem [ { entropy.profiles.gaming.enable = true; } ];
+      };
+
+      packages.${system} = {
+        inherit (pkgs.entropy)
+          pinnacle
+          theme
+          pinnacle-config
+          session
+          ;
+        default = pkgs.entropy.session;
+        iso = self.nixosConfigurations.live.config.system.build.isoImage;
+        iso-gaming = self.nixosConfigurations.live-gaming.config.system.build.isoImage;
+      };
+
+      checks.${system} = {
+        inherit (pkgs.entropy) theme session;
+        # The full desktop must evaluate and build as a NixOS system.
+        system = self.nixosConfigurations.live.config.system.build.toplevel;
+        # Boots a VM into the desktop and takes screenshots (see the file).
+        desktop = import ./tests/desktop.nix {
+          inherit pkgs;
+          # The test reuses `pkgs` (which has the overlay), so import the module alone.
+          entropyModule = ./nix/modules;
+        };
+      };
+
+      formatter.${system} = pkgs.nixfmt;
+    };
+}
