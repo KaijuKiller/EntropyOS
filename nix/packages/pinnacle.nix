@@ -96,6 +96,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   doInstallCheck = true;
   installCheckPhase = ''
+    export HOME=$TMPDIR  # pinnacle creates a log directory even for --version
     $out/bin/pinnacle --version | grep -F ${finalAttrs.version}
   '';
 
