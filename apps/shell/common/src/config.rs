@@ -345,12 +345,49 @@ pub struct Appearance {
     pub theme: String,
     /// Apps that follow the desktop theme (written to `themed-apps`).
     pub apply_to: Vec<String>,
+    /// The mark on the dock's corner block and the step menu, one of
+    /// [`MARKS`]. Boot, login and About always show the official mark.
+    pub mark: String,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Self { theme: "entropy".into(), apply_to: Vec::new() }
+        Self { theme: "entropy".into(), apply_to: Vec::new(), mark: OFFICIAL_MARK.into() }
     }
+}
+
+/// The official Entropy_OS mark.
+pub const OFFICIAL_MARK: &str = "origin";
+
+/// The marks to choose from (id, name), as in theme/brand/marks; the
+/// official one first.
+pub const MARKS: &[(&str, &str)] = &[
+    ("origin", "Origin"),
+    ("keystone", "Keystone"),
+    ("descent", "Descent"),
+    ("decay", "Decay"),
+    ("vortex", "Vortex"),
+    ("prompt", "Prompt"),
+    ("split", "Split"),
+    ("facet", "Facet"),
+    ("pixel", "Pixel"),
+    ("hourglass", "Hourglass"),
+    ("brackets", "Brackets"),
+    ("fold", "Fold"),
+    ("orbit", "Orbit"),
+    ("ring", "Ring"),
+];
+
+/// A mark's SVG: entropy/marks/<id>.svg under ~/.local/share or $XDG_DATA_DIRS.
+pub fn mark_path(id: &str) -> Option<PathBuf> {
+    if !MARKS.iter().any(|(m, _)| *m == id) {
+        return None;
+    }
+    let sys = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
+    std::iter::once(home().join(".local/share"))
+        .chain(sys.split(':').filter(|d| !d.is_empty()).map(PathBuf::from))
+        .map(|d| d.join("entropy/marks").join(format!("{id}.svg")))
+        .find(|p| p.is_file())
 }
 
 /// Apps known to read the desktop palette (style guide, section 5).

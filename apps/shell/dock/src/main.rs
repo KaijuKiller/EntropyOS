@@ -93,6 +93,7 @@ fn main() -> anyhow::Result<()> {
         pal: Palette::load(),
         text: Text::terminus()?,
         icons: Icons::default(),
+        marks: HashMap::new(),
         arms: Vec::new(),
         toplevels: HashMap::new(),
         _toplevel_mgr: toplevel_mgr,
@@ -200,6 +201,8 @@ struct App {
     pal: Palette,
     text: Text,
     icons: Icons,
+    /// Rendered marks for the corner block: (id, size, colour) → RGBA.
+    marks: HashMap<(String, u32, (u8, u8, u8)), Option<Vec<u8>>>,
     arms: Vec<Arm>,
 
     toplevels: HashMap<ObjectId, Toplevel>,
@@ -485,6 +488,28 @@ impl App {
         surface.commit();
     }
 
+    /// Draws the mark chosen in Settings › Appearance on the corner block, in
+    /// the theme's red, at the size Origin is drawn at (the diamond spans 80
+    /// of the 120-unit box). False for the official mark, which `draw_block`
+    /// draws by hand, or if the chosen one can't be found.
+    fn draw_chosen_mark(&mut self, cv: &mut Canvas, x: i32, y: i32, size: i32, s: i32) -> bool {
+        let id = &self.cfg.appearance.mark;
+        if id == entropy_shell::config::OFFICIAL_MARK {
+            return false;
+        }
+        let c = self.pal.bright;
+        let px = (size * 6 / 25 * 3) as u32;
+        let img = self
+            .marks
+            .entry((id.clone(), px, (c.0, c.1, c.2)))
+            .or_insert_with(|| entropy_shell::render::render_mark(id, px, c));
+        let Some(img) = img else { return false };
+        let (cx, cy) = (x + size / 2, y + size / 2 - 5 * s);
+        let h = px as i32 / 2;
+        cv.image(cx - h, cy - h, px as i32, px as i32, img);
+        true
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn draw_block(&mut self, cv: &mut Canvas, block: &Block, x: i32, y: i32, size: i32, s: i32, hover: bool) {
         let p = self.pal;
@@ -504,6 +529,7 @@ impl App {
             this.text.draw_centered(cv, &fitted, x, y + size - 21 * s, size, 14 * s, label_px, c);
         };
         match &block.kind {
+            Kind::Menu if self.draw_chosen_mark(cv, x, y, size, s) => label(self, cv, &block.label, p.muted),
             Kind::Menu => {
                 // The Origin mark (theme/brand/origin.svg): a diamond outline
                 // with a dot at its centre, drawn row by row so it stays crisp

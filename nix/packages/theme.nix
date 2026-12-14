@@ -40,6 +40,9 @@ stdenvNoCC.mkDerivation {
     cp -r static/user-defaults/. $share/user-defaults/
     install -Dm644 $share/user-defaults/qt6ct/qt6ct.conf $share/user-defaults/qt5ct/qt5ct.conf
 
+    # The marks the dock corner and step menu can show (Settings › Appearance).
+    install -Dm644 -t $out/share/entropy/marks brand/marks/*.svg
+
     # Listed as a color scheme in qt5ct/qt6ct.
     install -Dm644 generated/qt/entropy.conf $out/share/qt6ct/colors/entropy.conf
     install -Dm644 generated/qt/entropy.conf $out/share/qt5ct/colors/entropy.conf

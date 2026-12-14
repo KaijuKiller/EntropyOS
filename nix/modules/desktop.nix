@@ -61,7 +61,10 @@ in
     };
 
     # Not linked into the system profile by default; Settings looks here.
-    environment.pathsToLink = [ "/share/backgrounds" ];
+    environment.pathsToLink = [
+      "/share/backgrounds"
+      "/share/entropy/marks" # the marks Settings › Appearance offers
+    ];
 
     environment.systemPackages = with pkgs; [
       e.session

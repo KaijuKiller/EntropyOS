@@ -152,7 +152,11 @@ a new app, add a `.tmpl` file under `theme/templates/` and rerun the generator.
 The official mark is **Origin**: a diamond outline with a dot at its centre
 (`theme/brand/origin.svg`; `origin-mono.svg` for one colour on red). The name is
 always written in full, ENTROPY_OS, in IBM Plex Mono SemiBold capitals tracked at
-half the type size. The dock's corner block draws the mark.
+half the type size. The dock's corner block draws the mark, and it sits at the
+top of the step menu. Settings › Appearance can swap those two for any of the 14
+marks from the design rounds (`theme/brand/marks`, installed to
+`share/entropy/marks`), drawn in the theme's red; boot, login and About always
+show Origin.
 
 The boot splash is a Plymouth theme (`theme/boot`, on with `entropy.enable`; turn
 it off with `entropy.boot.splash = false`). The mark draws itself in, the name

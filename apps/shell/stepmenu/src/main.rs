@@ -59,6 +59,8 @@ const SEP: i32 = 7;
 const FONT: u32 = 16;
 const HEAD_FONT: u32 = 14;
 const MARGIN: i32 = 8;
+/// The mark beside the first status line.
+const MARK: i32 = 20;
 
 fn row_height(r: &Row) -> i32 {
     match r {
@@ -197,6 +199,7 @@ fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Res
         pal: Palette::load(),
         text: Text::terminus()?,
         icons: Icons::default(),
+        mark: None,
         columns: Vec::new(),
         context: None,
         focus: 0,
@@ -259,6 +262,9 @@ struct App {
     pal: Palette,
     text: Text,
     icons: Icons,
+    /// The chosen mark (Settings › Appearance) for the top of the main
+    /// column, rendered: (id, size) → RGBA.
+    mark: Option<((String, u32), Option<Vec<u8>>)>,
     catalog: Catalog,
 
     columns: Vec<Column>,
@@ -286,7 +292,8 @@ impl App {
             let need = match r {
                 Row::Item(it) => 34 + self.text.width(&it.label, FONT) + if it.opens_step() { 28 } else { 12 },
                 Row::Head(t) => 22 + self.text.width(&t.to_uppercase(), HEAD_FONT),
-                Row::Status { text, .. } => 22 + self.text.width(text, FONT),
+                // The first line has the mark at its right.
+                Row::Status { text, first, .. } => 22 + self.text.width(text, FONT) + if *first { MARK + 12 } else { 0 },
                 Row::Sep => 0,
             };
             w = w.max(need);
@@ -531,11 +538,19 @@ impl App {
         let mut cv = Canvas { buf: data, width: w, height: h };
         cv.clear_transparent();
         let pal = self.pal;
+        let key = (self.catalog.cfg.appearance.mark.clone(), (MARK * s) as u32);
+        if self.mark.as_ref().is_none_or(|(k, _)| *k != key) {
+            let img = entropy_shell::render::render_mark(&key.0, key.1, pal.bright)
+                .or_else(|| entropy_shell::render::render_mark(entropy_shell::config::OFFICIAL_MARK, key.1, pal.bright));
+            self.mark = Some((key, img));
+        }
+        let mark = self.mark.as_ref().and_then(|(_, m)| m.as_deref());
         for (i, col) in self.columns.iter().enumerate() {
-            draw_column(&mut cv, &mut self.text, &mut self.icons, &pal, col, s, i == self.focus && self.context.is_none(), false);
+            let focused = i == self.focus && self.context.is_none();
+            draw_column(&mut cv, &mut self.text, &mut self.icons, &pal, col, s, focused, false, mark);
         }
         if let Some((ctx, _)) = &self.context {
-            draw_column(&mut cv, &mut self.text, &mut self.icons, &pal, ctx, s, true, true);
+            draw_column(&mut cv, &mut self.text, &mut self.icons, &pal, ctx, s, true, true, None);
         }
         let surface = self.layer.wl_surface();
         surface.set_buffer_scale(s);
@@ -591,6 +606,7 @@ fn draw_column(
     s: i32,
     focused: bool,
     context: bool,
+    mark: Option<&[u8]>,
 ) {
     let (x, y, w, h) = (col.x * s, col.y * s, col.w * s, col.h() * s);
     cv.boxed(x, y, w, h, BORDER * s, pal.surface, pal.accent);
@@ -610,6 +626,11 @@ fn draw_column(
                 let (pad_top, pad_bot) = ((*first as i32) * 8 * s, (*last as i32) * 8 * s);
                 let c = if *first { pal.bright } else { pal.text2 };
                 text.draw(cv, t, x + 10 * s, top + pad_top, rh - pad_top - pad_bot, FONT * s as u32, c);
+                if let (true, Some(img)) = (*first, mark) {
+                    let m = MARK * s;
+                    let band = rh - pad_top - pad_bot;
+                    cv.image(x + w - BORDER * s - 8 * s - m, top + pad_top + (band - m) / 2, m, m, img);
+                }
             }
             Row::Item(it) => {
                 let sel = col.sel == Some(i);

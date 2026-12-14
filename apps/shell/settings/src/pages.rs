@@ -25,6 +25,7 @@ pub enum Field {
     Wallpaper,
     WallpaperFit,
     WallpaperMotion,
+    Mark,
     MenuItem(usize),
     SettingsCat(&'static str),
     Favorite(usize),
@@ -196,6 +197,11 @@ pub fn appearance(ctx: &Ctx) -> Vec<Row> {
     rows.push(Row::Note("Spiral turns, Descent falls, Signal scans. Holds still on battery".into()));
     rows.push(Row::Note("and while the screen is locked.".into()));
     rows.push(Row::Blank);
+    rows.push(Row::Head("MARK".into(), "←→ next mark".into()));
+    rows.push(Row::Choice { label: "Mark".into(), value: mark_label(&ctx.cfg.appearance.mark), field: Field::Mark });
+    rows.push(Row::Note("Shown on the dock's corner block and atop the step menu. Boot, the".into()));
+    rows.push(Row::Note("login screen and About always show the official mark, Origin.".into()));
+    rows.push(Row::Blank);
     rows.push(Row::Note("The desktop, dock, step menu and Settings change at once. Window".into()));
     rows.push(Row::Note("borders, GTK and Qt apps and the login screen stay Entropy for now.".into()));
     rows
@@ -319,6 +325,12 @@ pub fn unbuilt(label: &str) -> Vec<Row> {
     ]
 }
 
+/// A mark's name, with "official" after Origin.
+pub fn mark_label(id: &str) -> String {
+    let name = config::MARKS.iter().find(|(m, _)| *m == id).map_or(id, |(_, n)| n);
+    if id == config::OFFICIAL_MARK { format!("{name} · official") } else { name.to_string() }
+}
+
 /// How a wallpaper path is shown: the file name, or "None".
 pub fn wallpaper_label(path: &str) -> String {
     let p = path.trim();
@@ -371,6 +383,11 @@ pub fn cycle(cfg: &mut ShellConfig, field: &Field, dir: i32) {
         Field::DockBlock => d.block = step(&[40, 48, 56, 64, 72], d.block, dir),
         Field::DockMargin => d.margin = step(&[0, 2, 4, 6, 8, 12, 16], d.margin, dir),
         Field::WallpaperFit => cfg.desktop.fit = step(&Fit::ALL, cfg.desktop.fit, dir),
+        Field::Mark => {
+            let ids: Vec<&str> = config::MARKS.iter().map(|(m, _)| *m).collect();
+            let cur = ids.iter().copied().find(|m| *m == cfg.appearance.mark).unwrap_or(config::OFFICIAL_MARK);
+            cfg.appearance.mark = step(&ids, cur, dir).to_string();
+        }
         Field::Wallpaper => {
             let all: Vec<String> = wallpaper_candidates().into_iter().map(|c| c.0).collect();
             let cur = all.iter().position(|p| *p == cfg.desktop.wallpaper).unwrap_or(0) as i32;

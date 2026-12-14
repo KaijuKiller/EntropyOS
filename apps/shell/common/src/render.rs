@@ -248,6 +248,22 @@ fn lookup(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// A mark from [`crate::config::MARKS`], `size`×`size` premultiplied RGBA,
+/// with its red (#e11622) drawn in `colour` so it follows the theme.
+pub fn render_mark(id: &str, size: u32, colour: Rgb) -> Option<Vec<u8>> {
+    use resvg::{tiny_skia, usvg};
+    let path = crate::config::mark_path(id)?;
+    let data = std::fs::read_to_string(path).ok()?;
+    let hex = format!("#{:02x}{:02x}{:02x}", colour.0, colour.1, colour.2);
+    let data = data.replace("#e11622", &hex);
+    let tree = usvg::Tree::from_data(data.as_bytes(), &usvg::Options::default(), &usvg::Resolvers::default()).ok()?;
+    let mut pixmap = tiny_skia::Pixmap::new(size, size)?;
+    let ts = tree.size();
+    let s = size as f32 / ts.width().max(ts.height());
+    resvg::render(&tree, tiny_skia::Transform::from_scale(s, s), &mut pixmap.as_mut());
+    Some(pixmap.take())
+}
+
 fn render_icon(path: &std::path::Path, size: u32) -> Option<Vec<u8>> {
     use resvg::{tiny_skia, usvg};
     let mut pixmap = tiny_skia::Pixmap::new(size, size)?;
