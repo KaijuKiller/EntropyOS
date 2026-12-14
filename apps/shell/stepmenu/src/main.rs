@@ -201,6 +201,7 @@ fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Res
         context: None,
         focus: 0,
         positioned: !at_pointer,
+        want: at,
         from_dock,
         pointer_pos: None,
         pointer: None,
@@ -267,6 +268,9 @@ struct App {
     focus: usize,
     /// False until the menu knows where to open (with --at-pointer).
     positioned: bool,
+    /// Where --at asked for the menu; clamped afresh on each configure, since
+    /// a compositor can configure a small size first and the real one after.
+    want: Option<(i32, i32)>,
     /// Open beside the dock's corner block (--from-dock).
     from_dock: bool,
     pointer_pos: Option<(f64, f64)>,
@@ -689,6 +693,9 @@ impl LayerShellHandler for App {
             (c.x, c.y) = beside_dock(&self.catalog.cfg.dock, (sw, sh), (c.w, c.h()));
         }
         if let Some(c) = self.columns.first_mut() {
+            if let Some((x, y)) = self.want {
+                (c.x, c.y) = (x, y);
+            }
             c.x = c.x.min(sw - MARGIN - c.w).max(MARGIN);
             c.y = c.y.min(sh - MARGIN - c.h()).max(MARGIN);
         }
