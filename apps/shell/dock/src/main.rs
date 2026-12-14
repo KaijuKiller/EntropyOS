@@ -186,6 +186,9 @@ struct Workspace {
     urgent: bool,
 }
 
+/// A rendered mark: its id, size in pixels and colour.
+type MarkKey = (String, u32, (u8, u8, u8));
+
 struct App {
     registry_state: RegistryState,
     seat_state: SeatState,
@@ -202,7 +205,7 @@ struct App {
     text: Text,
     icons: Icons,
     /// Rendered marks for the corner block: (id, size, colour) → RGBA.
-    marks: HashMap<(String, u32, (u8, u8, u8)), Option<Vec<u8>>>,
+    marks: HashMap<MarkKey, Option<Vec<u8>>>,
     arms: Vec<Arm>,
 
     toplevels: HashMap<ObjectId, Toplevel>,
