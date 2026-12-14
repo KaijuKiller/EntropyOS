@@ -91,8 +91,11 @@ built on their own.
 1. greetd runs `entropy-greeter`: a minimal niri session showing tuigreet full
    screen in Ghostty (Terminus, login colors) with the on-screen keyboard below.
    It offers **Entropy** and **Entropy (fallback)**. Logging in quits the kiosk.
-   If the graphical greeter can't start (no usable GPU), the same tuigreet runs
-   on the text console instead, also in Terminus and the same colors.
+   If the graphical greeter can't start (no usable GPU: niri won't render in
+   software, so it starts with no screen and the kiosk notices and quits), the
+   same tuigreet runs on the text console instead, also in Terminus and the
+   same colors. The VM test (`tests/greeter.nix`) checks both: the kiosk under
+   a software-rendered sway, and the fallback under the real configuration.
    (`entropy.greeter.graphical = false` always uses the console.)
 2. `entropy-session` sets `PINNACLE_CONFIG_DIR` (to `~/.config/pinnacle` if the user
    made one, otherwise `/etc/entropy/pinnacle`) and `ENTROPY_SESSION`, then runs

@@ -71,8 +71,9 @@ let
     mouse-hide-while-typing = true
   '';
 
-  # Runs inside the kiosk: tuigreet in Ghostty, then quit niri so greetd can
-  # start the session. The flag tells entropy-greeter the graphical login ran.
+  # Runs inside the kiosk compositor: tuigreet in Ghostty, then quit the
+  # compositor (with $ENTROPY_GREETER_QUIT) so greetd can start the session.
+  # The flag tells entropy-greeter the graphical login ran.
   kiosk = pkgs.writeShellScript "entropy-greeter-kiosk" ''
     # Ghostty wants writable config and cache directories; the greeter has no home.
     HOME=$(mktemp -d) && export HOME XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
@@ -81,7 +82,24 @@ let
         touch "$ENTROPY_GREETER_FLAG"
         exec ${tuigreet}
       ''}
-    ${lib.getExe pkgs.niri} msg action quit --skip-confirmation
+    eval "$ENTROPY_GREETER_QUIT"
+  '';
+
+  # niri starts even when it can't drive any screen (no GPU it will render
+  # with: it skips software renderers), and then shows nothing. So check for
+  # an output first, and if there is none quit without setting the flag, so
+  # entropy-greeter falls back to the text login.
+  niriQuit = "${lib.getExe pkgs.niri} msg action quit --skip-confirmation";
+  niriKiosk = pkgs.writeShellScript "entropy-greeter-niri-kiosk" ''
+    export ENTROPY_GREETER_QUIT=${lib.escapeShellArg niriQuit}
+    for _ in $(seq 50); do
+        if ${lib.getExe pkgs.niri} msg --json outputs | ${lib.getExe pkgs.jq} -e 'length > 0' >/dev/null; then
+            exec ${kiosk}
+        fi
+        sleep 0.1
+    done
+    echo "entropy-greeter: niri has no screen to show the login on" >&2
+    exec ${niriQuit}
   '';
 
   niriConfig = pkgs.writeText "entropy-greeter-niri.kdl" ''
@@ -115,7 +133,7 @@ let
     screenshot-path null
 
     spawn-at-startup "${lib.getExe e.keyboard}"
-    spawn-at-startup "${kiosk}"
+    spawn-at-startup "${niriKiosk}"
 
     binds {
         Mod+Ctrl+K { spawn "${lib.getExe e.keyboard}" "--toggle"; }
@@ -145,6 +163,17 @@ in
       default = config.entropy.enable;
       defaultText = lib.literalExpression "config.entropy.enable";
       description = "Whether to use the Entropy_OS login screen (greetd + tuigreet).";
+    };
+    kiosk = lib.mkOption {
+      type = lib.types.package;
+      default = kiosk;
+      readOnly = true;
+      internal = true;
+      description = ''
+        The script the login screen runs inside its compositor (Ghostty with
+        tuigreet). It needs $ENTROPY_GREETER_FLAG and $ENTROPY_GREETER_QUIT.
+        For the VM test, which runs it under sway.
+      '';
     };
     graphical = lib.mkOption {
       type = lib.types.bool;

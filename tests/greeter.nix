@@ -1,94 +1,145 @@
-# The login screen: boot to greetd, type the user name on the on-screen
-# keyboard and the password on the physical one, and check the session starts.
+# The login screen.
 #
 #   nix build .#checks.x86_64-linux.greeter -L
 #   (screenshots land in ./result/)
 #
-# If the VM can't run the graphical greeter (it needs a GPU niri can render
-# with), entropy-greeter falls back to tuigreet on the console; the test then
-# logs in there instead and says so.
+# The real greeter runs in niri, and niri won't render with a software
+# renderer, which is all the test VM's GPU offers. So the test uses two VMs:
+#
+#   kiosk     runs the login screen itself (Ghostty with tuigreet, and the
+#             on-screen keyboard) under a software-rendered sway instead of
+#             niri. The user name is typed on the on-screen keyboard and the
+#             password on the physical one, and the session must start.
+#   fallback  runs the real configuration. niri finds no screen it can use,
+#             so entropy-greeter must fall back to tuigreet on the text
+#             console, and logging in there must work.
 { pkgs, entropyModule }:
 let
   testLib = import ./lib.nix { inherit pkgs; };
   typeAlice = testLib.taps "type-alice" [ "a" "l" "i" "c" "e" "Enter" ];
-in
+  palette = pkgs.lib.importTOML ../theme/palette.toml;
 
-pkgs.testers.runNixOSTest {
-  name = "entropy-greeter";
-
-  nodes.machine = {
+  common = {
     imports = [ entropyModule ];
     entropy.enable = true;
-
     users.users.alice = {
       isNormalUser = true;
       password = "entropy";
       uid = 1000;
     };
+    virtualisation.qemu.options = [
+      "-vga none"
+      "-device virtio-gpu-pci"
+    ];
+  };
+in
 
-    environment.systemPackages = [ testLib.vpointer ];
+pkgs.testers.runNixOSTest {
+  name = "entropy-greeter";
+
+  nodes.kiosk =
+    { config, pkgs, ... }:
+    let
+      swayConfig = pkgs.writeText "greeter-sway.conf" ''
+        output * bg ${palette.login.background} solid_color
+        default_border none
+        exec ${pkgs.lib.getExe pkgs.entropy.keyboard}
+        exec ${config.entropy.greeter.kiosk}
+      '';
+    in
+    {
+      imports = [ common ];
+      services.greetd.settings.default_session.command = pkgs.lib.mkForce (
+        toString (
+          pkgs.writeShellScript "test-greeter" ''
+            export ENTROPY_GREETER_FLAG=$XDG_RUNTIME_DIR/greeter-flag
+            export ENTROPY_GREETER_QUIT="${pkgs.sway}/bin/swaymsg exit"
+            export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1
+            exec ${pkgs.systemd}/bin/systemd-cat -t entropy-greeter ${pkgs.sway}/bin/sway -c ${swayConfig}
+          ''
+        )
+      );
+      environment.systemPackages = [ testLib.vpointer ];
+      virtualisation = {
+        memorySize = 3072;
+        cores = 4;
+      };
+    };
+
+  nodes.fallback = {
+    imports = [ common ];
     virtualisation = {
-      memorySize = 4096;
-      cores = 4;
-      qemu.options = [
-        "-vga none"
-        "-device virtio-gpu-pci"
-      ];
+      memorySize = 2048;
+      cores = 2;
     };
   };
 
   testScript = ''
     def as_greeter(cmd):
-        # Inside the greeter's niri session.
+        # Inside the greeter's compositor.
         return (
             "su greeter -s /bin/sh -c '"
             "export XDG_RUNTIME_DIR=/run/user/$(id -u); "
             "export WAYLAND_DISPLAY=$(cd $XDG_RUNTIME_DIR && ls wayland-? | head -n1); "
-            "export NIRI_SOCKET=$(ls $XDG_RUNTIME_DIR/niri.*.sock | head -n1); "
             f"{cmd}'"
         )
 
-    def dump_logs():
-        print(machine.execute("journalctl -b --no-pager -o cat _SYSTEMD_UNIT=greetd.service | tail -n 120")[1])
+    def dump_logs(m):
+        print(m.execute("journalctl -b --no-pager -o cat _SYSTEMD_UNIT=greetd.service | tail -n 60")[1])
+        print(m.execute("journalctl -b --no-pager -o cat -t entropy-greeter | tail -n 100")[1])
 
-    start_all()
-    machine.wait_for_unit("greetd.service")
-
-    with subtest("the login screen appears"):
+    def log_in(m, name):
+        m.send_chars("entropy\n")
         try:
-            machine.wait_until_succeeds("pgrep -u greeter -x tuigreet", timeout=300)
-        except Exception:
-            dump_logs()
-            raise
-        graphical = machine.execute("pgrep -u greeter -x niri")[0] == 0
-        print(f"graphical greeter: {graphical}")
-        if graphical:
-            print(machine.execute(as_greeter("niri msg outputs; niri msg windows; niri msg layers"))[1])
-        print(machine.execute("ls -la /dev/dri; loginctl list-sessions; journalctl -b --no-pager -o cat -t entropy-greeter | tail -n 80")[1])
-        machine.sleep(15)
-        machine.screenshot("greeter")
-
-    with subtest("user name"):
-        if graphical:
-            # On the on-screen keyboard, through niri's virtual-keyboard support.
-            machine.wait_until_succeeds(as_greeter("ls $XDG_RUNTIME_DIR/entropy-keyboard-*.pid"), timeout=60)
-            machine.succeed(as_greeter("vpointer < ${typeAlice}"))
-        else:
-            machine.send_chars("alice\n")
-        machine.sleep(5)
-        machine.screenshot("greeter-password")
-
-    with subtest("password, and the session starts"):
-        machine.send_chars("entropy\n")
-        try:
-            machine.wait_until_succeeds(
-                "journalctl -b -o cat | grep -q 'session opened for user alice'", timeout=120
+            m.wait_until_succeeds(
+                "journalctl -b -o cat | grep -q 'session opened for user alice'", timeout=180
             )
         except Exception:
-            machine.screenshot("greeter-login-failed")
-            dump_logs()
+            m.screenshot(f"{name}-login-failed")
+            dump_logs(m)
             raise
-        if graphical:
-            machine.wait_until_fails("pgrep -u greeter -x niri", timeout=60)
+
+    start_all()
+
+    with subtest("kiosk: the login screen appears with the keyboard"):
+        kiosk.wait_for_unit("greetd.service")
+        try:
+            kiosk.wait_until_succeeds("pgrep -u greeter -x tuigreet", timeout=300)
+            kiosk.wait_until_succeeds(as_greeter("ls $XDG_RUNTIME_DIR/entropy-keyboard-*.pid"), timeout=60)
+        except Exception:
+            kiosk.screenshot("greeter-failed")
+            dump_logs(kiosk)
+            raise
+        kiosk.sleep(10)
+        kiosk.screenshot("greeter")
+
+    with subtest("kiosk: user name on the on-screen keyboard"):
+        kiosk.succeed(as_greeter("vpointer < ${typeAlice}"))
+        kiosk.sleep(5)
+        kiosk.screenshot("greeter-password")
+
+    with subtest("kiosk: password, and the session starts"):
+        log_in(kiosk, "greeter")
+        kiosk.wait_until_fails("pgrep -u greeter -x sway", timeout=60)
+
+    with subtest("fallback: no usable screen, so the text login appears"):
+        fallback.wait_for_unit("greetd.service")
+        try:
+            fallback.wait_until_succeeds(
+                "journalctl -b -o cat -t entropy-greeter | grep -q 'niri has no screen'", timeout=300
+            )
+            fallback.wait_until_fails("pgrep -u greeter -x niri", timeout=60)
+            fallback.wait_until_succeeds("pgrep -u greeter -x tuigreet", timeout=60)
+        except Exception:
+            fallback.screenshot("fallback-failed")
+            dump_logs(fallback)
+            raise
+        fallback.sleep(5)
+        fallback.screenshot("fallback")
+
+    with subtest("fallback: logging in on the console works"):
+        fallback.send_chars("alice\n")
+        fallback.sleep(3)
+        log_in(fallback, "fallback")
   '';
 }

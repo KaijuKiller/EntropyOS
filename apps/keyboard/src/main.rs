@@ -224,6 +224,7 @@ fn run(opts: Options) -> anyhow::Result<()> {
         qh: qh.clone(),
         start: Instant::now(),
         exit: false,
+        waiting_for_output: false,
     };
 
     let mut event_loop: EventLoop<App> = EventLoop::try_new()?;
@@ -322,6 +323,9 @@ struct App {
     qh: QueueHandle<App>,
     start: Instant,
     exit: bool,
+    /// The compositor closed our surface for lack of an output; make a new
+    /// one when an output appears.
+    waiting_for_output: bool,
 }
 
 impl App {
@@ -736,15 +740,30 @@ impl OutputHandler for App {
     fn output_state(&mut self) -> &mut OutputState {
         &mut self.output_state
     }
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {
+        if self.waiting_for_output {
+            self.waiting_for_output = false;
+            self.create_surface();
+        }
+    }
     fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
 }
 
 impl LayerShellHandler for App {
     fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
-        // The output went away; try again on whatever is left.
-        self.create_surface();
+        // The output went away, or there never was one. Recreating at once
+        // would loop if there is none left, so try again now only if some
+        // output remains, and otherwise when the next one appears.
+        self.layer = None;
+        self.configured = false;
+        self.rects.clear();
+        if self.output_state.outputs().next().is_some() && !self.waiting_for_output {
+            self.waiting_for_output = true; // one retry; a second close waits
+            self.create_surface();
+        } else {
+            self.waiting_for_output = true;
+        }
     }
 
     fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface, cfg: LayerSurfaceConfigure, _: u32) {
@@ -757,6 +776,7 @@ impl LayerShellHandler for App {
             if cfg.new_size.1 == 0 { dh } else { cfg.new_size.1 },
         );
         self.configured = true;
+        self.waiting_for_output = false;
         self.draw();
     }
 }
