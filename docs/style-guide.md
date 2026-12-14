@@ -15,7 +15,8 @@ Each rule has an id (`F3`, `OS4`, `A5`) to cite in reviews and commit messages.
 Values come from `theme/palette.toml` and the code named in each section; if
 this guide and the code disagree, fix one of them in the same change. The status
 of the work is tracked in [status.md](status.md). A styled copy of this guide,
-with specimens, is [style-guide.html](style-guide.html).
+with specimens and the animations as GIFs, is the website in
+[style-guide/](style-guide/index.html) (open `index.html`; it works offline).
 
 ---
 
@@ -176,6 +177,8 @@ rendered at build time, so it needs no fonts at boot.
   mark is 264 px at full size.
 - Background `void`. Only `accent`, `bright` and `deep` reds.
 
+![The boot splash from start to the outro](style-guide/media/boot.gif)
+
 ## OS2. Login screen
 
 tuigreet in Ghostty, under a niri kiosk (`nix/modules/greeter.nix`).
@@ -224,6 +227,9 @@ Pinnacle draws NeXT-style frames (`config/pinnacle/src/main.rs`):
 | `spiral` | 120 s | turns clockwise once (the arms fall inward); the core glow (40 units) breathes 1→1.25× and 0.55→1 opacity every 4 s; a vignette clears inside 55% of an ellipse 62%×70% of the screen and darkens to 85% at its edge. 20 fps |
 | `descent` | 5 s | scales 1→1.13636 and turns 0→−4° about the centre: one ring's step, so the loop is seamless. 20 fps |
 | `signal` | 7 s / 2.4 s | a 160-unit band sweeps down, clear above, `accent` at 7% to `bright` at 22% at its lower edge; two square rings (18 units, 2-unit edge) grow to 7× and fade from 0.9, 1.2 s apart; the centre dot dims to 0.45 and back. 30 fps |
+
+![Spiral](style-guide/media/live-spiral.gif) ![Vortex](style-guide/media/live-vortex.gif)
+![Descent](style-guide/media/live-descent.gif) ![Signal](style-guide/media/live-signal.gif)
 
 ## OS5. Dock
 
@@ -299,6 +305,8 @@ niri, the login screen, GTK and `XCURSOR_THEME`.
 - Black with a red edge reads on light, dark and red backgrounds alike.
 - Every cursor answers to its standard names and the common aliases
   (`left_ptr`, `xterm`, `watch`, …), so apps never fall back to another theme.
+
+![wait](style-guide/media/cursor-wait.gif) ![progress](style-guide/media/cursor-progress.gif)
 
 ---
 

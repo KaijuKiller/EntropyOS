@@ -393,3 +393,40 @@ mod frames {
         }
     }
 }
+
+/// Dumps a looping frame sequence of one live wallpaper for the style guide's
+/// GIFs (docs/media/make.py runs this):
+///
+///     ENTROPY_LIVE_SEQ="descent.svg OUT_DIR W H FPS SECONDS SPEED" \
+///         cargo test --release -p entropy-desktop -- --ignored sequence
+///
+/// SPEED plays the motion faster than life (Spiral takes two minutes a
+/// turn, too long for a GIF).
+#[cfg(test)]
+mod sequence {
+    use super::*;
+
+    #[test]
+    #[ignore]
+    fn sequence() {
+        let spec = std::env::var("ENTROPY_LIVE_SEQ").expect("set ENTROPY_LIVE_SEQ");
+        let a: Vec<&str> = spec.split_whitespace().collect();
+        let [svg, out, w, h, fps, secs, speed] = a[..] else { panic!("ENTROPY_LIVE_SEQ needs 7 fields") };
+        let (w, h, fps): (u32, u32, f64) = (w.parse().unwrap(), h.parse().unwrap(), fps.parse().unwrap());
+        let (secs, speed): (f64, f64) = (secs.parse().unwrap(), speed.parse().unwrap());
+        let out = std::path::PathBuf::from(out);
+        std::fs::create_dir_all(&out).unwrap();
+        let wp = Wallpaper::load(std::path::Path::new(svg)).unwrap();
+        let live = Live::new(&wp, wp.motion.expect("not a live wallpaper"), w, h, Rgb(0, 0, 0));
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        let n = (secs * fps).round() as usize;
+        for i in 0..n {
+            live.draw(i as f64 / fps * speed, &mut buf);
+            let img = image::RgbImage::from_fn(w, h, |x, y| {
+                let i = ((y * w + x) * 4) as usize;
+                image::Rgb([buf[i + 2], buf[i + 1], buf[i]])
+            });
+            img.save(out.join(format!("{i:04}.png"))).unwrap();
+        }
+    }
+}

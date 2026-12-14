@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""Builds docs/style-guide.html, the styled copy of docs/style-guide.md.
+"""Builds docs/style-guide/, the style guide as a website.
 
-    python3 docs/build-style-guide.py [--assets PREFIX] [--out FILE]
+    python3 docs/build-style-guide.py [--out DIR] [--fragment FILE]
 
-The Markdown stays the source; this turns it into a page set in the Entropy
-look, and drops specimens in after some sections: the palette and themes
-(read from theme/palette.toml and the shell's palette.rs), the marks and
-lockups, the boot splash frames and the cursors (drawn by their own
-generate.py scripts), and the wallpapers with their live motion.
+The Markdown (docs/style-guide.md) stays the source; this turns it into a
+page set in the Entropy look and drops specimens in after some sections: the
+palette and themes (read from theme/palette.toml and the shell's
+palette.rs), the marks and lockups, the boot splash, the wallpapers and the
+cursors (drawn by their own generate.py scripts).
 
-Wallpapers are linked, not inlined: PREFIX is where the page finds them
-(default ../theme/wallpapers/, right for the copy in docs/). Run it again
-after changing the guide or any of the art.
+The folder is self-contained: index.html, the wallpapers (copied from
+theme/wallpapers), IBM Plex (fonts/, under its OFL licence) and the GIFs
+(media/, made by make-style-guide-gifs.py). Open index.html or serve the
+folder as it is. --fragment also writes just the page body, for hosts that
+wrap it themselves. Run it again after changing the guide or any of the art.
 """
 import argparse
 import html
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -157,7 +160,12 @@ def markdown(text, after_heading):
         while i < n and lines[i].strip() and not re.match(r'(#|\||- |\d+\. |```|---)', lines[i]):
             para.append(lines[i])
             i += 1
-        out.append(f'<p>{inline(" ".join(para))}</p>')
+        text = " ".join(para)
+        # A paragraph of only images is the GIFs shown on GitHub; the page
+        # has its own specimens there.
+        if re.fullmatch(r'(\s*!\[[^\]]*\]\([^)]+\))+\s*', text):
+            continue
+        out.append(f'<p>{inline(text)}</p>')
     flush_pending()
     return '\n'.join(out), toc
 
@@ -226,7 +234,9 @@ def boot_specimen():
         done = fr('mark-49')
         split = (f'<figure class="split"><div class="f"><div class="top">{done}</div>'
                  f'<div class="bot">{done}</div></div><figcaption>outro</figcaption></figure>')
-    return (f'<div class="specimen boot"><div class="frames">{cells}{split}</div>'
+    return (f'<div class="specimen boot"><img class="bootgif" src="media/boot.gif" width="640" height="400" '
+            f'alt="The boot splash playing: the mark draws in, the name types out, the line fills, then the lockup splits">'
+            f'<div class="frames">{cells}{split}</div>'
             f'<div class="bootword">{word}</div></div>')
 
 
@@ -236,13 +246,14 @@ def wallpapers_specimen(prefix):
              ('lattice', 'Lattice', '')]
     out = []
     for f, name, motion in items:
-        extra = ''
-        if motion == 'signal':
-            extra = '<span class="scan"></span><span class="ring"></span><span class="ring r2"></span>'
+        # Live ones show a GIF drawn by entropy-desktop's own renderer.
+        src = f'media/live-{name.lower()}.gif' if motion else f'{prefix}{f}.svg'
         live = f'<i>live: {motion}</i>' if motion else ''
-        out.append(f'<figure class="wp {motion}"><div class="v"><img src="{prefix}{f}.svg" alt="{name} wallpaper" '
-                   f'loading="lazy">{extra}</div><figcaption>{name} {live}</figcaption></figure>')
-    return '<div class="specimen wallpapers">' + ''.join(out) + '</div><p class="note">Live wallpapers move at their real speed here (Spiral takes two minutes a turn).</p>'
+        out.append(f'<figure class="wp"><div class="v"><img src="{src}" alt="{name} wallpaper" '
+                   f'loading="lazy"></div><figcaption>{name} {live}</figcaption></figure>')
+    return ('<div class="specimen wallpapers">' + ''.join(out) + '</div><p class="note">The live ones play as GIFs '
+            "from the desktop's own renderer. Spiral and Vortex are sped up (a real turn takes two minutes); "
+            'Descent and Signal run at their real speed.</p>')
 
 
 def cursors_specimen():
@@ -256,8 +267,9 @@ def cursors_specimen():
             delays = [int(x) for x in re.search(r'delays (.*)', desc).group(1).split()]
             frames = [svg_inner(open(os.path.join(d, f'{nm}-{k}.svg')).read()) for k in range(len(delays))]
             if len(frames) > 1:
-                stack = ''.join(f'<div class="fr"{"" if k == 0 else " hidden"}>{s}</div>' for k, s in enumerate(frames))
-                cells.append(f'<figure class="cur anim" data-delays="{",".join(map(str, delays))}">{stack}<figcaption>{nm}</figcaption></figure>')
+                # Animated ones play as GIFs (make-style-guide-gifs.py).
+                cells.append(f'<figure class="cur"><img src="media/cursor-{nm}.gif" width="48" height="48" '
+                             f'alt="The {nm} cursor, animated"><figcaption>{nm}</figcaption></figure>')
             else:
                 cells.append(f'<figure class="cur">{frames[0]}<figcaption>{nm}</figcaption></figure>')
             data[nm] = frames[0]
@@ -276,6 +288,10 @@ CSS = r'''
 :root{color-scheme:dark;--void:#000;--bg:#080404;--surface:#0e0002;--raised:#241214;--line:#5a141e;--fg:#ece2e2;--dim:#c0acac;--muted:#877070;--bright:#ff4e4e;--accent:#e11622;--mid:#a8101b;--bar:#7d0c12;--deep:#3a0006}
 *{box-sizing:border-box;min-width:0;border-radius:0}
 html{scroll-padding-top:16px}
+@font-face{font-family:"IBM Plex Sans";font-weight:400;src:url(fonts/IBMPlexSans-Regular.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;src:url(fonts/IBMPlexSans-SemiBold.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;src:url(fonts/IBMPlexMono-Regular.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"IBM Plex Mono";font-weight:600;src:url(fonts/IBMPlexMono-SemiBold.ttf) format("truetype");font-display:swap}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;CURSOR_DEFAULT}
 a{color:var(--bright);text-decoration:none;border-bottom:1px solid var(--line);CURSOR_POINTER}
 a:hover{border-color:var(--bright)}
@@ -350,6 +366,7 @@ tbody tr:hover{background:var(--surface)}
 figcaption{font:13px "IBM Plex Mono",monospace;color:var(--dim)}
 figcaption i{display:block;font-style:normal;color:var(--bright);font-size:11px}
 .boot{background:var(--void);border:1px solid var(--line);padding:16px}
+.bootgif{display:block;width:100%;max-width:640px;height:auto;margin:0 auto 16px;border:1px solid var(--line)}
 .boot .frames{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .boot figure{margin:0;text-align:center}
 .boot .f{position:relative;aspect-ratio:1}
@@ -365,45 +382,20 @@ figcaption i{display:block;font-style:normal;color:var(--bright);font-size:11px}
 .wp .v{position:relative;aspect-ratio:16/10;overflow:hidden;border:1px solid var(--line);background:var(--void)}
 .wp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .wp figcaption{margin-top:6px}
-.wp.spiral img{animation:turn 120s linear infinite}
-.wp.spiral .v::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 62% 70% at 50% 50%,rgba(8,4,4,0) 55%,rgba(8,4,4,.85) 100%)}
-.wp.descent img{animation:fall 5s linear infinite}
-.wp .scan{position:absolute;left:0;right:0;top:0;height:20%;background:linear-gradient(to bottom,rgba(225,22,34,0) 0%,rgba(225,22,34,.07) 80%,rgba(255,78,78,.22) 98%,rgba(255,78,78,0));animation:scan 7s linear infinite}
-.wp .ring{position:absolute;left:calc(50% - 2.5px);top:calc(47.5% - 2.5px);width:5px;height:5px;border:1px solid var(--bright);animation:ring 2.4s ease-out infinite}
-.wp .ring.r2{animation-delay:1.2s}
-@keyframes turn{to{transform:rotate(360deg)}}
-@keyframes fall{from{transform:scale(1) rotate(0)}to{transform:scale(1.13636) rotate(-4deg)}}
-@keyframes scan{from{transform:translateY(-100%)}to{transform:translateY(500%)}}
-@keyframes ring{0%{transform:scale(1);opacity:.9}100%{transform:scale(7);opacity:0}}
 .cursors{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .cur{margin:0;background:var(--void);border:1px solid var(--line);padding:10px 6px 6px;text-align:center;position:relative}
-.cur svg{width:48px;height:48px;display:block;margin:0 auto 4px}
+.cur svg,.cur img{width:48px;height:48px;display:block;margin:0 auto 4px}
 .cur:nth-child(3n+2){background:var(--fg)}
 .cur:nth-child(3n+2) figcaption{color:var(--bg)}
 .cur:nth-child(3n){background:var(--accent)}
 .cur:nth-child(3n) figcaption{color:#fff}
-.cur .fr[hidden]{display:none}
 footer{border-top:2px solid var(--accent);background:var(--void);color:var(--muted);font:13px "IBM Plex Mono",monospace;padding:20px max(5vw,16px)}
-@media(prefers-reduced-motion:reduce){.wp img,.wp .scan,.wp .ring{animation:none}.wp .scan,.wp .ring{display:none}}
 @media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr);gap:24px}nav.toc{position:static;max-height:none}nav.toc .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}nav.toc a.p{grid-column:1/-1}}
 @media(max-width:640px){.top .in{grid-template-columns:minmax(0,1fr)}.top .mark svg{width:96px}.top .word{letter-spacing:.35em}.parts{grid-template-columns:minmax(0,1fr)}.lockups{grid-template-columns:minmax(0,1fr)}.boot .frames{grid-template-columns:repeat(3,minmax(0,1fr))}table{font-size:13px}th,td{padding:6px 5px}}
 '''
 
 JS = r'''
 {
-  // Animated cursors: step through the frames with their own delays.
-  for (const fig of document.querySelectorAll('.cur.anim')) {
-    const frames = [...fig.querySelectorAll('.fr')];
-    const delays = fig.dataset.delays.split(',').map(Number);
-    let k = 0;
-    const tick = () => {
-      frames[k].hidden = true;
-      k = (k + 1) % frames.length;
-      frames[k].hidden = false;
-      setTimeout(tick, delays[k]);
-    };
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(tick, delays[0]);
-  }
   // Mark the index entry for the section in view.
   const links = new Map([...document.querySelectorAll('nav.toc a[href^="#"]')].map(a => [a.getAttribute('href').slice(1), a]));
   const seen = new IntersectionObserver(es => {
@@ -425,11 +417,13 @@ def cursor_css(svg, hx, hy):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--assets', default='../theme/wallpapers/', help='where the page finds the wallpaper SVGs')
-    ap.add_argument('--out', default=path('docs', 'style-guide.html'))
-    ap.add_argument('--fragment', action='store_true',
-                    help='leave out the doctype and <head> wrapper (for hosts that add their own)')
+    ap.add_argument('--out', default=path('docs', 'style-guide'), help='the site folder')
+    ap.add_argument('--fragment', metavar='FILE',
+                    help='also write the page without its doctype and <head> wrapper, for hosts that add their own')
     args = ap.parse_args()
+    for gif in ('boot', 'cursor-wait', 'cursor-progress', 'live-spiral', 'live-vortex', 'live-descent', 'live-signal'):
+        if not os.path.exists(path('docs', 'style-guide', 'media', gif + '.gif')):
+            sys.exit(f'media/{gif}.gif is missing: run docs/make-style-guide-gifs.py first')
 
     cursors, cur_svgs = cursors_specimen()
     specimens = {
@@ -437,7 +431,7 @@ def main():
         'f2': themes_specimen(),
         'f6': marks_specimen(),
         'os1': boot_specimen(),
-        'os4': wallpapers_specimen(args.assets),
+        'os4': wallpapers_specimen('wallpapers/'),
         'os9': cursors,
     }
     body, toc = markdown(read('docs', 'style-guide.md'), lambda hid: specimens.get(hid))
@@ -465,9 +459,6 @@ def main():
     page = f'''<title>Entropy_OS style guide</title>
 <meta name="claude:search" content="The Entropy_OS style guide: the colours, themes, shapes, type, marks and motion shared by the OS and its apps, then the rules for the boot splash, login, desktop, wallpapers, dock, step menu, cursors and terminal apps. Set in the OS's own red-and-black look with square corners, with live specimens of the palette, marks, wallpapers and cursors. A brand book and design-system reference.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>{css}</style>
 <header class="top"><div class="in">
 <div><div class="mark">{origin}</div><div class="word">ENTROPY_OS</div></div>
@@ -481,15 +472,24 @@ def main():
 <nav class="toc" aria-label="Sections"><div class="h">entropy · style guide</div><div class="list">{"".join(nav)}</div></nav>
 <main>{body}</main>
 </div>
-<footer>Generated from docs/style-guide.md by docs/build-style-guide.py. Edit the Markdown, then run the script.</footer>
+<footer>Generated from docs/style-guide.md by docs/build-style-guide.py. Edit the Markdown, then run the script. IBM Plex is under the SIL Open Font License (fonts/LICENSE.txt).</footer>
 <script>{JS}</script>
 '''
-    if not args.fragment:
-        page = ('<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n'
-                '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + page)
-    with open(args.out, 'w', encoding='utf-8') as f:
+    if args.fragment:
+        with open(args.fragment, 'w', encoding='utf-8') as f:
+            f.write(page)
+    page = ('<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n'
+            '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + page)
+    os.makedirs(args.out, exist_ok=True)
+    with open(os.path.join(args.out, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(page)
-    print(f'{args.out}: {len(page) // 1024} KB')
+    # The wallpapers it shows; the fonts and GIFs already live in the folder.
+    walls = os.path.join(args.out, 'wallpapers')
+    os.makedirs(walls, exist_ok=True)
+    for svg in os.listdir(path('theme', 'wallpapers')):
+        if svg.endswith('.svg'):
+            shutil.copyfile(path('theme', 'wallpapers', svg), os.path.join(walls, svg))
+    print(f'{args.out}/index.html: {len(page) // 1024} KB')
 
 
 if __name__ == '__main__':
