@@ -51,6 +51,7 @@
           keyboard = self'.callPackage ./nix/packages/keyboard.nix { };
           shell = self'.callPackage ./nix/packages/shell.nix { };
           wallpapers = self'.callPackage ./nix/packages/wallpapers.nix { };
+          plymouth-theme = self'.callPackage ./nix/packages/plymouth-theme.nix { };
         });
       };
 
@@ -75,6 +76,7 @@
           keyboard
           shell
           wallpapers
+          plymouth-theme
           ;
         default = pkgs.entropy.session;
         iso = self.nixosConfigurations.live.config.system.build.isoImage;
@@ -89,6 +91,11 @@
         desktop = import ./tests/desktop.nix {
           inherit pkgs;
           # The test reuses `pkgs` (which has the overlay), so import the module alone.
+          entropyModule = ./nix/modules;
+        };
+        # Plays the boot splash on a VM's console and takes screenshots.
+        boot-splash = import ./tests/boot-splash.nix {
+          inherit pkgs;
           entropyModule = ./nix/modules;
         };
         # Boots to the login screen and logs in with the on-screen keyboard.

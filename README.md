@@ -147,11 +147,28 @@ Template syntax: `{{ red.primary }}` → `#d41f2f`; filters `nohash`, `rgb`,
 `rgbf` (0–1 floats), `argb` (Qt format) and `r`/`g`/`b` (one decimal channel). To theme
 a new app, add a `.tmpl` file under `theme/templates/` and rerun the generator.
 
+## Mark and boot splash
+
+The official mark is **Origin**: a diamond outline with a dot at its centre
+(`theme/brand/origin.svg`; `origin-mono.svg` for one colour on red). The name is
+always written in full, ENTROPY_OS, in IBM Plex Mono SemiBold capitals tracked at
+half the type size. The dock's corner block draws the mark.
+
+The boot splash is a Plymouth theme (`theme/boot`, on with `entropy.enable`; turn
+it off with `entropy.boot.splash = false`). The mark draws itself in, the name
+types out under it and a thin line tracks boot progress. The disk password is
+asked in the same place, one red square per character. Just before the login
+screen appears, the lockup splits along a red scanline, the way the Split mark
+does, and the screen goes black. That outro holds back the login screen by
+0.8 s. `generate.py` draws the frames; the package renders them with resvg, so
+the splash needs no fonts at boot. Shutdown and reboot show the lockup at rest.
+
 ## Testing
 
 ```sh
 nix flake check                                   # builds packages and the system
 nix build .#checks.x86_64-linux.desktop -L        # VM test; screenshots in ./result/
+nix build .#checks.x86_64-linux.boot-splash -L    # the boot splash, stage by stage
 ```
 
 The VM test boots Entropy_OS, logs in through greetd, checks Pinnacle, its config
@@ -281,5 +298,5 @@ Apps still to write or package are tracked in [docs/software-checklist.md](docs/
 - [x] **Phase 3, shell:** step menu (status step, submenus, right-click actions), dock, Settings, named workspaces
 - [ ] **Phase 3b:** tear-off menus, Settings pages for displays/sound/network/Bluetooth/power, theme for borders, GTK and the login screen
 - [ ] **Phase 4, distribution:** branding, Calamares (systemd-boot, btrfs, edition choice, offline install), release pipeline and binary cache
-- [ ] **Phase 5, polish:** Plymouth, greeter theme, installer slideshow, wallpapers
+- [ ] **Phase 5, polish:** ~~Plymouth~~ (done), greeter theme, installer slideshow, ~~wallpapers~~ (done), live wallpapers
 - [ ] **Phase 6, bundled apps:** flakes for the Entropy apps, added to their editions

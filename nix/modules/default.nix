@@ -9,6 +9,7 @@
     ./theme.nix
     ./desktop.nix
     ./greeter.nix
+    ./boot.nix
     ./profiles/gaming.nix
   ];
 

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Entropy
+Description=The Origin mark draws in, ENTROPY_OS types out, and the lockup splits on the way to the login screen
+ModuleName=script
+
+[script]
+ImageDir=@out@/share/plymouth/themes/entropy
+ScriptFile=@out@/share/plymouth/themes/entropy/entropy.script

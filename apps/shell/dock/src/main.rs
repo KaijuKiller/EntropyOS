@@ -505,12 +505,29 @@ impl App {
         };
         match &block.kind {
             Kind::Menu => {
-                // A diamond, drawn so it stays crisp at any size.
-                let r = size / 5;
+                // The Origin mark (theme/brand/origin.svg): a diamond outline
+                // with a dot at its centre, drawn row by row so it stays crisp
+                // at any size. In the SVG the diamond's half-width is 40, the
+                // stroke 4 and the dot's radius 7; at 1x the stroke and dot
+                // get a 2 px minimum so the outline doesn't read as a dotted line.
+                let r = size * 6 / 25;
                 let (cx, cy) = (x + size / 2, y + size / 2 - 5 * s);
+                // A stroke of width w across a 45° edge spans w·√2 horizontally.
+                let edge = ((r * 4 * 1414 / 40) / 1000).max(2 * s);
                 for dy in -r..=r {
                     let half = r - dy.abs();
-                    cv.fill(cx - half, cy + dy, 2 * half + 1, 1, p.bright);
+                    let inner = half - edge;
+                    if inner < 0 {
+                        cv.fill(cx - half, cy + dy, 2 * half + 1, 1, p.bright);
+                    } else {
+                        cv.fill(cx - half, cy + dy, half - inner, 1, p.bright);
+                        cv.fill(cx + inner + 1, cy + dy, half - inner, 1, p.bright);
+                    }
+                }
+                let dot = (r * 7 / 40).max(2 * s);
+                for dy in -dot..=dot {
+                    let w = (((dot * dot - dy * dy) as f64).sqrt()).round() as i32;
+                    cv.fill(cx - w, cy + dy, 2 * w + 1, 1, p.bright);
                 }
                 label(self, cv, &block.label, p.muted);
             }

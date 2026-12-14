@@ -238,6 +238,18 @@ Same keys, same meaning, in every app:
   red on black.
 - A Nix flake output (`packages.<system>.default`) so the OS can include it.
 
+## 11. The Entropy_OS mark
+
+- **The mark** is Origin (`theme/brand/origin.svg`): a diamond outline with a
+  dot at its centre, in `accent` red on black. On a red ground use
+  `origin-mono.svg`. Don't fill it, rotate it or add effects.
+- **The name** is ENTROPY_OS, always in full: IBM Plex Mono SemiBold,
+  capitals, tracking half the type size (16 px type, 8 px tracking). In a
+  terminal, where letters can't be tracked, write `E N T R O P Y _ O S`.
+- **Lockups**: mark beside the name, 1.7–2.3× the type size (installer
+  headers, the login screen), or mark above the name (boot, About).
+- App icons keep their own marks; `◆` stays the in-text app symbol.
+
 ## Checklist for bringing an app up to standard
 
 - [ ] Uses one layout family (section 1)
