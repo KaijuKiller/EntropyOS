@@ -46,6 +46,8 @@ in
       e.pinnacle-config
       e.keyboard # on-screen keyboard: step menu › Keyboard, or Mod+Ctrl+K
       xwayland-satellite # X11 apps under niri
+      # The default browser. Pre-alpha: many sites still break in it.
+      ladybird
       # Used by the key bindings and the step menu.
       alacritty
       brightnessctl
@@ -64,6 +66,16 @@ in
       QT_QPA_PLATFORM = "wayland;xcb";
       QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
     };
+
+    # Ladybird opens web links and HTML files.
+    xdg.mime.defaultApplications = lib.mkMerge (
+      map (type: { ${type} = lib.mkDefault "org.ladybird.Ladybird.desktop"; }) [
+        "text/html"
+        "application/xhtml+xml"
+        "x-scheme-handler/http"
+        "x-scheme-handler/https"
+      ]
+    );
 
     security.pam.services.swaylock = { };
     security.polkit.enable = true;
