@@ -156,7 +156,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("step menu opens"):
         spawn("entropy-menu")
-        machine.wait_until_succeeds("pgrep -u alice -f bin/entropy-stepmenu", timeout=60)
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-stepmen", timeout=60)
         machine.sleep(10)
         machine.screenshot("step-menu")
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${hoverMenu}"))
@@ -164,7 +164,7 @@ pkgs.testers.runNixOSTest {
         machine.screenshot("step-menu-submenu")
         # Running it again closes it.
         spawn("entropy-menu")
-        machine.wait_until_fails("pgrep -u alice -f 'bin/entropy-stepmenu'", timeout=60)
+        machine.wait_until_fails("pgrep -u alice -x entropy-stepmen", timeout=60)
 
     with subtest("the dock's corner block opens the step menu"):
         # Windows cover the dock (it is under them), so tap where the corner
@@ -172,11 +172,11 @@ pkgs.testers.runNixOSTest {
         machine.succeed("pkill -u alice -x alacritty || true; pkill -u alice -x foot || true")
         machine.sleep(5)
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dockCorner}"))
-        machine.wait_until_succeeds("pgrep -u alice -f 'bin/entropy-stepmenu'", timeout=60)
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-stepmen", timeout=60)
         machine.sleep(8)
         machine.screenshot("dock-menu")
         spawn("entropy-menu")
-        machine.wait_until_fails("pgrep -u alice -f 'bin/entropy-stepmenu'", timeout=60)
+        machine.wait_until_fails("pgrep -u alice -x entropy-stepmen", timeout=60)
 
     with subtest("on-screen keyboard types through Pinnacle"):
         spawn("foot kb-sink")
