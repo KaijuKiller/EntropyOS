@@ -1,0 +1,311 @@
+//! What the menus contain, independent of drawing: the main menu, its
+//! submenus and the right-click actions, built from shell.toml and the
+//! installed apps.
+
+use std::collections::BTreeMap;
+
+use entropy_shell::{
+    config::{self, ShellConfig},
+    desktop::{self, App},
+};
+
+#[derive(Clone, Debug)]
+pub enum Icon {
+    None,
+    Glyph(char),
+    App(String),
+}
+
+#[derive(Clone, Debug)]
+pub enum Sub {
+    Favorites,
+    Applications,
+    Group(String),
+    Settings,
+    Session,
+    /// "Reboot?" with No / Yes.
+    Confirm(&'static str, Box<Act>),
+}
+
+#[derive(Clone, Debug)]
+pub enum Act {
+    Sub(Sub),
+    Run(String),
+    App(App),
+    Settings(String),
+    Lock,
+    LogOut,
+    Suspend,
+    Reboot,
+    PowerOff,
+    /// "No" in a confirmation: close that step.
+    Back,
+    ToggleFavorite(String),
+    ToggleDock(String),
+    ToggleMainMenu(String),
+}
+
+#[derive(Clone, Debug)]
+pub struct Item {
+    pub icon: Icon,
+    pub label: String,
+    pub act: Act,
+    pub muted: bool,
+}
+
+impl Item {
+    fn new(icon: Icon, label: impl Into<String>, act: Act) -> Self {
+        Self { icon, label: label.into(), act, muted: false }
+    }
+
+    fn muted(mut self) -> Self {
+        self.muted = true;
+        self
+    }
+
+    pub fn opens_step(&self) -> bool {
+        matches!(self.act, Act::Sub(_))
+    }
+
+    /// The app this row launches, for the right-click menu.
+    pub fn app(&self) -> Option<&App> {
+        match &self.act {
+            Act::App(a) => Some(a),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum Row {
+    Item(Item),
+    Sep,
+    Head(String),
+    /// Status text; `first` is drawn brighter and with more space above.
+    Status { text: String, first: bool, last: bool },
+}
+
+pub struct Catalog {
+    pub cfg: ShellConfig,
+    pub apps: BTreeMap<String, App>,
+}
+
+fn app_item(a: &App) -> Item {
+    let icon = a.icon.clone().map(Icon::App).unwrap_or(Icon::Glyph('•'));
+    Item::new(icon, a.name.clone(), Act::App(a.clone()))
+}
+
+fn step_icon(id: &str) -> char {
+    match id {
+        "favorites" => '♦',
+        "applications" => '■',
+        "terminal" => '>',
+        "browser" => '●',
+        "files" => '⌂',
+        "settings" => '≡',
+        "screenshot" => '#',
+        "keyboard" => '…',
+        "session" => '○',
+        _ => '•',
+    }
+}
+
+pub fn settings_icon(id: &str) -> char {
+    match id {
+        "appearance" => '●',
+        "dock" => '■',
+        "menu" => '≡',
+        "workspaces" => '#',
+        "default-apps" => '→',
+        "keyboard" => '¶',
+        "display" => '►',
+        "sound" => '♪',
+        "network" => '↑',
+        "bluetooth" => '•',
+        "power" => '○',
+        "updates" => '↓',
+        "about" => '+',
+        _ => '•',
+    }
+}
+
+/// Which separator group a main-menu step belongs to, so a line goes
+/// between groups as in the mockup.
+fn group(id: &str) -> u8 {
+    match id {
+        "favorites" | "applications" => 0,
+        "settings" | "session" => 2,
+        _ => 1,
+    }
+}
+
+impl Catalog {
+    pub fn load() -> Self {
+        Self { cfg: ShellConfig::load(), apps: desktop::all_apps() }
+    }
+
+    fn resolve(&self, id: &str) -> Option<App> {
+        self.apps.get(id).cloned().or_else(|| desktop::find(id))
+    }
+
+    pub fn main(&self, status: bool) -> Vec<Row> {
+        let mut rows = Vec::new();
+        if status && self.cfg.menu.status {
+            let (time, date) = entropy_shell::status::clock();
+            let mut lines = vec![format!("{time} · {date}")];
+            let second: Vec<String> =
+                [entropy_shell::status::network(), entropy_shell::status::battery()].into_iter().flatten().collect();
+            if !second.is_empty() {
+                lines.push(second.join(" · "));
+            }
+            if let Some(v) = entropy_shell::status::volume() {
+                lines.push(v);
+            }
+            let n = lines.len();
+            for (i, text) in lines.into_iter().enumerate() {
+                rows.push(Row::Status { text, first: i == 0, last: i + 1 == n });
+            }
+            rows.push(Row::Sep);
+        }
+        let mut last_group = None;
+        for id in &self.cfg.menu.items {
+            let item = if let Some((_, label)) = config::BUILTIN_STEPS.iter().find(|(b, _)| b == id) {
+                let act = match id.as_str() {
+                    "favorites" => Act::Sub(Sub::Favorites),
+                    "applications" => Act::Sub(Sub::Applications),
+                    "settings" => Act::Sub(Sub::Settings),
+                    "session" => Act::Sub(Sub::Session),
+                    other => match desktop::builtin_command(other) {
+                        Some(cmd) => Act::Run(cmd),
+                        None => continue,
+                    },
+                };
+                Item::new(Icon::Glyph(step_icon(id)), *label, act)
+            } else if let Some(a) = self.resolve(id) {
+                app_item(&a)
+            } else {
+                continue;
+            };
+            let g = group(id);
+            if last_group.is_some_and(|l| l != g) {
+                rows.push(Row::Sep);
+            }
+            last_group = Some(g);
+            rows.push(Row::Item(item));
+        }
+        rows
+    }
+
+    pub fn sub(&self, sub: &Sub) -> Vec<Row> {
+        match sub {
+            Sub::Favorites => {
+                let mut rows: Vec<Row> = self
+                    .cfg
+                    .favorites
+                    .apps
+                    .iter()
+                    .filter_map(|id| self.resolve(id))
+                    .map(|a| Row::Item(app_item(&a)))
+                    .collect();
+                if rows.is_empty() {
+                    rows.push(Row::Head("Right-click an app to add it".into()));
+                }
+                rows.push(Row::Sep);
+                rows.push(Row::Item(
+                    Item::new(Icon::Glyph('+'), "Edit favorites…", Act::Settings("menu".into())).muted(),
+                ));
+                rows
+            }
+            Sub::Applications => {
+                let mut groups: Vec<&str> = Vec::new();
+                for a in self.apps.values() {
+                    let g = a.group();
+                    if !groups.contains(&g) {
+                        groups.push(g);
+                    }
+                }
+                let order = |g: &str| {
+                    desktop::GROUPS.iter().position(|(t, _)| *t == g).unwrap_or(desktop::GROUPS.len())
+                };
+                groups.sort_by_key(|g| order(g));
+                groups
+                    .into_iter()
+                    .map(|g| Row::Item(Item::new(Icon::None, g, Act::Sub(Sub::Group(g.to_string())))))
+                    .collect()
+            }
+            Sub::Group(g) => {
+                let mut apps: Vec<&App> = self.apps.values().filter(|a| a.group() == g).collect();
+                apps.sort_by_key(|a| a.name.to_lowercase());
+                apps.into_iter().map(|a| Row::Item(app_item(a))).collect()
+            }
+            Sub::Settings => {
+                let mut rows = vec![Row::Head("Settings".into())];
+                let mut last_built = None;
+                for id in &self.cfg.menu.settings {
+                    let Some((_, label, built)) = config::SETTINGS_PAGES.iter().find(|p| p.0 == id) else {
+                        continue;
+                    };
+                    if last_built.is_some_and(|b| b != *built) {
+                        rows.push(Row::Sep);
+                    }
+                    last_built = Some(*built);
+                    rows.push(Row::Item(Item::new(
+                        Icon::Glyph(settings_icon(id)),
+                        *label,
+                        Act::Settings(id.clone()),
+                    )));
+                }
+                rows.push(Row::Sep);
+                rows.push(Row::Item(
+                    Item::new(Icon::Glyph('+'), "Customize this menu…", Act::Settings("menu".into())).muted(),
+                ));
+                rows
+            }
+            Sub::Session => vec![
+                Row::Item(Item::new(Icon::None, "Lock", Act::Lock)),
+                Row::Item(Item::new(Icon::None, "Log out", Act::Sub(Sub::Confirm("Log out", Box::new(Act::LogOut))))),
+                Row::Item(Item::new(Icon::None, "Suspend", Act::Suspend)),
+                Row::Sep,
+                Row::Item(Item::new(Icon::None, "Reboot", Act::Sub(Sub::Confirm("Reboot", Box::new(Act::Reboot))))),
+                Row::Item(Item::new(
+                    Icon::None,
+                    "Power off",
+                    Act::Sub(Sub::Confirm("Power off", Box::new(Act::PowerOff))),
+                )),
+            ],
+            Sub::Confirm(what, act) => vec![
+                Row::Head(format!("{what}?")),
+                Row::Item(Item::new(Icon::None, "No", Act::Back)),
+                Row::Item(Item::new(Icon::None, format!("Yes, {}", what.to_lowercase()), (**act).clone())),
+            ],
+        }
+    }
+
+    /// The right-click menu for an app.
+    pub fn context(&self, app: &App) -> Vec<Row> {
+        let id = &app.id;
+        let fav = self.cfg.favorites.apps.contains(id);
+        let dock = self.cfg.in_dock(id);
+        let main = self.cfg.menu.items.contains(id);
+        vec![
+            Row::Head(app.name.clone()),
+            Row::Item(Item::new(Icon::Glyph('►'), "Open", Act::App(app.clone()))),
+            Row::Sep,
+            Row::Item(Item::new(
+                Icon::Glyph('♦'),
+                if fav { "Remove from Favorites" } else { "Add to Favorites" },
+                Act::ToggleFavorite(id.clone()),
+            )),
+            Row::Item(Item::new(
+                Icon::Glyph('■'),
+                if dock { "Remove from the Dock" } else { "Add a block to the Dock" },
+                Act::ToggleDock(id.clone()),
+            )),
+            Row::Item(Item::new(
+                Icon::Glyph('+'),
+                if main { "Remove from the main menu" } else { "Add to the main menu" },
+                Act::ToggleMainMenu(id.clone()),
+            )),
+        ]
+    }
+}

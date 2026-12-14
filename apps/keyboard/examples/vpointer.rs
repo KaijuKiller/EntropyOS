@@ -49,17 +49,18 @@ fn main() {
         let line = line.unwrap();
         let f: Vec<&str> = line.split_whitespace().collect();
         match f.as_slice() {
-            ["move" | "tap", x, y] => {
+            ["move" | "tap" | "rtap", x, y] => {
                 p.motion_absolute(now(), x.parse().unwrap(), y.parse().unwrap(), w, h);
                 p.frame();
                 conn.flush().unwrap();
                 sleep(60);
-                if f[0] == "tap" {
-                    p.button(now(), 0x110, ButtonState::Pressed);
+                if f[0] != "move" {
+                    let b = if f[0] == "rtap" { 0x111 } else { 0x110 }; // right or left button
+                    p.button(now(), b, ButtonState::Pressed);
                     p.frame();
                     conn.flush().unwrap();
                     sleep(60);
-                    p.button(now(), 0x110, ButtonState::Released);
+                    p.button(now(), b, ButtonState::Released);
                     p.frame();
                     conn.flush().unwrap();
                 }

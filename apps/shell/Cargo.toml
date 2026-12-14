@@ -1,0 +1,25 @@
+# The Entropy_OS shell: step menu, dock and Settings, plus the library they share.
+[workspace]
+resolver = "3"
+members = ["common", "stepmenu", "dock", "settings"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+entropy-shell = { path = "common" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+fontdue = "0.9"
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
+wayland-client = "0.31"
+rustix = { version = "1", features = ["fs", "process"] }
+calloop = { version = "0.14", features = ["signals"] }
+
+[profile.release]
+lto = "thin"
+strip = true

@@ -24,12 +24,12 @@ ship and theme for now.
 - [ ] **Rollback** (ours, same app as updates): list earlier system versions (NixOS generations) by date, boot or switch back to one, pin a known-good one
 - [ ] **Backups** (ours): as simple as possible. On by default, scheduled btrfs snapshots of `/home` (and the system), a plain list to browse and restore files from, plus copying to an external drive with one button. Clear warnings when a backup hasn't run
 - [ ] **Archive tool** (ours): open, browse, extract and create zip / tar / 7z / zstd
+- [ ] **Bluetooth** (ours or in `entropy_settings`): pairing, audio devices, file transfer
 - [ ] **Password manager** (ours): local encrypted vault, autofill/type into apps, password generator, TOTP codes, import from Bitwarden/KeePass/browser CSV, optional sync through a file you choose
 
 ## Needed eventually
 
 - [ ] Keyring / secrets prompt (GNOME Keyring or KeePassXC Secret Service, themed; maybe tied into the password manager)
-- [ ] Bluetooth (pairing, audio devices)
 - [ ] Wi-Fi and network settings (inside `entropy_settings`)
 - [ ] Sound settings and per-app volume (inside `entropy_settings`)
 - [ ] Display settings: resolution, scale, arrangement (inside `entropy_settings`)
