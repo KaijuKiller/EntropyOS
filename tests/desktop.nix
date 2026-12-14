@@ -214,8 +214,10 @@ pkgs.testers.runNixOSTest {
         assert "zwp_virtual_keyboard_manager_v1" in globals, "Pinnacle lacks zwp_virtual_keyboard_manager_v1"
         # Click keys with a pointer on the outer display; they should reach foot.
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${typeHiOk}"))
+        # Under emulation a tap's release can arrive after foot's key-repeat
+        # delay, so a letter may repeat; that still proves the keys arrive.
         try:
-            machine.wait_until_succeeds("grep -qx 'Hi! ok' /tmp/kb-typed.txt", timeout=60)
+            machine.wait_until_succeeds("grep -qxE 'H+i+!+ +o+k+' /tmp/kb-typed.txt", timeout=60)
         except Exception:
             machine.screenshot("keyboard-typing-failed")
             print(machine.execute("od -c /tmp/kb-typed.txt; journalctl -b --no-pager -o cat _UID=1000 | grep -iv egl | tail -n 60")[1])
