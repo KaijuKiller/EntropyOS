@@ -16,25 +16,8 @@
 # shares Pinnacle's display with the user services itself.
 { pkgs, entropyModule }:
 let
-  # The keyboard's test driver (apps/keyboard/examples/vpointer.rs): a virtual
-  # pointer on the outer display, so clicks reach Pinnacle like a real mouse's.
-  vpointer = pkgs.entropy.keyboard.overrideAttrs (old: {
-    pname = "entropy-keyboard-vpointer";
-    cargoBuildFlags = [ "--example" "vpointer" ];
-    doCheck = false;
-    installPhase = ''
-      runHook preInstall
-      install -Dm755 "$(find . -path '*/release/examples/vpointer' -type f | head -n1)" $out/bin/vpointer
-      runHook postInstall
-    '';
-  });
-  # Shift h i Shift 1 Space o k Enter, at 1280x800 with the keyboard 312 px tall
-  # (key centres from the keyboard's own layout).
-  typeHiOk = pkgs.writeText "kb-taps" (
-    pkgs.lib.concatMapStrings (xy: "tap ${xy}\nsleep 300\n") [
-      "101 702" "620 644" "767 586" "101 702" "136 528" "563 760" "851 586" "790 644" "1179 644"
-    ]
-  );
+  testLib = import ./lib.nix { inherit pkgs; };
+  typeHiOk = testLib.taps "type-hi-ok" [ "Shift" "h" "i" "Shift" "1" "Space" "o" "k" "Enter" ];
   outerDisplay = pkgs.writeText "outer-sway.conf" ''
     output * bg #202020 solid_color
     default_border none
@@ -78,7 +61,7 @@ pkgs.testers.runNixOSTest {
       environment.systemPackages = [
         pkgs.foot
         pkgs.wayland-utils # wayland-info
-        vpointer
+        testLib.vpointer
         # Records what the keyboard test types.
         (pkgs.writeShellScriptBin "kb-sink" "stty -echo; exec cat > /tmp/kb-typed.txt")
         # What the test windows show.

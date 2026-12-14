@@ -30,6 +30,7 @@ in
         })
         noto-fonts
         noto-fonts-color-emoji
+        terminus_font_ttf # the login screen and the on-screen keyboard
       ];
       fontconfig.defaultFonts = {
         sansSerif = [ ui.font_ui ];
@@ -75,9 +76,11 @@ in
       XCURSOR_SIZE = "24";
     };
 
-    # The 16 console colors, also used by the login screen.
-    console.colors = map (name: noHash palette.ansi.${name}) [
-      "black"
+    # The text console: Terminus, and the 16 ANSI colors with color 0 (the
+    # console's background) set to the login background.
+    console.packages = [ pkgs.terminus_font ];
+    console.font = "ter-v16n";
+    console.colors = [ (noHash palette.login.background) ] ++ map (name: noHash palette.ansi.${name}) [
       "red"
       "green"
       "yellow"

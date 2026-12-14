@@ -87,6 +87,11 @@
           # The test reuses `pkgs` (which has the overlay), so import the module alone.
           entropyModule = ./nix/modules;
         };
+        # Boots to the login screen and logs in with the on-screen keyboard.
+        greeter = import ./tests/greeter.nix {
+          inherit pkgs;
+          entropyModule = ./nix/modules;
+        };
       };
 
       formatter.${system} = pkgs.nixfmt;

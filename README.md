@@ -13,7 +13,7 @@ top step shows the usual taskbar information.
 | Compositor | **Pinnacle** (Rust, Smithay) | Pinned to an exact upstream commit; configured in Rust |
 | Fallback session | **niri** (Rust) | Same theme; available at the login screen if Pinnacle breaks |
 | Shell UI | **Step menu** (Rust, layer-shell + iced) | Standalone app with one adapter per compositor |
-| Login | **greetd** + tuigreet | |
+| Login | **greetd** + tuigreet, shown in Ghostty under a niri kiosk with the on-screen keyboard | Falls back to tuigreet on the console |
 | Installer | **Calamares** | NixOS's Calamares setup, extended to write an Entropy config with the chosen editions |
 | Boot | **systemd-boot** + Plymouth | Boot menu lists previous system generations |
 | Filesystem | **btrfs** | Snapshots for `/home`; the system itself rolls back through generations |
@@ -44,7 +44,7 @@ entropyos/
 │   ├── modules/              # the `entropy` NixOS module
 │   │   ├── theme.nix         #   fonts, GTK, Qt, icons, console colors, app configs
 │   │   ├── desktop.nix       #   sessions, portals, audio, shared user services
-│   │   ├── greeter.nix       #   greetd + tuigreet
+│   │   ├── greeter.nix       #   login screen: greetd, niri kiosk, Ghostty, tuigreet
 │   │   └── profiles/         #   editions (gaming, ...)
 │   └── iso/live.nix          # live ISO settings
 ├── theme/
@@ -88,7 +88,12 @@ built on their own.
 
 ## How a session starts
 
-1. greetd shows tuigreet on tty1, offering **Entropy** and **Entropy (fallback)**.
+1. greetd runs `entropy-greeter`: a minimal niri session showing tuigreet full
+   screen in Ghostty (Terminus, login colors) with the on-screen keyboard below.
+   It offers **Entropy** and **Entropy (fallback)**. Logging in quits the kiosk.
+   If the graphical greeter can't start (no usable GPU), the same tuigreet runs
+   on the text console instead, also in Terminus and the same colors.
+   (`entropy.greeter.graphical = false` always uses the console.)
 2. `entropy-session` sets `PINNACLE_CONFIG_DIR` (to `~/.config/pinnacle` if the user
    made one, otherwise `/etc/entropy/pinnacle`) and `ENTROPY_SESSION`, then runs
    `pinnacle-session`. The fallback does the same for niri with `NIRI_CONFIG`.
@@ -127,7 +132,9 @@ Entropy apps can read their colors from there. Currently generated:
 | `preview.html` | Your eyes |
 
 The NixOS module reads `palette.toml` directly for the rest: console and login
-colors, wallpaper color, fonts and the GTK settings in dconf.
+colors, wallpaper color, fonts and the GTK settings in dconf. The login screen's
+background is `login.background` (currently `bg.base`, #080404; set it to
+`#1a0e10` for the earlier, warmer shade).
 
 Template syntax: `{{ red.primary }}` → `#d41f2f`; filters `nohash`, `rgb`,
 `rgbf` (0–1 floats), `argb` (Qt format) and `r`/`g`/`b` (one decimal channel). To theme
@@ -203,7 +210,7 @@ update don't have to land on the same day.
 - [x] **Phase 2, desktop:** Pinnacle Rust config (binds, layouts, titlebars, Super+right-click hook), niri config, GTK/Qt/icons/cursor, launcher, notifications, lock screen, greetd
 - [x] **Move to NixOS:** flake, NixOS module, live ISO, VM test (replaces the Arch packages)
 - [x] **On-screen keyboard:** `entropy-keyboard`, Pinnacle virtual-keyboard patch
-- [ ] **Login screen:** tuigreet in Ghostty under a niri kiosk, with the keyboard; Terminus on the console
+- [x] **Login screen:** tuigreet in Ghostty under a niri kiosk, with the keyboard; Terminus on the console
 - [ ] **Phase 3, step menu:** status step, submenus, Pinnacle adapter, niri adapter, tear-off menus
 - [ ] **Phase 4, distribution:** branding, Calamares (systemd-boot, btrfs, edition choice, offline install), release pipeline and binary cache
 - [ ] **Phase 5, polish:** Plymouth, greeter theme, installer slideshow, wallpapers

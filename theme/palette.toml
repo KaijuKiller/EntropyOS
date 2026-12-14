@@ -63,6 +63,13 @@ bright_magenta = "#e07e9e"
 bright_cyan = "#8cc2bd"
 bright_white = "#ece2e2"
 
+# The login screen and the text console (whose background is ANSI color 0).
+[login]
+# bg.base, the same black as the desktop's windows, so logging in doesn't
+# change the shade. The warmer ansi.black (#1a0e10) was the earlier choice.
+background = "#080404"
+font = "Terminus"
+
 # Non-color design tokens shared by compositor, menu and toolkit themes.
 [ui]
 border_width = 2
