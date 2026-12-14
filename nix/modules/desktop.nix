@@ -7,7 +7,6 @@
   ...
 }:
 let
-  palette = lib.importTOML ../../theme/palette.toml;
   e = pkgs.entropy;
   cfg = config.entropy;
 
@@ -19,6 +18,10 @@ let
 
   # Started with either Entropy session (not with other desktops on the same
   # machine): the session launchers set ENTROPY_SESSION.
+  # Services that launch apps (the dock, the desktop) need the user's PATH,
+  # not the bare one NixOS gives services.
+  userPath = [ "/run/wrappers" "/etc/profiles/per-user/%u" "/run/current-system/sw" ];
+
   sessionService = attrs: lib.recursiveUpdate {
     partOf = [ "graphical-session.target" ];
     after = [ "graphical-session.target" ];
@@ -122,14 +125,14 @@ in
       entropy-dock = sessionService {
         description = "Entropy_OS dock";
         serviceConfig.ExecStart = lib.getExe' e.shell "entropy-dock";
-        # The dock launches apps and the step menu, so it needs the user's
-        # PATH, not the bare one NixOS gives services.
-        path = [ "/run/wrappers" "/etc/profiles/per-user/%u" "/run/current-system/sw" ];
+        path = userPath;
       };
 
-      entropy-wallpaper = sessionService {
-        description = "Entropy_OS wallpaper";
-        serviceConfig.ExecStart = "${lib.getExe pkgs.swaybg} --color '${palette.bg.void}'";
+      # The background; right-clicking it opens the step menu.
+      entropy-desktop = sessionService {
+        description = "Entropy_OS desktop background";
+        serviceConfig.ExecStart = lib.getExe' e.shell "entropy-desktop";
+        path = userPath;
       };
 
       entropy-notifications = sessionService {

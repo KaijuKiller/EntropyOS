@@ -107,7 +107,7 @@ built on their own.
 3. Pinnacle runs the compiled `entropy-pinnacle-config`, which sets up binds,
    layouts, workspaces, NeXT-style titlebars and input.
 4. The session's systemd targets start the shared user services:
-   wallpaper (swaybg), notifications (mako), idle lock (swayidle), the polkit agent,
+   the desktop background and dock, notifications (mako), idle lock (swayidle), the polkit agent,
    and a one-time copy of per-user theme defaults into `~/.config`. They only run
    when `ENTROPY_SESSION` is set, so other desktops on the same machine are unaffected.
 
@@ -172,7 +172,7 @@ All three read `~/.config/entropy/shell.toml` (missing keys take defaults;
 and the dock reloads when it changes.
 
 - **Step menu** (`entropy-stepmenu`): opens with Super+Space, Super+right-click
-  (at the pointer) or the dock's corner block. The top step shows time,
+  (at the pointer), a **right-click on the empty desktop**, or the dock's corner block. The top step shows time,
   network, battery and volume. Steps open on hover or click; keys are arrows
   or hjkl, Enter and Esc. **Right-click an app** (or press Menu / `m`) to add it
   to Favorites, to the dock, or to the main menu. Running the command again
@@ -183,6 +183,10 @@ and the dock reloads when it changes.
   arm holds apps, with a red dot per open window. Click an app to raise it (again
   to cycle its windows) or start it; middle-click starts another; right-click
   opens Settings › Dock. It sits **under windows** by default.
+- **Desktop** (`entropy-desktop`, a user service): the background, in the
+  theme's void colour on every output. Windows sit above it, so a right-click
+  reaches it only on empty desktop; there it opens the step menu where you
+  clicked (Settings › Step menu turns this off).
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
   which apps follow them), Dock, Step menu (main steps, Settings categories,
   favorites), Workspaces (count and names; Pinnacle reads them at login),

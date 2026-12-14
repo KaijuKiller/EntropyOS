@@ -19,6 +19,7 @@ pub enum Field {
     /// A block in the side arm (`true`) or the long arm.
     DockItem(bool, usize),
     MenuStatus,
+    MenuRightClick,
     MenuItem(usize),
     SettingsCat(&'static str),
     Favorite(usize),
@@ -136,6 +137,7 @@ pub fn menu(ctx: &Ctx) -> Vec<Row> {
         Row::Head("MAIN MENU".into(), "a add step · Del remove · Shift+↑↓ move".into()),
         Row::Blank,
         Row::Check { label: "Status lines (time · network · battery · volume)".into(), on: m.status, field: Field::MenuStatus },
+        Row::Check { label: "Right-click on the empty desktop opens the menu".into(), on: m.right_click, field: Field::MenuRightClick },
     ];
     for (i, id) in m.items.iter().enumerate() {
         let (glyph, name, kind) = match builtin_label(config::BUILTIN_STEPS, id) {
@@ -315,6 +317,7 @@ pub fn toggle(cfg: &mut ShellConfig, field: &Field) {
     match field {
         Field::DockEnabled => cfg.dock.enabled = !cfg.dock.enabled,
         Field::MenuStatus => cfg.menu.status = !cfg.menu.status,
+        Field::MenuRightClick => cfg.menu.right_click = !cfg.menu.right_click,
         Field::SettingsCat(id) => {
             let s = &mut cfg.menu.settings;
             if s.iter().any(|x| x == id) {

@@ -42,6 +42,8 @@ pub struct MenuConfig {
     pub settings: Vec<String>,
     /// Show time, battery, network and volume above the steps.
     pub status: bool,
+    /// Right-clicking the empty desktop opens the menu (entropy-desktop).
+    pub right_click: bool,
 }
 
 impl Default for MenuConfig {
@@ -52,6 +54,7 @@ impl Default for MenuConfig {
                 .to_vec(),
             settings: SETTINGS_PAGES.iter().map(|p| p.0.to_string()).collect(),
             status: true,
+            right_click: true,
         }
     }
 }

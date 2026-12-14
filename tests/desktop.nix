@@ -23,6 +23,8 @@ let
   hoverMenu = pkgs.writeText "hover-menu" "move 60 118\nsleep 800\nmove 290 118\nsleep 800\n";
   # The dock's corner block, bottom-left (56 px blocks, 6 px margin).
   dockCorner = pkgs.writeText "dock-corner" "tap 34 766\nsleep 500\n";
+  # Empty desktop, away from the dock: a right-click there opens the menu.
+  desktopRightClick = pkgs.writeText "desktop-right-click" "move 600 300\nsleep 300\nrtap 600 300\nsleep 500\n";
   typeHiOk = testLib.taps "type-hi-ok" [ "Shift" "h" "i" "Shift" "1" "Space" "o" "k" "Enter" ];
   outerDisplay = pkgs.writeText "outer-sway.conf" ''
     output * bg #202020 solid_color
@@ -116,7 +118,7 @@ pkgs.testers.runNixOSTest {
             raise
 
     with subtest("shared session services run"):
-        for unit in ["entropy-wallpaper", "entropy-notifications", "entropy-idle", "entropy-polkit", "entropy-dock"]:
+        for unit in ["entropy-desktop", "entropy-notifications", "entropy-idle", "entropy-polkit", "entropy-dock"]:
             machine.wait_until_succeeds(as_alice(f"systemctl --user is-active {unit}"), timeout=120)
         machine.succeed(as_alice("systemctl --user is-active entropy-user-defaults"))
 
@@ -175,6 +177,14 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("pgrep -u alice -x entropy-stepmen", timeout=60)
         machine.sleep(8)
         machine.screenshot("dock-menu")
+        spawn("entropy-menu")
+        machine.wait_until_fails("pgrep -u alice -x entropy-stepmen", timeout=60)
+
+    with subtest("right-click on the empty desktop opens the step menu"):
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${desktopRightClick}"))
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-stepmen", timeout=60)
+        machine.sleep(8)
+        machine.screenshot("desktop-menu")
         spawn("entropy-menu")
         machine.wait_until_fails("pgrep -u alice -x entropy-stepmen", timeout=60)
 

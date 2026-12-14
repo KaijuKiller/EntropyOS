@@ -12,6 +12,7 @@ Both sessions share these bindings where niri has an equivalent. Press
 |---|---|---|
 | `Super+Space` | Step menu | Step menu |
 | `Super+right-click` | Step menu | (not available) |
+| Right-click on the empty desktop | Step menu | Step menu |
 | `Super+Return` | Terminal (Alacritty) | same |
 | `Super+D` | App launcher (fuzzel) | same |
 | `Super+Ctrl+K` | Show or hide the on-screen keyboard | same |

@@ -122,12 +122,19 @@ impl Column {
 fn main() -> anyhow::Result<()> {
     let mut at_pointer = false;
     let mut from_dock = false;
-    for a in std::env::args().skip(1) {
+    let mut at: Option<(i32, i32)> = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
         match a.as_str() {
             "--at-pointer" => at_pointer = true,
             "--from-dock" => from_dock = true,
+            "--at" => {
+                let v = args.next().unwrap_or_default();
+                let (x, y) = v.split_once(',').context("--at takes X,Y")?;
+                at = Some((x.trim().parse().context("--at X")?, y.trim().parse().context("--at Y")?));
+            }
             "-h" | "--help" => {
-                eprintln!("usage: entropy-stepmenu [--at-pointer | --from-dock]\nOpens the step menu, or closes it if it is open.");
+                eprintln!("usage: entropy-stepmenu [--at-pointer | --at X,Y | --from-dock]\nOpens the step menu, or closes it if it is open.\n--at X,Y opens it there (output coordinates).");
                 return Ok(());
             }
             _ => anyhow::bail!("unknown option {a}"),
@@ -140,7 +147,7 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     std::fs::write(&pidfile, std::process::id().to_string()).ok();
-    let r = run(at_pointer, from_dock);
+    let r = run(at_pointer && at.is_none(), from_dock, at);
     std::fs::remove_file(&pidfile).ok();
     r
 }
@@ -160,7 +167,7 @@ fn running_instance(pidfile: &PathBuf) -> Option<rustix::process::Pid> {
     rustix::process::Pid::from_raw(raw)
 }
 
-fn run(at_pointer: bool, from_dock: bool) -> anyhow::Result<()> {
+fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Result<()> {
     let conn = Connection::connect_to_env().context("no Wayland display")?;
     let (globals, event_queue) = registry_queue_init::<App>(&conn)?;
     let qh = event_queue.handle();
@@ -203,7 +210,8 @@ fn run(at_pointer: bool, from_dock: bool) -> anyhow::Result<()> {
     };
     let main_rows = app.catalog.main(true);
     let w = app.width_for(&main_rows, 210);
-    app.columns.push(Column { rows: main_rows, sel: None, x: MARGIN, y: MARGIN, w, from: None });
+    let (x, y) = at.unwrap_or((MARGIN, MARGIN));
+    app.columns.push(Column { rows: main_rows, sel: None, x, y, w, from: None });
 
     let mut event_loop: EventLoop<App> = EventLoop::try_new()?;
     WaylandSource::new(conn.clone(), event_queue)
