@@ -98,7 +98,8 @@ let
         fi
         sleep 0.1
     done
-    echo "entropy-greeter: niri has no screen to show the login on" >&2
+    # niri discards its children's output, so log straight to the journal.
+    echo "niri has no screen to show the login on" | ${pkgs.systemd}/bin/systemd-cat -t entropy-greeter
     exec ${niriQuit}
   '';
 

@@ -59,7 +59,10 @@ pkgs.testers.runNixOSTest {
           ''
         )
       );
-      environment.systemPackages = [ testLib.vpointer ];
+      environment.systemPackages = [
+        testLib.vpointer
+        pkgs.sway # swaymsg
+      ];
       virtualisation = {
         memorySize = 3072;
         cores = 4;
@@ -110,12 +113,17 @@ pkgs.testers.runNixOSTest {
             kiosk.screenshot("greeter-failed")
             dump_logs(kiosk)
             raise
-        kiosk.sleep(10)
+        # Ghostty is slow to draw with software rendering.
+        kiosk.wait_until_succeeds(
+            as_greeter("SWAYSOCK=$(ls $XDG_RUNTIME_DIR/sway-ipc.*.sock | head -n1) swaymsg -t get_tree | grep -q ghostty"),
+            timeout=120,
+        )
+        kiosk.sleep(30)
         kiosk.screenshot("greeter")
 
     with subtest("kiosk: user name on the on-screen keyboard"):
         kiosk.succeed(as_greeter("vpointer < ${typeAlice}"))
-        kiosk.sleep(5)
+        kiosk.sleep(20)
         kiosk.screenshot("greeter-password")
 
     with subtest("kiosk: password, and the session starts"):
