@@ -60,6 +60,9 @@ in
       enableDefaultPath = false; # keep the PATH imported from the login session
     };
 
+    # Not linked into the system profile by default; Settings looks here.
+    environment.pathsToLink = [ "/share/backgrounds" ];
+
     environment.systemPackages = with pkgs; [
       e.session
       e.pinnacle
