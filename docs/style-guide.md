@@ -1,22 +1,323 @@
-# Entropy app style guide
+# Entropy_OS style guide
 
-How Entropy_OS terminal apps look and behave. It is drawn from the four apps
-with the most refined interfaces (chat_killer, text_killer, app_killer and
-play_killer), and it is the checklist for bringing the others (file_killer,
-tv_killer, video_killer, bot_killer, vr_killer, EntropySEC, EntropyNET) and
-new apps up to the same standard.
+How Entropy_OS and its apps look and behave. It is written for people designing
+and building for the OS, and for tools and agents generating code or art for
+it, so every rule gives the exact value where one exists.
 
-All four reference apps are ratatui TUIs running in the terminal, so this guide
-is written for ratatui. Native apps (the keyboard, the dock, the step menu)
-follow the same colors, corners and type, from `theme/palette.toml`.
+- **Part 1, Foundations**: what everything shares: colour, themes, shape, type,
+  symbols, the mark, motion.
+- **Part 2, The OS**: boot, login, desktop, dock, step menu, Settings, keyboard,
+  cursors, window frames.
+- **Part 3, Applications**: the rules for Entropy apps (layouts, keys, popups,
+  configuration, packaging), with a checklist.
 
-## 1. Pick a layout family
+Each rule has an id (`F3`, `OS4`, `A5`) to cite in reviews and commit messages.
+Values come from `theme/palette.toml` and the code named in each section; if
+this guide and the code disagree, fix one of them in the same change. The status
+of the work is tracked in [status.md](status.md). A styled copy of this guide,
+with specimens, is [style-guide.html](style-guide.html).
+
+---
+
+# Part 1: Foundations
+
+## F1. Colour
+
+Everything is coloured by **role**, never by literal colour. These are the roles
+and their Entropy values (`theme/palette.toml`):
+
+| Role | Palette key | Entropy | Used for |
+|---|---|---|---|
+| `void` | `bg.void` | `#000000` | the desktop behind the wallpaper, app backgrounds that meet the wallpaper |
+| `bg` | `bg.base` | `#080404` | window background, the login screen |
+| `surface` | `bg.surface` | `#0e0002` | panels, inputs, popups, the step menu, dock blocks |
+| `raised` | `bg.raised` | `#241214` | neutral buttons, hover, selected-but-unfocused rows |
+| `border` | `bg.line` | `#5a141e` | unfocused borders, separators |
+| `fg` | `fg.primary` | `#ece2e2` | main text |
+| `dim` | `fg.secondary` | `#c0acac` | descriptions, labels |
+| `muted` | `fg.muted` | `#877070` | hints, disabled, timestamps |
+| `accent` | `red.primary` | `#e11622` | focus, badges, headers, active tab, the mark |
+| `bright` | `red.bright` | `#ff4e4e` | highlights, unsaved, errors, the mark on dark red |
+| `mid` | `red.mid` | `#a8101b` | brackets, numbers, secondary accent |
+| `bar` | `red.dim` | `#7d0c12` | top bar and status bar background |
+| `select` | `red.deep` | `#3a0006` | selected row or card, the dock's corner block |
+| `ok` / `warn` / `error` / `info` | `status.*` | `#78c878` / `#f0aa3c` / `#ff4e4e` / `#8a9bb3` | results, progress, alerts |
+
+- Near-blacks and greys carry a slight red tint. Borders are dark red, not grey.
+- Red is the only strong colour on screen. Status colours stay soft so it
+  stays dominant.
+- Use truecolor. Set every background explicitly; never rely on a terminal's
+  default black.
+
+## F2. Themes
+
+Six themes, under these names and in this order, plus **System**, which follows
+the desktop (A4). Entropy is the default; on Entropy_OS, apps default to System.
+
+| Name | Accent |
+|---|---|
+| **Entropy** | red |
+| **Cobalt** | blue |
+| **Emerald** | green |
+| **Amber** | orange |
+| **Amethyst** | purple |
+| **Mono** | grey |
+
+- A theme swaps the values, never the roles. Design in roles and every theme
+  works.
+- Art in a fixed red (the marks, the boot splash, wallpapers) is drawn in
+  `accent` red. Where it sits in the live shell, recolour `#e11622` to the
+  theme's `bright` (the dock and step menu do this for the marks).
+- Old names (Crimson, Ocean, Forest, Violet) are read as aliases.
+
+## F3. Shape
+
+| Token | Value | Note |
+|---|---|---|
+| Corner radius | `0` | everywhere: windows, menus, cards, buttons, cursors, art |
+| Border | `2 px` | window frames, the step menu, popups (`ui.border_width`) |
+| Thin border | `1 px` | dock blocks, separators, inner boxes |
+| Gap | `6 px` | between windows and around the dock (`ui.gaps`) |
+
+- Square corners always. No rounded rectangles, pills or circles as containers
+  (a dot is a mark, not a container).
+- Unfocused borders use `border`; focused or selected ones use `accent`.
+- No shadows, blur, gradients on chrome, or transparency on windows. Depth is
+  shown by `surface` over `bg` and by the accent border.
+- One border style per screen; don't nest bordered boxes more than two deep.
+
+## F4. Type
+
+| Use | Font | Size |
+|---|---|---|
+| Shell (step menu, dock, keyboard), terminal, login, console | Terminus | 16 px menu text, 14 px headings, 12 px dock labels |
+| The name ENTROPY_OS, boot splash, lockups | IBM Plex Mono SemiBold | per lockup (F6) |
+| GTK and Qt apps | IBM Plex Sans / IBM Plex Mono | 11 pt |
+
+- Terminal apps use whatever font the terminal has; check symbols render in both
+  Terminus and IBM Plex Mono (F5).
+- Headings in the shell are UPPERCASE in `muted`. Elsewhere, sentence case.
+
+## F5. Text and symbols
+
+- **App names** are lowercase with an underscore (`text_killer`), shown as
+  written. The OS is always ENTROPY_OS in the wordmark and Entropy_OS in text.
+- **Separators**: ` · ` (space, middle dot, space) between items on one line,
+  and ` │ ` between bar sections.
+- **Brackets** for status fields: `[Ln 5/14 Col 1]`.
+- **Symbols**: `◆` app mark (in text), `●` active or running, `○` not chosen,
+  `▸` opens a submenu, `◂ ▸` around a value you can step, `⏎ ← → ↑ ↓ ⌫` in hints.
+- **Case**: sentence case for messages. UPPERCASE only for card tags, shell
+  headings and (optionally) sidebar headers.
+- **Messages** say what happened and what to do next:
+  `Installer running for Foo — finish the setup window, then pick the game's .exe · Ctrl+K stops it`.
+- **Confirmations** name the action (`Delete 3 files?` → `Delete` / `Cancel`),
+  never Yes/No.
+
+## F6. The mark and the name
+
+**The official mark is Origin** (`theme/brand/origin.svg`): a diamond outline
+with a dot at its centre, `accent` on black.
+
+| Part | In the 120-unit box |
+|---|---|
+| Diamond | corners at (60,20) (100,60) (60,100) (20,60); stroke 4, miter joins |
+| Dot | radius 7 at the centre |
+| On red | `origin-mono.svg` (black) |
+
+- Don't fill it, rotate it, outline it again or add effects. Below 24 px, keep the
+  stroke and dot at least 2 px (the dock does this).
+- **The name** is ENTROPY_OS, always in full: IBM Plex Mono SemiBold, capitals,
+  tracking half the type size (16 px type, 8 px tracking). Where letters can't be
+  tracked (a terminal, the login greeting), write `E N T R O P Y _ O S`.
+- **Lockups**: mark beside the name, the mark 1.7–2.3× the type size (installer
+  headers, the login screen); or mark above the name, centred (boot, About).
+- **Other marks.** The 14 marks from the design rounds live in
+  `theme/brand/marks` (Origin, Keystone, Descent, Decay, Vortex, Prompt, Split,
+  Facet, Pixel, Hourglass, Brackets, Fold, Orbit, Ring). A user may put any of
+  them on the dock's corner block and the step menu (OS5, OS6). Boot, login,
+  the installer and About always show Origin.
+- **Hourglass** is also the busy cursor (OS9). **Split** lends its scanline to
+  the boot splash's outro (OS1).
+- App icons keep their own marks; `◆` stays the in-text app symbol.
+
+## F7. Motion
+
+- Motion is slow, looping and quiet: it should be noticed on a second look,
+  never pull the eye from work.
+- Loops are seamless. No easing that "bounces"; use linear for drifts and
+  ease-in-out for breathing.
+- Anything that moves on its own holds still on battery and while the screen is
+  locked, and can be turned off (Settings › Appearance › Motion).
+- Frame rates are capped to what the motion needs: 20 fps for slow drifts,
+  30 fps for sweeps, 50 fps only for the boot splash.
+- The shell itself doesn't animate (menus and windows appear at once).
+
+---
+
+# Part 2: The OS
+
+## OS1. Boot splash
+
+Plymouth script theme (`theme/boot`). Frames are drawn by `generate.py` and
+rendered at build time, so it needs no fonts at boot.
+
+| Stage | When (from show) | What |
+|---|---|---|
+| Mark | 0–1.4 s | Origin's outline draws itself in, eased |
+| Dot | 1.2–1.9 s | the centre dot pops in |
+| Name | from 2.0 s | ENTROPY_OS types out, one letter per 0.14 s (IBM Plex Mono 600, 36 px, tracking 18) |
+| Progress | from 3.4 s | a 1 px line under the name fades in and eases toward boot progress |
+| Password | when asked | label at the line's place, one 14 px red square per character |
+| Outro | just before login | the lockup splits along a red scanline (the Split mark) and the screen goes black, 0.8 s |
+| Shutdown, reboot | | the still lockup |
+
+- Layout scales with the screen: `k = min(1, height / 1600)`, at least 0.4. The
+  mark is 264 px at full size.
+- Background `void`. Only `accent`, `bright` and `deep` reds.
+
+## OS2. Login screen
+
+tuigreet in Ghostty, under a niri kiosk (`nix/modules/greeter.nix`).
+
+- Background `bg` (`login.background`), Terminus 12 pt.
+- Greeting `E N T R O P Y _ O S`.
+- The on-screen keyboard's button is always shown here (OS8).
+- Cursor theme Entropy (OS9), hidden while typing.
+
+## OS3. Window frames
+
+Pinnacle draws NeXT-style frames (`config/pinnacle/src/main.rs`):
+
+- 2 px border and an 18 px titlebar; `accent` when focused, `border` when not.
+- Server-side decorations; square corners; 6 px gaps.
+- Focus follows the mouse.
+
+## OS4. Desktop and wallpapers
+
+`entropy-desktop` draws the background on every output: a wallpaper over `void`.
+
+- **Fit**: Fill (default, crop to cover), Fit, Centre, Stretch, Tile. Uncovered
+  space shows `void`.
+- **Right-click** on empty desktop opens the step menu at the pointer.
+- **Built-in wallpapers** (`theme/wallpapers`, 1280×800 SVG, `slice` so they
+  fill any shape):
+
+| File | What | Live |
+|---|---|---|
+| `ascii-spiral.svg` | Terminus characters riding six log-spiral arms into a bright core | Spiral |
+| `ascii-vortex.svg` | the same with nine tighter arms | Spiral |
+| `descent.svg` | concentric diamonds, each turned 4° more, into a tunnel | Descent |
+| `signal.svg` | one large mark over scanlines, with the name | Signal |
+| `entropy-field.svg` | an ordered grid on the left that comes apart to the right | |
+| `glow-grid.svg` | a 64 px red grid over a soft red glow | |
+| `lattice.svg` | the diamond tiled small and quiet | |
+
+- **Making a wallpaper**: palette colours only, mostly `void`/`base` with red
+  detail; keep the centre calm (windows and the menu sit there); characters are
+  glyph outlines (no fonts needed). A wallpaper that turns must also fill the
+  circle the screen sweeps, not just its frame.
+- **Live wallpapers** are SVGs with `data-entropy-motion` on the root element:
+
+| Motion | Loop | Spec |
+|---|---|---|
+| `spiral` | 120 s | turns clockwise once (the arms fall inward); the core glow (40 units) breathes 1→1.25× and 0.55→1 opacity every 4 s; a vignette clears inside 55% of an ellipse 62%×70% of the screen and darkens to 85% at its edge. 20 fps |
+| `descent` | 5 s | scales 1→1.13636 and turns 0→−4° about the centre: one ring's step, so the loop is seamless. 20 fps |
+| `signal` | 7 s / 2.4 s | a 160-unit band sweeps down, clear above, `accent` at 7% to `bright` at 22% at its lower edge; two square rings (18 units, 2-unit edge) grow to 7× and fade from 0.9, 1.2 s apart; the centre dot dims to 0.45 and back. 30 fps |
+
+## OS5. Dock
+
+`entropy-dock`: a row of square blocks in an L around one screen corner.
+
+| Token | Value |
+|---|---|
+| Block | 56 px (40–72), 6 px margin |
+| Block fill / border | `surface` / 1 px `border`; hover `raised` / `accent` |
+| Corner block | `select` fill, 2 px `accent` border, the chosen mark in `bright`, label "Entropy" |
+| Mark size | the diamond spans 48% of the block (Origin's half-width is 6/25 of it); 2 px minimum stroke and dot |
+| Labels | Terminus 12 px, `muted`, 21 px from the block's bottom |
+| Default | bottom-left; side arm: workspaces, clock; main arm: terminal, browser, files |
+
+- Under windows by default (Settings › Dock can put it above).
+- Workspaces: one square per workspace; active filled `accent`, urgent `select`
+  with a `bright` edge, others a `border` outline.
+
+## OS6. Step menu
+
+`entropy-stepmenu`: NeXTSTEP-style columns, each step opening the next to its
+right.
+
+| Token | Value |
+|---|---|
+| Column | `surface`, 2 px `accent` border |
+| Rows | 26 px items, 24 px headings, 7 px separators (1 px `border` line) |
+| Type | Terminus 16 px items, 14 px UPPERCASE headings in `muted` |
+| Selected row | `select` in the focused column, `raised` in others; `accent` with white text in a right-click menu |
+| Status lines | time and date in `bright` first, then network · battery, then volume in `dim` |
+| Mark | 20 px, right of the first status line, in `bright` |
+| Item icons | glyphs in `mid`, `bright` when selected; `▸` at the right when it opens a step |
+
+- Opens beside the dock's corner block, or at the pointer on right-click.
+- Main column: status, Favorites ▸, Applications ▸, then commands, Settings ▸,
+  Session ▸ (grouped by separators).
+
+## OS7. Settings
+
+`entropy-settings` is a terminal app and follows Part 3, with the IRC layout
+(A1): categories in a sidebar, the page on the right.
+
+- Pages are built from rows: a heading (`THEME`, `WALLPAPER`, `MARK` in `accent`
+  bold, with its keys after it in `muted`), a check (`[x] label`), a choice
+  (`label  ◂ value ▸`), and notes in `muted`.
+- Each section ends with a short note saying what changes and where.
+- `Ctrl+S` saves; quitting with unsaved changes asks first. The shell follows
+  `shell.toml` within two seconds of a save.
+
+## OS8. On-screen keyboard
+
+`entropy-keyboard` (`apps/keyboard`): square Terminus keys. A pressed key is
+`select` with an `accent` border and a `bright` label; a locked modifier is
+`mid` with a `bright` border.
+
+- A 40×28 px tab in the corner opens it. At login the tab is always there; on
+  the desktop it's off by default (Settings › Keyboard).
+- Mod+Ctrl+K and the step menu toggle it everywhere.
+
+## OS9. Cursors
+
+The cursor theme is **Entropy** (`theme/cursors`, XCursor), set for Pinnacle,
+niri, the login screen, GTK and `XCURSOR_THEME`.
+
+| Token | Value |
+|---|---|
+| Grid | 32 units; rendered at 24 (default), 32, 48, 64 px |
+| Fill / edge | `#080404` / `accent`, edge 1.5 units, miter joins |
+| Shapes | arrow; blocky hand (pointer), open hand, fist; square I-beam; crosshair; four-way and two-way arrows; the diamond with a bar (not allowed); arrow + square badge (help `?`, copy `+`, link `↗`, menu `≡`) |
+| `wait` | the Hourglass: sand runs down in 8 steps of 120 ms, then the glass flips over in 6 steps of 35 ms (1.17 s loop) |
+| `progress` | the arrow with a small Hourglass running the same loop |
+
+- Black with a red edge reads on light, dark and red backgrounds alike.
+- Every cursor answers to its standard names and the common aliases
+  (`left_ptr`, `xterm`, `watch`, …), so apps never fall back to another theme.
+
+---
+
+# Part 3: Applications
+
+Drawn from the four Entropy apps with the most refined interfaces (chat_killer,
+text_killer, app_killer and play_killer). It is the checklist for bringing the
+others (file_killer, tv_killer, video_killer, bot_killer, vr_killer, EntropySEC,
+EntropyNET) and new apps up to the same standard. The reference apps are ratatui
+TUIs, so this part is written for ratatui; native apps follow Part 1.
+
+## A1. Layout families
 
 There are two families. Use one; don't mix them in the same screen.
 
 ### IRC layout: for things you read and type into
 
-Used by chat_killer and text_killer. It suits conversations, documents and logs.
+Used by chat_killer and text_killer, and by Settings. It suits conversations,
+documents, logs and settings.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -34,18 +335,18 @@ Used by chat_killer and text_killer. It suits conversations, documents and logs.
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Top bar** is one line on the bar color. The app name comes first, as a
-  badge in the accent (`chat_killer`) or in bold white (`text_killer`), then a
-  separator and the current context. Key hints go on the right.
-- **Sidebar**: section headers are in accent, either UPPERCASE (`SESSIONS`) or
-  lowercase (`windows`). Pick one per app. Entries are numbered `1`…`9`, and the
-  number is the shortcut. The active entry is a full-width accent row; an
-  unsaved or unread entry gets the bright accent. A one-line sidebar hint (for
-  example `F6 · M-1..9`) sits at the bottom in dim accent.
-- **Divider**: one vertical line in the border color between sidebar and main.
-- **Status bar**: one line on the bar color, made of `[bracketed]` fields. The
-  brackets are in the bracket color and the contents are in white.
-- **Prompt line**: `[context]` in accent, then the input. When the input is
+- **Top bar** is one line on `bar`. The app name comes first, as a badge in
+  `accent` (`chat_killer`) or in bold white (`text_killer`), then a separator and
+  the current context. Key hints go on the right.
+- **Sidebar**: section headers in `accent`, either UPPERCASE (`SESSIONS`) or
+  lowercase (`windows`); pick one per app. Entries are numbered `1`…`9`, and the
+  number is the shortcut. The active entry is a full-width `accent` row; an
+  unsaved or unread entry gets `bright`. A one-line hint (`F6 · M-1..9`) sits at
+  the bottom in `mid`.
+- **Divider**: one vertical line in `border` between sidebar and main.
+- **Status bar**: one line on `bar`, made of `[bracketed]` fields; brackets in
+  `mid`, contents in white.
+- **Prompt line**: `[context]` in `accent`, then the input. When the input is
   empty, a hint shows: `type a message · /help · drop a .gguf file`.
 
 ### Card layout: for things you browse and pick
@@ -65,48 +366,25 @@ Used by app_killer and play_killer. It suits libraries, stores and launchers.
 
 - **Header**: a bordered box holding `◆ app_name` in bold, then a summary in
   normal text (`9 applications · drop a .flatpak to install`).
-- **Buttons** sit to the header's right. Neutral buttons use the button color;
-  the Options button is always red, whatever the theme.
-- **Filter tabs** are numbered (`1 ALL (9)`). The active tab is filled with the
-  accent and the others are plain text.
-- **Cards** have square borders in the border color. The selected card gets an
-  accent border and a selection background. The icon is on the left, then the
-  bold name, a colored tag (`NATIVE` green, `FLATPAK` blue, `APPIMAGE` purple)
-  and two lines of dim description.
-- **Footer**: one line of key hints, in dim text.
+- **Buttons** sit to the header's right. Neutral buttons use `raised`; the
+  Options button is always red, whatever the theme.
+- **Filter tabs** are numbered (`1 ALL (9)`). The active tab is filled with
+  `accent`; the others are plain text.
+- **Cards** have square borders in `border`. The selected card gets an `accent`
+  border and `select` behind it. The icon is on the left, then the bold name, a
+  coloured tag (`NATIVE` green, `FLATPAK` blue, `APPIMAGE` purple) and two lines
+  of `dim` description.
+- **Footer**: one line of key hints, in `muted`.
 
-## 2. Corners and borders
+## A2. Borders in ratatui
 
-- **Square corners everywhere**: `Block::bordered()` with the default
-  `BorderType::Plain`. No `Rounded`. This matches the desktop, which has
-  `corner_radius = 0`.
-  *play_killer uses `BorderType::Rounded` today; change it.*
-- Unfocused borders use the border color (`bg.line`). The focused or selected
-  border uses the accent (`red.primary`).
-- One border style per screen. Don't nest bordered boxes more than two deep.
+- `Block::bordered()` with the default `BorderType::Plain`. Never `Rounded`
+  (F3). *play_killer uses `Rounded` today; change it.*
+- Unfocused `border`, focused `accent`.
 
-## 3. Color roles
+## A3. Colour roles in the reference apps
 
-Every app colors things by **role**, never by literal color. These are the
-roles, with their Entropy values from `theme/palette.toml`:
-
-| Role | Palette key | Entropy | Used for |
-|---|---|---|---|
-| `bg` | `bg.base` | `#080404` | window background |
-| `surface` | `bg.surface` | `#0e0002` | panels, inputs, popups |
-| `raised` | `bg.raised` | `#241214` | neutral buttons, hover |
-| `border` | `bg.line` | `#5a141e` | unfocused borders, separators |
-| `fg` | `fg.primary` | `#ece2e2` | main text |
-| `dim` | `fg.secondary` | `#c0acac` | descriptions, labels |
-| `muted` | `fg.muted` | `#877070` | hints, disabled, timestamps |
-| `accent` | `red.primary` | `#e11622` | focus, badges, headers, active tab |
-| `bright` | `red.bright` | `#ff4e4e` | highlights, nicks, unsaved, errors |
-| `bar` | `red.dim` | `#7d0c12` | top bar and status bar background |
-| `mid` | `red.mid` | `#a8101b` | brackets, numbers, secondary accent |
-| `select` | `red.deep` | `#3a0006` | selected row/card background |
-| `ok` / `warn` / `error` / `info` | `status.*` | | results, progress, alerts |
-
-How the apps' current role names map onto these:
+How the apps' current role names map onto F1:
 
 | Shared role | app_killer | play_killer | chat_killer | text_killer |
 |---|---|---|---|---|
@@ -121,39 +399,13 @@ How the apps' current role names map onto these:
 | select | `sel_bg` | `select_bg` | `dark` | `selection_bg` |
 | raised | `button` | — | — | — |
 
-**Use truecolor (`Color::Rgb`)** from the palette. chat_killer and text_killer
-use 256-color indexes (`Indexed(160)`, `Indexed(88)`), so their Entropy is a
-slightly different red from the desktop's. Keep the indexed values only as a
-fallback when `COLORTERM` isn't `truecolor`/`24bit`.
+- **Truecolor (`Color::Rgb`)** from the palette. chat_killer and text_killer use
+  256-colour indexes (`Indexed(160)`, `Indexed(88)`), a slightly different red
+  from the desktop's; keep those only as a fallback when `COLORTERM` isn't
+  `truecolor`/`24bit`.
+- **Set the background** to `bg`, not `Color::Black` or the terminal default.
 
-**Set the background explicitly** (`bg`). Don't rely on the terminal's default
-or `Color::Black`, or the app shows a different black from the desktop.
-
-## 4. Themes
-
-Every app ships the same six themes, under the same names and in this order:
-
-| Name | Accent |
-|---|---|
-| **Entropy** (default) | red |
-| **Cobalt** | blue |
-| **Emerald** | green |
-| **Amber** | orange |
-| **Amethyst** | purple |
-| **Mono** | grey |
-
-Plus **System**, which follows the desktop (section 5). On Entropy_OS it is the
-default.
-
-*Today the names disagree. app_killer has Ocean, Forest and Violet; play_killer
-has Ocean; chat_killer and text_killer use lowercase ids; and the default was
-called Crimson until it was renamed Entropy. Rename them, and keep the old names
-(including "crimson") working as aliases when reading old configs.*
-
-The theme menu shows a swatch, the name and a short blurb, for example
-"Entropy: red & black (default)", as text_killer does.
-
-## 5. Following the desktop theme
+## A4. Following the desktop theme
 
 When an app's theme is **System**, it reads the desktop palette:
 
@@ -161,31 +413,17 @@ When an app's theme is **System**, it reads the desktop palette:
 2. otherwise `/etc/entropy/theme/palette.toml` (the system default)
 3. otherwise the built-in Entropy
 
-It maps the palette keys onto the roles in section 3. Unknown keys are ignored,
-and missing ones fall back to Entropy. The app should reload the palette when it
-receives `SIGUSR1`, so Settings can recolor running apps. Settings sends that
-signal to every process that has opted in by listing its name in
-`$XDG_CONFIG_HOME/entropy/themed-apps` (one name per line).
+It maps the palette keys onto the roles in F1. Unknown keys are ignored and
+missing ones fall back to Entropy. The app reloads the palette on `SIGUSR1`, so
+Settings can recolour running apps; Settings signals every process listed in
+`$XDG_CONFIG_HOME/entropy/themed-apps` (one name per line). A small shared crate
+(`entropy-theme`, to be published from this repo) will do the reading and
+mapping.
 
-A small shared crate (`entropy-theme`, to be published from this repo) will do
-the reading and mapping, so each app needs only a few lines.
+The theme menu shows a swatch, the name and a short blurb, for example
+"Entropy: red & black (default)", as text_killer does.
 
-## 6. Text and symbols
-
-- **App names** are lowercase with an underscore (`text_killer`), shown as
-  written.
-- **Separators**: ` · ` (space, middle dot, space) between items on one line,
-  and ` │ ` between bar sections.
-- **Brackets** for status fields: `[Ln 5/14 Col 1]`.
-- **Symbols**: `◆` app mark, `●` active/running, `⏎ ← → ↑ ↓ ⌫` in hints, and
-  `▸` for an item that opens a submenu. Check new symbols render in both Terminus
-  and IBM Plex Mono before using them.
-- **Case**: sentence case for messages. UPPERCASE only for card tags and
-  (optionally) sidebar headers.
-- **Messages** say what happened and what to do next:
-  `Installer running for Foo — finish the setup window, then pick the game's .exe · Ctrl+K stops it`.
-
-## 7. Keys
+## A5. Keys
 
 Same keys, same meaning, in every app:
 
@@ -204,78 +442,80 @@ Same keys, same meaning, in every app:
 | `Ctrl+S` / `Ctrl+O` | save / open, where there are files |
 | `o` | options, in card apps |
 
-- Every screen shows its keys, in the top bar (IRC family) or the footer (card
-  family), formatted as `key action · key action`.
-- Mouse: click selects, double-click opens, and the wheel scrolls. Right-click
-  opens a context menu wherever one would make sense.
+- Every screen shows its keys, in the top bar (IRC) or the footer (card), as
+  `key action · key action`.
+- Mouse: click selects, double-click opens, the wheel scrolls, right-click opens
+  a context menu wherever one makes sense.
 - Gamepad (play_killer): the same actions as the arrows, Enter and Esc.
 
-## 8. Popups and menus
+## A6. Popups and menus
 
-- Centered, square, with an accent border and the title in the border
+- Centred, square, with an `accent` border and the title in the border
   (`┌ Theme ┐`). The background is `surface`.
-- The selected row is filled with the accent, with bold text. Other rows are
-  plain, and the hints inside are dim.
+- The selected row is filled with `accent`, with bold text. Other rows are plain;
+  hints inside are `dim`.
 - A hint line at the bottom: `⏎ select · ← back · Esc close`.
-- Confirmations name the action: `Delete 3 files?` with the choices
-  `Delete` / `Cancel`, never Yes/No. The destructive choice is in `bright`.
+- Confirmations name the action (F5). The destructive choice is in `bright`.
 
-## 9. Configuration
+## A7. Configuration
 
-- Store config at `$XDG_CONFIG_HOME/<app_name>/`, and data and caches under
-  the matching XDG directories. play_killer's portable mode (beside the
-  executable) is fine as an extra.
+- Config at `$XDG_CONFIG_HOME/<app_name>/`, data and caches under the matching
+  XDG directories. play_killer's portable mode (beside the executable) is fine
+  as an extra.
 - Keep a `theme` key; `system` is a valid value.
-- New apps should use TOML. Existing JSON and `key = value` files are fine;
-  don't migrate them just for this.
+- New apps use TOML. Existing JSON and `key = value` files are fine; don't
+  migrate them just for this.
 
-## 10. Packaging for Entropy_OS
+## A8. Packaging for Entropy_OS
 
 - A `.desktop` file with `Name`, `Comment`, `Icon`, `Categories` and
-  `Terminal=true`. The step menu and dock read these. On Entropy_OS, terminal
-  apps open in Ghostty.
-- An icon in `share/icons/hicolor/scalable/apps/<app_name>.svg`, square-edged,
-  red on black.
+  `Terminal=true`. The step menu and dock read these. Terminal apps open in
+  Ghostty.
+- An icon at `share/icons/hicolor/scalable/apps/<app_name>.svg`: square-edged,
+  red on black, readable at 24 px.
 - A Nix flake output (`packages.<system>.default`) so the OS can include it.
 
-## 11. The Entropy_OS mark
+## A9. Cursors and motion in apps
 
-- **The mark** is Origin (`theme/brand/origin.svg`): a diamond outline with a
-  dot at its centre, in `accent` red on black. On a red ground use
-  `origin-mono.svg`. Don't fill it, rotate it or add effects.
-- **The name** is ENTROPY_OS, always in full: IBM Plex Mono SemiBold,
-  capitals, tracking half the type size (16 px type, 8 px tracking). In a
-  terminal, where letters can't be tracked, write `E N T R O P Y _ O S`.
-- **Lockups**: mark beside the name, 1.7–2.3× the type size (installer
-  headers, the login screen), or mark above the name (boot, About).
-- App icons keep their own marks; `◆` stays the in-text app symbol.
-
-## 12. Cursors
-
-Use the system cursor theme, Entropy; don't ship your own. Ask for cursors by
-their standard names (`default`, `pointer`, `text`, `wait`, `progress`,
-`not-allowed`, the `*-resize` family) so the theme can answer. Show `wait` only
-when the window can't take input, and `progress` when it can.
+- Use the system cursor theme (OS9); don't ship your own. Ask for cursors by
+  their standard names (`default`, `pointer`, `text`, `wait`, `progress`,
+  `not-allowed`, the `*-resize` family). Show `wait` only when the window can't
+  take input, and `progress` when it can.
+- Follow F7 for anything that moves; respect the user's Motion setting where
+  the app has idle animation.
 
 ## Checklist for bringing an app up to standard
 
-- [ ] Uses one layout family (section 1)
-- [ ] Square borders, accent when focused (section 2)
-- [ ] Colors only through roles; truecolor with an indexed fallback; explicit
-      background (section 3)
-- [ ] The six standard themes plus System, under the standard names (section 4)
-- [ ] Reads the desktop palette and reloads on `SIGUSR1` (section 5)
-- [ ] Symbols, separators and brackets as in section 6
-- [ ] The standard keys, and keys shown on every screen (section 7)
-- [ ] Popups as in section 8
-- [ ] XDG config with a `theme` key (section 9)
-- [ ] `.desktop` file, icon and flake (section 10)
+- [ ] One layout family (A1)
+- [ ] Square borders, `accent` when focused (F3, A2)
+- [ ] Colours only through roles; truecolor with an indexed fallback; explicit
+      background (F1, A3)
+- [ ] The six standard themes plus System, under the standard names (F2)
+- [ ] Reads the desktop palette and reloads on `SIGUSR1` (A4)
+- [ ] Symbols, separators, brackets and messages as in F5
+- [ ] The standard keys, shown on every screen (A5)
+- [ ] Popups as in A6
+- [ ] XDG config with a `theme` key (A7)
+- [ ] `.desktop` file, icon and flake (A8)
 
 ## What each reference app needs
 
 | App | To change |
 |---|---|
-| chat_killer | Truecolor roles in place of 256-color indexes; explicit background; theme names (cobalt is already right); System theme |
+| chat_killer | Truecolor roles in place of 256-colour indexes; explicit background; theme names (cobalt is already right); System theme |
 | text_killer | `Color::Black` → palette `bg`; truecolor; System theme |
 | app_killer | Rename Ocean → Cobalt, Forest → Emerald, Violet → Amethyst; System theme |
 | play_killer | `BorderType::Rounded` → plain; rename Ocean → Cobalt; add `bright`/`bar` roles; System theme |
+
+---
+
+## Where the art lives
+
+| Element | Source | Built by |
+|---|---|---|
+| Palette and themes | `theme/palette.toml` | `theme/generate.py` |
+| Marks | `theme/brand/origin.svg`, `theme/brand/marks/*.svg` | drawn by hand |
+| Wallpapers | `theme/wallpapers/*.svg` | `theme/wallpapers/generate.py` |
+| Boot splash | `theme/boot` | `theme/boot/generate.py`, `nix/packages/plymouth-theme.nix` |
+| Cursors | `theme/cursors` | `theme/cursors/generate.py`, `nix/packages/cursor-theme.nix` |
+| Mock-ups | the design canvas (marks, lockups, wallpapers, live wallpapers, boot, picker) | by hand |

@@ -1,0 +1,97 @@
+# Where Entropy_OS stands
+
+One page to keep track: what works, what's half done, what's next, and what is
+waiting on a decision. Tick items as they land and move them up. The longer
+list of apps to write or borrow is [software-checklist.md](software-checklist.md);
+how things should look is [style-guide.md](style-guide.md).
+
+*Last updated: 14 December 2026, on the `nixos-port` branch.*
+
+## Waiting on a decision
+
+- [ ] **Default wallpaper.** Seven built-ins ship (three of them live), but none
+      is set by default, so a new desktop is plain black. Pick one, or keep black.
+- [ ] **Mark picker layout.** Settings offers the 14 marks as a `◂ name ▸` choice;
+      the mock-up showed a two-column list. Keep the choice row, or build the list?
+- [ ] **Live wallpaper cost.** Spiral and Descent use about a quarter of one core
+      at 1080p (software rendering, 20 fps). Fine as is, lower the rate, or
+      move them to the GPU later?
+
+## Done
+
+### Base system
+- [x] NixOS flake: packages, NixOS module, live ISO and gaming ISO
+- [x] Pinnacle as the compositor (pinned, with the virtual-keyboard and
+      virtual-pointer patches); niri as the fallback session
+- [x] Palette (`theme/palette.toml`) and the generator for every app config
+- [x] Six themes plus System; the default theme is called Entropy
+- [x] VM tests: desktop session, login screen, boot splash
+
+### Brand
+- [x] Origin chosen as the official mark (`theme/brand/origin.svg`, mono version too)
+- [x] Wordmark: ENTROPY_OS in IBM Plex Mono SemiBold, tracked at half the size
+- [x] Lockups (mark beside name, mark above name)
+- [x] All 14 marks from the design rounds kept in `theme/brand/marks`
+
+### Boot and login
+- [x] Plymouth boot splash: Origin draws itself in, the name types out, a thin
+      progress line, the disk password prompt, and the split outro
+- [x] Login screen: tuigreet in Ghostty under a niri kiosk, `E N T R O P Y _ O S`
+      greeting, on-screen keyboard button always shown
+- [x] Login waits for the graphics device (udev settle) so it never starts blind
+
+### Desktop
+- [x] `entropy-desktop`: wallpaper images (PNG, JPEG, WebP, SVG; five fit modes),
+      right-click on empty desktop opens the step menu
+- [x] Seven built-in wallpapers (`theme/wallpapers`)
+- [x] Live wallpapers: Spiral turns, Descent falls, Signal scans; holds still on
+      battery and when locked; Motion switch in Settings › Appearance
+- [x] Step menu: status lines, favorites, applications, settings, session,
+      right-click actions, opens beside the dock or at the pointer
+- [x] Dock: blocks in an L around a corner, under windows by default, the
+      chosen mark on its corner block
+- [x] Mark picker: Settings › Appearance › Mark (dock corner and step menu)
+- [x] Cursor theme "Entropy": square black-and-red pointers, the Hourglass as the
+      busy cursor (runs, then flips)
+- [x] On-screen keyboard (`entropy-keyboard`); on the desktop its corner button
+      is off by default (Settings › Keyboard turns it on), always on at login
+- [x] Named workspaces (count and names, applied at login), dock switcher
+- [x] Ladybird default browser, Firefox alongside, per-user choice in Settings
+
+### Settings (`entropy-settings`)
+- [x] Appearance: theme, apps that follow it, wallpaper, fit, motion, mark
+- [x] Dock, Step menu, Workspaces, Default apps, Keyboard, About
+
+## In progress
+
+- [ ] **Style guide** grows into the reference for the OS and the apps
+      (OS and application sections now exist; keep adding as things are built)
+- [ ] **Theme everywhere:** done for the shell and Settings; still to reach
+      window borders, GTK and Qt apps, icons and the login screen's colours
+
+## Next up
+
+- [ ] Settings pages: Displays, Sound, Network, Bluetooth, Power,
+      Backups & updates, Users
+- [ ] Tear-off menus (step menu columns that stay open)
+- [ ] Workspaces: per-monitor, layouts, per-workspace wallpaper, niri names
+- [ ] System monitor (first new app; see the software checklist)
+
+## Later
+
+- [ ] **Installer:** Calamares with systemd-boot, btrfs, edition choice, offline
+      install; its browser page (Ladybird or Firefox); installer slideshow
+- [ ] **Distribution:** release pipeline and binary cache
+- [ ] **VR:** test the DRM-lease patch on a headset; output chooser
+- [ ] **Bundled apps:** flakes for the Entropy apps (chat_killer, text_killer,
+      app_killer, play_killer, video_killer and the rest), added to their
+      editions; bring each up to the style guide
+- [ ] Apps from the [software checklist](software-checklist.md): updates and
+      rollback, backups, archive tool, password manager, and more
+
+## Known rough edges
+
+- [ ] The keyboard crate has two old clippy warnings (a collapsible `if`, a
+      function with too many arguments)
+- [ ] "splash" appears twice on the ISO's kernel command line (harmless)
+- [ ] The boot splash outro holds the login screen back by 0.8 s on purpose

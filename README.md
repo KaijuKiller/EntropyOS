@@ -314,7 +314,7 @@ update don't have to land on the same day.
 
 ## Roadmap
 
-Apps still to write or package are tracked in [docs/software-checklist.md](docs/software-checklist.md).
+Where everything stands is [docs/status.md](docs/status.md); apps still to write or package are tracked in [docs/software-checklist.md](docs/software-checklist.md); how things should look is [docs/style-guide.md](docs/style-guide.md).
 
 - [x] **Phase 1, foundation:** layout, palette and generator, pinned Pinnacle package
 - [x] **Phase 2, desktop:** Pinnacle Rust config (binds, layouts, titlebars, Super+right-click hook), niri config, GTK/Qt/icons/cursor, launcher, notifications, lock screen, greetd
@@ -325,5 +325,5 @@ Apps still to write or package are tracked in [docs/software-checklist.md](docs/
 - [x] **Phase 3, shell:** step menu (status step, submenus, right-click actions), dock, Settings, named workspaces
 - [ ] **Phase 3b:** tear-off menus, Settings pages for displays/sound/network/Bluetooth/power, theme for borders, GTK and the login screen
 - [ ] **Phase 4, distribution:** branding, Calamares (systemd-boot, btrfs, edition choice, offline install), release pipeline and binary cache
-- [ ] **Phase 5, polish:** ~~Plymouth~~ (done), greeter theme, installer slideshow, ~~wallpapers~~ (done), live wallpapers
+- [ ] **Phase 5, polish:** ~~Plymouth~~ (done), greeter theme, installer slideshow, ~~wallpapers~~ (done), ~~live wallpapers~~ (done), ~~cursors~~ (done)
 - [ ] **Phase 6, bundled apps:** flakes for the Entropy apps, added to their editions
