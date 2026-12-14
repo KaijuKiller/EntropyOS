@@ -16,6 +16,7 @@
 { pkgs, entropyModule }:
 let
   testLib = import ./lib.nix { inherit pkgs; };
+  openKeyboard = testLib.taps "open-keyboard" [ "Open" ];
   typeAlice = testLib.taps "type-alice" [ "a" "l" "i" "c" "e" "Enter" ];
   palette = pkgs.lib.importTOML ../theme/palette.toml;
 
@@ -104,7 +105,7 @@ pkgs.testers.runNixOSTest {
 
     start_all()
 
-    with subtest("kiosk: the login screen appears with the keyboard"):
+    with subtest("kiosk: the login screen appears, with the keyboard button"):
         kiosk.wait_for_unit("greetd.service")
         try:
             kiosk.wait_until_succeeds("pgrep -u greeter -x tuigreet", timeout=300)
@@ -120,6 +121,11 @@ pkgs.testers.runNixOSTest {
         )
         kiosk.sleep(30)
         kiosk.screenshot("greeter")
+
+    with subtest("kiosk: the button opens the keyboard"):
+        kiosk.succeed(as_greeter("vpointer < ${openKeyboard}"))
+        kiosk.sleep(20)
+        kiosk.screenshot("greeter-keyboard")
 
     with subtest("kiosk: user name on the on-screen keyboard"):
         kiosk.succeed(as_greeter("vpointer < ${typeAlice}"))

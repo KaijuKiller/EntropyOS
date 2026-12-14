@@ -1,0 +1,243 @@
+diff --git a/src/backend/udev.rs b/src/backend/udev.rs
+index cb2e7c8..2e0f50e 100644
+--- a/src/backend/udev.rs
++++ b/src/backend/udev.rs
+@@ -10,7 +10,12 @@ use frame::FrameClock;
+ use indexmap::IndexSet;
+ use wayland_backend::server::GlobalId;
+ 
+-use std::{collections::HashMap, mem, path::Path, time::Duration};
++use std::{
++    collections::{HashMap, HashSet},
++    mem,
++    path::Path,
++    time::Duration,
++};
+ 
+ use anyhow::{Context, anyhow, ensure};
+ use drm::{create_drm_mode, refresh_interval};
+@@ -69,6 +74,10 @@ use smithay::{
+         compositor,
+         content_type::ContentTypeSurfaceCachedState,
+         dmabuf::{self, DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal},
++        drm_lease::{
++            DrmLease, DrmLeaseBuilder, DrmLeaseHandler, DrmLeaseRequest, DrmLeaseState,
++            LeaseRejected,
++        },
+         presentation::Refresh,
+         shm::shm_format_to_fourcc,
+     },
+@@ -324,6 +333,9 @@ impl Udev {
+ 
+                                 for device in udev.devices.values_mut() {
+                                     device.drm_output_manager.pause();
++                                    if let Some(lease_state) = &mut device.drm_lease_state {
++                                        lease_state.suspend();
++                                    }
+                                 }
+                             }
+                             session::Event::ActivateSession => {
+@@ -380,6 +392,9 @@ impl Udev {
+                                         {
+                                             error!("Error activating DRM device: {err}");
+                                         }
++                                        if let Some(lease_state) = &mut device.drm_lease_state {
++                                            lease_state.resume::<State>();
++                                        }
+                                     }
+ 
+                                     udev.device_changed(pinnacle, node);
+@@ -650,6 +665,31 @@ struct Device {
+     drm_scanner: DrmScanner,
+     render_node: DrmNode,
+     registration_token: RegistrationToken,
++    /// Offers this device's non-desktop connectors (VR headsets) to clients
++    /// through wp_drm_lease_v1.
++    drm_lease_state: Option<DrmLeaseState>,
++    /// Connected non-desktop connectors and the CRTCs they'd be driven by.
++    /// These aren't used as outputs; they're only leased.
++    non_desktop_connectors: HashSet<(connector::Handle, crtc::Handle)>,
++    /// Leases in use. Dropping one revokes it.
++    active_leases: Vec<DrmLease>,
++}
++
++/// Whether the connector has the DRM "non-desktop" property set, as VR
++/// headsets do: such displays are meant to be leased to a client, not to show
++/// the desktop.
++fn is_non_desktop(drm: &DrmDevice, conn: connector::Handle) -> bool {
++    use smithay::reexports::drm::control::Device as _;
++    let Ok(props) = drm.get_properties(conn) else {
++        return false;
++    };
++    let (handles, values) = props.as_props_and_values();
++    handles.iter().zip(values).any(|(handle, value)| {
++        drm.get_property(*handle).is_ok_and(|info| {
++            info.name().to_bytes() == b"non-desktop"
++                && info.value_type().convert_value(*value).as_boolean() == Some(true)
++        })
++    })
+ }
+ 
+ fn get_surface_dmabuf_feedback(
+@@ -917,6 +957,10 @@ impl Udev {
+             render_formats,
+         );
+ 
++        let drm_lease_state = DrmLeaseState::new::<State>(&pinnacle.display_handle, &node)
++            .inspect_err(|err| warn!(?node, "Failed to initialize DRM leasing: {err}"))
++            .ok();
++
+         self.devices.insert(
+             node,
+             Device {
+@@ -925,6 +969,9 @@ impl Udev {
+                 drm_scanner: DrmScanner::new(),
+                 render_node,
+                 surfaces: HashMap::new(),
++                drm_lease_state,
++                non_desktop_connectors: HashSet::new(),
++                active_leases: Vec::new(),
+             },
+         );
+ 
+@@ -948,6 +995,34 @@ impl Udev {
+             return;
+         };
+ 
++        if is_non_desktop(device.drm_output_manager.device(), connector.handle()) {
++            let name = format!(
++                "{}-{}",
++                connector.interface().as_str(),
++                connector.interface_id()
++            );
++            let description = smithay_drm_extras::display_info::for_connector(
++                device.drm_output_manager.device(),
++                connector.handle(),
++            )
++            .map(|info| {
++                format!(
++                    "{} {}",
++                    info.make().unwrap_or("Unknown".into()),
++                    info.model().unwrap_or("Unknown".into())
++                )
++            })
++            .unwrap_or_else(|| name.clone());
++            info!(?crtc, "{name} ({description}) is non-desktop; offering it for DRM leasing");
++            if let Some(lease_state) = &mut device.drm_lease_state {
++                lease_state.add_connector::<State>(connector.handle(), name, description);
++            }
++            device
++                .non_desktop_connectors
++                .insert((connector.handle(), crtc));
++            return;
++        }
++
+         let mut renderer = self
+             .gpu_manager
+             .single_renderer(&device.render_node)
+@@ -1143,6 +1218,19 @@ impl Udev {
+             return;
+         };
+ 
++        if let Some(&(conn, _)) = device
++            .non_desktop_connectors
++            .iter()
++            .find(|(_, c)| *c == crtc)
++        {
++            debug!(?conn, "Withdrawing non-desktop connector from DRM leasing");
++            device.non_desktop_connectors.remove(&(conn, crtc));
++            if let Some(lease_state) = &mut device.drm_lease_state {
++                lease_state.withdraw_connector(conn);
++            }
++            return;
++        }
++
+         device.surfaces.remove(&crtc);
+ 
+         let output = pinnacle
+@@ -1220,10 +1308,14 @@ impl Udev {
+ 
+         debug!("Surfaces dropped");
+ 
+-        let Some(device) = self.devices.remove(&node) else {
++        let Some(mut device) = self.devices.remove(&node) else {
+             unreachable!()
+         };
+ 
++        if let Some(lease_state) = &mut device.drm_lease_state {
++            lease_state.disable_global::<State>();
++        }
++
+         self.gpu_manager.as_mut().remove_node(&device.render_node);
+ 
+         pinnacle.loop_handle.remove(device.registration_token);
+@@ -2153,3 +2245,69 @@ fn should_use_drm_device<P: AsRef<Path>>(device_path: P) -> bool {
+ 
+     true
+ }
++
++impl DrmLeaseHandler for State {
++    fn drm_lease_state(&mut self, node: DrmNode) -> &mut DrmLeaseState {
++        // Lease globals only exist for devices the udev backend opened.
++        self.backend
++            .udev_mut()
++            .devices
++            .get_mut(&node)
++            .and_then(|device| device.drm_lease_state.as_mut())
++            .expect("DRM lease request for a device without lease state")
++    }
++
++    fn lease_request(
++        &mut self,
++        node: DrmNode,
++        request: DrmLeaseRequest,
++    ) -> Result<DrmLeaseBuilder, LeaseRejected> {
++        debug!(?node, connectors = request.connectors.len(), "DRM lease request");
++        let device = self
++            .backend
++            .udev_mut()
++            .devices
++            .get(&node)
++            .ok_or_else(LeaseRejected::default)?;
++        let drm = device.drm_output_manager.device();
++        let mut builder = DrmLeaseBuilder::new(drm);
++        for conn in request.connectors {
++            let &(_, crtc) = device
++                .non_desktop_connectors
++                .iter()
++                .find(|(c, _)| *c == conn)
++                .ok_or_else(|| {
++                    warn!(?conn, "Refusing to lease a connector that isn't non-desktop");
++                    LeaseRejected::default()
++                })?;
++            builder.add_connector(conn);
++            builder.add_crtc(crtc);
++            let planes = drm.planes(&crtc).map_err(LeaseRejected::with_cause)?;
++            let (plane, claim) = planes
++                .primary
++                .iter()
++                .find_map(|plane| {
++                    drm.claim_plane(plane.handle, crtc)
++                        .map(|claim| (plane.handle, claim))
++                })
++                .ok_or_else(LeaseRejected::default)?;
++            builder.add_plane(plane, claim);
++        }
++        Ok(builder)
++    }
++
++    fn new_active_lease(&mut self, node: DrmNode, lease: DrmLease) {
++        info!(?node, id = lease.id(), "DRM lease granted");
++        if let Some(device) = self.backend.udev_mut().devices.get_mut(&node) {
++            device.active_leases.push(lease);
++        }
++    }
++
++    fn lease_destroyed(&mut self, node: DrmNode, lease_id: u32) {
++        info!(?node, id = lease_id, "DRM lease ended");
++        if let Some(device) = self.backend.udev_mut().devices.get_mut(&node) {
++            device.active_leases.retain(|lease| lease.id() != lease_id);
++        }
++    }
++}
++smithay::delegate_drm_lease!(State);

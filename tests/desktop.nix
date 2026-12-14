@@ -17,6 +17,7 @@
 { pkgs, entropyModule }:
 let
   testLib = import ./lib.nix { inherit pkgs; };
+  openKeyboard = testLib.taps "open-keyboard" [ "Open" ];
   typeHiOk = testLib.taps "type-hi-ok" [ "Shift" "h" "i" "Shift" "1" "Space" "o" "k" "Enter" ];
   outerDisplay = pkgs.writeText "outer-sway.conf" ''
     output * bg #202020 solid_color
@@ -146,6 +147,10 @@ pkgs.testers.runNixOSTest {
         machine.sleep(10)
         spawn("entropy-keyboard")
         machine.wait_until_succeeds("ls /run/user/1000/entropy-keyboard-*.pid", timeout=60)
+        machine.sleep(10)
+        machine.screenshot("keyboard-button")
+        # It starts as a button in the corner; tap it to open the keyboard.
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${openKeyboard}"))
         machine.sleep(10)
         machine.screenshot("keyboard")
         # Our Pinnacle patch adds the protocol the keyboard types through.

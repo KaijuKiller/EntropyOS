@@ -68,8 +68,8 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 use xkbcommon::xkb;
 
 const NAMESPACE: &str = "entropy-keyboard";
-/// Logical size of the collapsed tab.
-const TAB: (u32, u32) = (64, 28);
+/// Logical size of the button the keyboard collapses to.
+const TAB: (u32, u32) = (40, 28);
 /// Pointer events use this id in the press table; touch uses its own ids (≥ 0).
 const POINTER_ID: i32 = -1;
 
@@ -82,20 +82,23 @@ struct Options {
 
 fn usage() -> ! {
     eprintln!(
-        "usage: entropy-keyboard [--toggle | --show] [--hidden] [--no-tab] [--height PX] [--layer top|overlay]"
+        "usage: entropy-keyboard [--toggle | --show] [--shown] [--no-tab] [--height PX] [--layer top|overlay]\n\
+         Starts collapsed to a small button in the bottom-right corner; tap it\n\
+         to open the keyboard. --shown starts open; --no-tab hides the button."
     );
     std::process::exit(2)
 }
 
 fn main() -> anyhow::Result<()> {
-    let mut opts = Options { height: 312, hidden: false, tab: true, layer: Layer::Overlay };
+    let mut opts = Options { height: 312, hidden: true, tab: true, layer: Layer::Overlay };
     let mut control = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--toggle" => control = Some(rustix::process::Signal::USR1),
             "--show" => control = Some(rustix::process::Signal::USR2),
-            "--hidden" => opts.hidden = true,
+            "--shown" => opts.hidden = false,
+            "--hidden" => opts.hidden = true, // the default; kept for old callers
             "--no-tab" => opts.tab = false,
             "--height" => {
                 opts.height = args.next().and_then(|v| v.parse().ok()).unwrap_or_else(|| usage())
@@ -128,6 +131,26 @@ fn main() -> anyhow::Result<()> {
     let result = run(opts);
     std::fs::remove_file(&pidfile).ok();
     result
+}
+
+/// A small keyboard, drawn in whole pixels so it stays crisp: an outline
+/// 24x14 (logical) with two rows of five keys and a space bar.
+fn draw_keyboard_icon(cv: &mut Canvas, w: i32, h: i32, s: i32, c: Rgb) {
+    let (iw, ih) = (24 * s, 14 * s);
+    let (x0, y0) = ((w - iw) / 2, (h - ih) / 2);
+    // Outline.
+    cv.fill(x0, y0, iw, s, c);
+    cv.fill(x0, y0 + ih - s, iw, s, c);
+    cv.fill(x0, y0, s, ih, c);
+    cv.fill(x0 + iw - s, y0, s, ih, c);
+    // Keys: 2x2, 2 px apart, 2 px in from the outline.
+    for row in 0..2 {
+        for col in 0..5 {
+            cv.fill(x0 + (3 + col * 4) * s, y0 + (3 + row * 3) * s, 2 * s, 2 * s, c);
+        }
+    }
+    // Space bar.
+    cv.fill(x0 + 8 * s, y0 + 9 * s, 8 * s, 2 * s, c);
 }
 
 fn pidfile() -> PathBuf {
@@ -671,7 +694,7 @@ impl App {
         let mut cv = Canvas { buf: data, width: w, height: h };
         if !self.shown {
             cv.boxed(0, 0, w, h, s, Rgb::from(bg::RAISED), Rgb::from(red::PRIMARY));
-            self.text.draw_centered(&mut cv, "KBD", 0, 0, w, h, font_px, Rgb::from(fg::PRIMARY));
+            draw_keyboard_icon(&mut cv, w, h, s, Rgb::from(fg::PRIMARY));
         } else {
             cv.clear(Rgb::from(bg::SURFACE));
             cv.fill(0, 0, w, 2 * s, Rgb::from(red::PRIMARY));

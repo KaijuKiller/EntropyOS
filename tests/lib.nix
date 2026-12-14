@@ -44,6 +44,8 @@ let
     "n" = "662 702";
     "m" = "748 702";
     "Space" = "563 760";
+    # The button the keyboard starts as (40x28, 6 px in from the corner).
+    "Open" = "1254 780";
   };
 in
 {
@@ -64,8 +66,9 @@ in
     '';
   });
 
-  # A vpointer script that taps the named keys in order.
+  # A vpointer script that taps the named keys in order. "wait" pauses for
+  # the keyboard to open.
   taps =
     name: keys:
-    pkgs.writeText name (pkgs.lib.concatMapStrings (k: "tap ${keyCentres.${k}}\nsleep 300\n") keys);
+    pkgs.writeText name (pkgs.lib.concatMapStrings (k: if k == "wait" then "sleep 3000\n" else "tap ${keyCentres.${k}}\nsleep 300\n") keys);
 }

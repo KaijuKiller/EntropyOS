@@ -89,7 +89,7 @@ built on their own.
 ## How a session starts
 
 1. greetd runs `entropy-greeter`: a minimal niri session showing tuigreet full
-   screen in Ghostty (Terminus, login colors) with the on-screen keyboard below.
+   screen in Ghostty (Terminus, login colors) with a corner button that opens the on-screen keyboard.
    It offers **Entropy** and **Entropy (fallback)**. Logging in quits the kiosk.
    If the graphical greeter can't start (no usable GPU: niri won't render in
    software, so it starts with no screen and the kiosk notices and quits), the
@@ -169,12 +169,15 @@ the window you were typing in keeps it; keys go out through the
 `zwp_virtual_keyboard_v1` protocol.
 
 - **Open it:** step menu › Keyboard, or Mod+Ctrl+K. `entropy-keyboard --toggle`
-  and `--show` control a running instance (or start one).
+  and `--show` control a running instance (or start one, open).
+- A plain `entropy-keyboard` starts **collapsed** to a small keyboard button in
+  the bottom-right corner; tap it to open the keyboard (`--shown` starts open).
+  The login screen starts it this way.
 - **Modifiers are sticky:** tap Shift, Ctrl, Alt or Fn once for the next key, twice
   to lock, again to release. Fn turns the number row into Esc and F1–F12, Bksp
   into Del and the arrows into Home/PgDn/PgUp/End.
-- **Hide** collapses it to a small KBD tab in the corner; tap the tab to bring it
-  back. `--no-tab` hides it completely instead.
+- **Hide** collapses it back to the button. `--no-tab` hides it completely
+  instead.
 - It takes the compositor's own keymap, so it types and labels its keys in the
   layout set in Pinnacle or niri (a German layout shows ö, ä, ü). Smithay-based
   compositors read virtual keys with the seat keymap anyway, so this is also what
@@ -187,6 +190,24 @@ Smithay's implementation. niri supports it already.
 
 `apps/keyboard/examples/vpointer.rs` is a test driver that clicks keys through a
 virtual pointer.
+
+## VR headsets (DRM leasing)
+
+A VR runtime such as Monado drives the headset itself, so the compositor has to
+lend it the headset's display connector instead of using it as a monitor. That
+is the `wp_drm_lease_v1` protocol. niri supports it; Pinnacle doesn't upstream,
+so the build carries `nix/patches/pinnacle-drm-lease.patch`, which follows
+niri's implementation:
+
+- Connectors with the DRM `non-desktop` property (which the kernel sets for
+  known headsets) are not turned into outputs. They're offered for leasing
+  instead, and withdrawn when unplugged.
+- A lease gets the connector, a free CRTC and its primary plane. Leases are
+  suspended when you switch VTs and come back afterwards.
+
+This is not tested yet: the VM test has no headset, so only "it builds and
+Pinnacle still starts" is checked. Next for vr_killer's desktop view: a
+virtual-pointer patch (clicking on the theater screen) and an output chooser.
 
 ## Updating Pinnacle (the one manual step)
 
@@ -213,6 +234,7 @@ update don't have to land on the same day.
 - [x] **Phase 2, desktop:** Pinnacle Rust config (binds, layouts, titlebars, Super+right-click hook), niri config, GTK/Qt/icons/cursor, launcher, notifications, lock screen, greetd
 - [x] **Move to NixOS:** flake, NixOS module, live ISO, VM test (replaces the Arch packages)
 - [x] **On-screen keyboard:** `entropy-keyboard`, Pinnacle virtual-keyboard patch
+- [ ] **VR:** Pinnacle DRM-lease patch (written, untested on a headset), virtual-pointer patch, output chooser
 - [x] **Login screen:** tuigreet in Ghostty under a niri kiosk, with the keyboard; Terminus on the console
 - [ ] **Phase 3, step menu:** status step, submenus, Pinnacle adapter, niri adapter, tear-off menus
 - [ ] **Phase 4, distribution:** branding, Calamares (systemd-boot, btrfs, edition choice, offline install), release pipeline and binary cache

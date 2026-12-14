@@ -37,6 +37,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # zwp_virtual_keyboard_v1, so entropy-keyboard can type into windows.
     # Small enough to offer upstream; drop it once Pinnacle has it.
     ../patches/pinnacle-virtual-keyboard.patch
+    # wp_drm_lease_v1: VR headsets (connectors with the DRM "non-desktop"
+    # property) are offered to clients such as Monado instead of being used
+    # as monitors. Follows niri's implementation.
+    ../patches/pinnacle-drm-lease.patch
   ];
 
   cargoHash = "sha256-hM19RB2+ejC+OFU4keH+PKWYf5NRUXJ1W33eSUhKR/g=";
