@@ -249,6 +249,9 @@ fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Res
     Ok(())
 }
 
+/// A rendered mark: its id and size in pixels.
+type MarkKey = (String, u32);
+
 struct App {
     registry_state: RegistryState,
     seat_state: SeatState,
@@ -264,7 +267,7 @@ struct App {
     icons: Icons,
     /// The chosen mark (Settings › Appearance) for the top of the main
     /// column, rendered: (id, size) → RGBA.
-    mark: Option<((String, u32), Option<Vec<u8>>)>,
+    mark: Option<(MarkKey, Option<Vec<u8>>)>,
     catalog: Catalog,
 
     columns: Vec<Column>,
