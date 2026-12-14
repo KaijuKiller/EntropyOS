@@ -230,6 +230,8 @@ update don't have to land on the same day.
 
 ## Roadmap
 
+Apps still to write or package are tracked in [docs/software-checklist.md](docs/software-checklist.md).
+
 - [x] **Phase 1, foundation:** layout, palette and generator, pinned Pinnacle package
 - [x] **Phase 2, desktop:** Pinnacle Rust config (binds, layouts, titlebars, Super+right-click hook), niri config, GTK/Qt/icons/cursor, launcher, notifications, lock screen, greetd
 - [x] **Move to NixOS:** flake, NixOS module, live ISO, VM test (replaces the Arch packages)
