@@ -20,6 +20,7 @@ pub enum Field {
     DockItem(bool, usize),
     MenuStatus,
     MenuRightClick,
+    KeyboardButton,
     /// The wallpaper image: Enter picks, ←→ steps through the found ones, Del clears.
     Wallpaper,
     WallpaperFit,
@@ -194,6 +195,22 @@ pub fn appearance(ctx: &Ctx) -> Vec<Row> {
     rows.push(Row::Note("The desktop, dock, step menu and Settings change at once. Window".into()));
     rows.push(Row::Note("borders, GTK and Qt apps and the login screen stay Entropy for now.".into()));
     rows
+}
+
+pub fn keyboard(ctx: &Ctx) -> Vec<Row> {
+    vec![
+        Row::Blank,
+        Row::Head("ON-SCREEN KEYBOARD".into(), "Space toggle · ^S apply".into()),
+        Row::Blank,
+        Row::Check {
+            label: "Keep a keyboard button in the corner".into(),
+            on: ctx.cfg.keyboard.button,
+            field: Field::KeyboardButton,
+        },
+        Row::Note("Off: hiding the keyboard removes it. Open it again from the step".into()),
+        Row::Note("menu (Keyboard) or with Mod+Ctrl+K. The login screen always has".into()),
+        Row::Note("the button.".into()),
+    ]
 }
 
 pub fn workspaces(ctx: &Ctx) -> Vec<Row> {
@@ -373,6 +390,7 @@ pub fn toggle(cfg: &mut ShellConfig, field: &Field) {
         Field::DockEnabled => cfg.dock.enabled = !cfg.dock.enabled,
         Field::MenuStatus => cfg.menu.status = !cfg.menu.status,
         Field::MenuRightClick => cfg.menu.right_click = !cfg.menu.right_click,
+        Field::KeyboardButton => cfg.keyboard.button = !cfg.keyboard.button,
         Field::SettingsCat(id) => {
             let s = &mut cfg.menu.settings;
             if s.iter().any(|x| x == id) {

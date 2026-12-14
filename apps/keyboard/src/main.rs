@@ -9,6 +9,13 @@
 //!   entropy-keyboard --toggle   show/hide (starts it if not running)
 //!   entropy-keyboard --show     show (starts it if not running)
 //! or send SIGUSR1 (toggle) / SIGUSR2 (show).
+//!
+//! On the desktop it's started with --desktop: whether hiding it leaves a
+//! button in the corner then follows `[keyboard] button` in
+//! ~/.config/entropy/shell.toml (off by default). `--sync` applies that
+//! setting: it tells a running keyboard to re-read it (SIGHUP), or starts the
+//! hidden button if the setting is on. The login screen starts it plainly,
+//! so its button is always there.
 
 mod layout;
 mod render;
@@ -77,21 +84,27 @@ struct Options {
     height: u32,
     hidden: bool,
     tab: bool,
+    /// Take `tab` from shell.toml, re-read on every hide and on SIGHUP.
+    desktop: bool,
     layer: Layer,
 }
 
 fn usage() -> ! {
     eprintln!(
-        "usage: entropy-keyboard [--toggle | --show] [--shown] [--no-tab] [--height PX] [--layer top|overlay]\n\
+        "usage: entropy-keyboard [--toggle | --show | --sync] [--shown] [--no-tab] [--desktop]\n\
+         \x20                       [--height PX] [--layer top|overlay]\n\
          Starts collapsed to a small button in the bottom-right corner; tap it\n\
-         to open the keyboard. --shown starts open; --no-tab hides the button."
+         to open the keyboard. --shown starts open; --no-tab hides the button;\n\
+         --desktop takes the button setting from shell.toml ([keyboard] button);\n\
+         --sync applies that setting to a running keyboard, or starts the button."
     );
     std::process::exit(2)
 }
 
 fn main() -> anyhow::Result<()> {
-    let mut opts = Options { height: 312, hidden: true, tab: true, layer: Layer::Overlay };
+    let mut opts = Options { height: 312, hidden: true, tab: true, desktop: false, layer: Layer::Overlay };
     let mut control = None;
+    let mut sync = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -100,6 +113,11 @@ fn main() -> anyhow::Result<()> {
             "--shown" => opts.hidden = false,
             "--hidden" => opts.hidden = true, // the default; kept for old callers
             "--no-tab" => opts.tab = false,
+            "--desktop" => opts.desktop = true,
+            "--sync" => {
+                sync = true;
+                opts.desktop = true;
+            }
             "--height" => {
                 opts.height = args.next().and_then(|v| v.parse().ok()).unwrap_or_else(|| usage())
             }
@@ -115,7 +133,20 @@ fn main() -> anyhow::Result<()> {
         }
     }
 
+    if opts.desktop {
+        opts.tab = desktop_button();
+    }
     let pidfile = pidfile();
+    if sync {
+        if let Some(pid) = running_instance(&pidfile) {
+            rustix::process::kill_process(pid, rustix::process::Signal::HUP).context("signalling running keyboard")?;
+            return Ok(());
+        }
+        if !opts.tab {
+            return Ok(()); // nothing running and no button wanted
+        }
+        // Otherwise start, hidden, as the button.
+    }
     if let Some(pid) = running_instance(&pidfile) {
         // Already running: --toggle/--show signal it; a bare start just shows it.
         let sig = control.unwrap_or(rustix::process::Signal::USR2);
@@ -151,6 +182,49 @@ fn draw_keyboard_icon(cv: &mut Canvas, w: i32, h: i32, s: i32, c: Rgb) {
     }
     // Space bar.
     cv.fill(x0 + 8 * s, y0 + 9 * s, 8 * s, 2 * s, c);
+}
+
+/// `[keyboard] button` from ~/.config/entropy/shell.toml (default off). A
+/// small line scan, so the keyboard needs no TOML parser; Settings writes
+/// the file in this plain form.
+fn desktop_button() -> bool {
+    let dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
+    let Some(text) = dir.and_then(|d| std::fs::read_to_string(d.join("entropy/shell.toml")).ok()) else {
+        return false;
+    };
+    button_setting(&text)
+}
+
+fn button_setting(text: &str) -> bool {
+    let mut in_keyboard = false;
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        if line.starts_with('[') {
+            in_keyboard = line == "[keyboard]";
+        } else if in_keyboard
+            && let Some((k, v)) = line.split_once('=')
+            && k.trim() == "button"
+        {
+            return v.trim() == "true";
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::button_setting;
+
+    #[test]
+    fn reads_the_button_setting() {
+        assert!(!button_setting(""));
+        assert!(button_setting("[menu]\nstatus = true\n\n[keyboard]\nbutton = true # on\n"));
+        assert!(!button_setting("[keyboard]\nbutton = false\n"));
+        // Only the [keyboard] table counts.
+        assert!(!button_setting("[other]\nbutton = true\n[keyboard]\n"));
+    }
 }
 
 fn pidfile() -> PathBuf {
@@ -254,12 +328,13 @@ fn run(opts: Options) -> anyhow::Result<()> {
     WaylandSource::new(conn.clone(), event_queue)
         .insert(event_loop.handle())
         .map_err(|e| anyhow::anyhow!("wayland source: {e}"))?;
-    let signals = Signals::new(&[Signal::SIGUSR1, Signal::SIGUSR2, Signal::SIGTERM, Signal::SIGINT])?;
+    let signals = Signals::new(&[Signal::SIGUSR1, Signal::SIGUSR2, Signal::SIGHUP, Signal::SIGTERM, Signal::SIGINT])?;
     event_loop
         .handle()
         .insert_source(signals, |ev, _, app| match ev.signal() {
             Signal::SIGUSR1 => app.set_shown(!app.shown),
             Signal::SIGUSR2 => app.set_shown(true),
+            Signal::SIGHUP => app.reload_button(),
             _ => app.exit = true,
         })
         .map_err(|e| anyhow::anyhow!("signal source: {e}"))?;
@@ -563,9 +638,26 @@ impl App {
         }
         if !shown {
             self.release_all();
+            if self.opts.desktop {
+                self.opts.tab = desktop_button();
+            }
         }
         self.shown = shown;
         self.create_surface();
+    }
+
+    /// SIGHUP: the button setting may have changed (Settings saved).
+    fn reload_button(&mut self) {
+        if !self.opts.desktop {
+            return;
+        }
+        let tab = desktop_button();
+        if tab != self.opts.tab {
+            self.opts.tab = tab;
+            if !self.shown {
+                self.create_surface();
+            }
+        }
     }
 
     /// (Re)creates the layer surface for the current mode: full panel, the

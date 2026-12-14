@@ -97,6 +97,7 @@ impl App {
             "dock" => pages::dock(&ctx),
             "menu" => pages::menu(&ctx),
             "appearance" => pages::appearance(&ctx),
+            "keyboard" => pages::keyboard(&ctx),
             "workspaces" => pages::workspaces(&ctx),
             "default-apps" => pages::default_apps(&ctx),
             "about" => pages::about(),
@@ -178,6 +179,13 @@ impl App {
                 }
             }
             self.browser_saved = self.browser.clone();
+        }
+        if self.cfg.keyboard != self.saved.keyboard {
+            // Show or remove the keyboard button now (entropy-keyboard --sync).
+            let _ = std::process::Command::new("entropy-keyboard")
+                .arg("--sync")
+                .stderr(std::process::Stdio::null())
+                .spawn();
         }
         self.saved = self.cfg.clone();
         self.msg = if notes.is_empty() { "Applied.".into() } else { format!("Applied; {}", notes.join("; ")) };

@@ -121,7 +121,7 @@ fn app_binds(mod_key: Mod) {
         .description("Open the app launcher");
 
     input::keybind(mod_key | Mod::CTRL, 'k')
-        .on_press(shell("entropy-keyboard --toggle"))
+        .on_press(shell("entropy-keyboard --toggle --desktop"))
         .group("Apps")
         .description("Show or hide the on-screen keyboard");
 

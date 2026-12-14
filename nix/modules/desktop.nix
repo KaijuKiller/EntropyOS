@@ -139,6 +139,13 @@ in
         path = userPath;
       };
 
+      # The on-screen keyboard's corner button, if Settings › Keyboard & mouse
+      # turns it on ([keyboard] button); otherwise this exits at once.
+      entropy-keyboard-button = sessionService {
+        description = "Entropy_OS on-screen keyboard button";
+        serviceConfig.ExecStart = "${lib.getExe e.keyboard} --sync";
+      };
+
       entropy-notifications = sessionService {
         description = "Entropy_OS notifications (mako)";
         serviceConfig = {

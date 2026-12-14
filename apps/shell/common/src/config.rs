@@ -17,6 +17,7 @@ pub struct ShellConfig {
     pub appearance: Appearance,
     pub apps: Apps,
     pub desktop: DesktopConfig,
+    pub keyboard: KeyboardConfig,
 }
 
 impl Default for ShellConfig {
@@ -29,6 +30,7 @@ impl Default for ShellConfig {
             appearance: Appearance::default(),
             apps: Apps::default(),
             desktop: DesktopConfig::default(),
+            keyboard: KeyboardConfig::default(),
         }
     }
 }
@@ -59,6 +61,17 @@ impl Default for MenuConfig {
             right_click: true,
         }
     }
+}
+
+/// The on-screen keyboard on the desktop (entropy-keyboard --desktop). The
+/// login screen always shows its button, whatever this says.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct KeyboardConfig {
+    /// Keep a button in the corner that opens the keyboard. When off (the
+    /// default), hiding the keyboard removes it until it's opened again from
+    /// the step menu or with Mod+Ctrl+K.
+    pub button: bool,
 }
 
 /// The desktop background (entropy-desktop).
@@ -193,7 +206,7 @@ pub const SETTINGS_PAGES: &[(&str, &str, bool)] = &[
     ("sound", "Sound", false),
     ("network", "Network", false),
     ("bluetooth", "Bluetooth", false),
-    ("keyboard", "Keyboard & mouse", false),
+    ("keyboard", "Keyboard & mouse", true),
     ("power", "Power", false),
     ("updates", "Backups & updates", false),
     ("users", "Users", false),

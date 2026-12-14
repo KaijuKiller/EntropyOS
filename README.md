@@ -211,9 +211,9 @@ and the dock reloads when it changes.
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
   Entropy first, which apps follow them, and the wallpaper), Dock, Step menu (main steps, Settings categories,
   favorites), Workspaces (count and names; Pinnacle reads them at login),
-  Default apps (browser, terminal) and About. Displays, Sound, Network,
-  Bluetooth, Keyboard & mouse, Power, Backups & updates and Users are listed but
-  not built yet. ^S applies.
+  Default apps (browser, terminal), Keyboard & mouse (the on-screen keyboard's
+  corner button) and About. Displays, Sound, Network, Bluetooth, Power,
+  Backups & updates and Users are listed but not built yet. ^S applies.
 
 The dock and menu use wlr-foreign-toplevel-management (running apps) and
 ext-workspace-v1 (workspaces) when the compositor has them, and work without.
@@ -235,6 +235,11 @@ the window you were typing in keeps it; keys go out through the
   into Del and the arrows into Home/PgDn/PgUp/End.
 - **Hide** collapses it back to the button. `--no-tab` hides it completely
   instead.
+- **On the desktop** it's started with `--desktop`, and by default hiding it
+  removes it completely. Settings › Keyboard & mouse turns the corner button
+  back on (`[keyboard] button = true` in shell.toml); `entropy-keyboard --sync`
+  applies a change to a running keyboard, and the session runs it at login.
+  The login screen always has the button.
 - It takes the compositor's own keymap, so it types and labels its keys in the
   layout set in Pinnacle or niri (a German layout shows ö, ä, ü). Smithay-based
   compositors read virtual keys with the seat keymap anyway, so this is also what

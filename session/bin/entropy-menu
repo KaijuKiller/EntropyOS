@@ -63,6 +63,6 @@ case "$choice" in
     Browser)       exec Ladybird ;;
     Files)         exec xdg-open "$HOME" ;;
     Screenshot)    sleep 0.2; grim -g "$(slurp -d)" - | wl-copy --type image/png ;;
-    Keyboard)      exec entropy-keyboard --toggle ;;
+    Keyboard)      exec entropy-keyboard --toggle --desktop ;;
     Session*)      session_menu ;;
 esac

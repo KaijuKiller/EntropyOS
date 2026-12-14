@@ -242,7 +242,7 @@ pub fn builtin_command(id: &str) -> Option<String> {
         "files" => default_for("inode/directory")
             .map(|a| a.command())
             .unwrap_or_else(|| format!("xdg-open {}", shell_quote(&std::env::var("HOME").unwrap_or_else(|_| "/".into())))),
-        "keyboard" => "entropy-keyboard --toggle".into(),
+        "keyboard" => "entropy-keyboard --toggle --desktop".into(),
         "screenshot" => r#"sh -c 'sleep 0.2; grim -g "$(slurp -d)" - | wl-copy --type image/png'"#.into(),
         _ => return None,
     })
