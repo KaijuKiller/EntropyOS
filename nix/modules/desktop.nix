@@ -9,6 +9,13 @@
 let
   palette = lib.importTOML ../../theme/palette.toml;
   e = pkgs.entropy;
+  cfg = config.entropy;
+
+  # Desktop-entry ids of the browsers the installer offers.
+  browsers = {
+    ladybird = "org.ladybird.Ladybird.desktop";
+    firefox = "firefox.desktop";
+  };
 
   # Started with either Entropy session (not with other desktops on the same
   # machine): the session launchers set ENTROPY_SESSION.
@@ -21,7 +28,17 @@ let
   } attrs;
 in
 {
-  config = lib.mkIf config.entropy.enable {
+  options.entropy.browser.default = lib.mkOption {
+    type = lib.types.enum (lib.attrNames browsers);
+    default = "ladybird";
+    description = ''
+      The default web browser. Ladybird and Firefox are both installed either
+      way; the installer sets this, and each user can change it in Settings ›
+      Default apps.
+    '';
+  };
+
+  config = lib.mkIf cfg.enable {
     environment.etc = {
       "entropy/pinnacle".source = "${e.pinnacle-config}/share/entropy/pinnacle";
       "entropy/niri/config.kdl".source = "${e.theme}/share/entropy/theme/niri/config.kdl";
@@ -45,9 +62,12 @@ in
       e.pinnacle
       e.pinnacle-config
       e.keyboard # on-screen keyboard: step menu › Keyboard, or Mod+Ctrl+K
+      e.shell # step menu, dock and Settings
       xwayland-satellite # X11 apps under niri
-      # The default browser. Pre-alpha: many sites still break in it.
+      # Both browsers, whichever is the default (entropy.browser.default).
+      # Ladybird is pre-alpha: many sites still break in it.
       ladybird
+      firefox
       # Used by the key bindings and the step menu.
       alacritty
       brightnessctl
@@ -67,9 +87,9 @@ in
       QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
     };
 
-    # Ladybird opens web links and HTML files.
+    # The default browser opens web links and HTML files.
     xdg.mime.defaultApplications = lib.mkMerge (
-      map (type: { ${type} = lib.mkDefault "org.ladybird.Ladybird.desktop"; }) [
+      map (type: { ${type} = lib.mkDefault browsers.${cfg.browser.default}; }) [
         "text/html"
         "application/xhtml+xml"
         "x-scheme-handler/http"
@@ -99,6 +119,11 @@ in
     };
 
     systemd.user.services = {
+      entropy-dock = sessionService {
+        description = "Entropy_OS dock";
+        serviceConfig.ExecStart = lib.getExe' e.shell "entropy-dock";
+      };
+
       entropy-wallpaper = sessionService {
         description = "Entropy_OS wallpaper";
         serviceConfig.ExecStart = "${lib.getExe pkgs.swaybg} --color '${palette.bg.void}'";

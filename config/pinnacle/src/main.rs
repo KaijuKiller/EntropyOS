@@ -28,12 +28,13 @@ mod palette;
 use palette::{bg, red, ui};
 
 const TERMINAL: &str = "alacritty";
-/// Opens the step menu (Phase 3). Until then it's a fuzzel-based stand-in.
+/// Opens the step menu (entropy-stepmenu, through the entropy-menu wrapper).
 const STEP_MENU: &str = "entropy-menu";
 const LAUNCHER: &str = "fuzzel";
 const LOCKER: &str = "swaylock";
 const TITLEBAR_HEIGHT: u32 = 18;
-const TAGS: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+/// Keys for workspaces 1–9, in order.
+const TAG_KEYS: [char; 9] = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 /// Converts a palette color into a Snowcap widget color.
 fn sc(c: palette::Color) -> snowcap_api::widget::Color {
@@ -86,9 +87,9 @@ async fn config() {
 }
 
 fn mouse_binds(mod_key: Mod) {
-    // The step menu. Phase 3 adds plain right-click on empty desktop as well.
+    // The step menu, opened where the pointer is.
     input::mousebind(mod_key, MouseButton::Right)
-        .on_press(spawn(STEP_MENU))
+        .on_press(shell("entropy-menu --at-pointer"))
         .group("Mouse")
         .description("Open the step menu");
 
@@ -365,41 +366,68 @@ fn layouts(mod_key: Mod) {
     }
 }
 
+/// Workspace names from Settings (`~/.config/entropy/workspaces`, one per
+/// line, at most nine), else 1–9.
+fn workspace_names() -> Vec<String> {
+    let dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
+    let mut names: Vec<String> = std::fs::read_to_string(dir.join("entropy/workspaces"))
+        .unwrap_or_default()
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .take(TAG_KEYS.len())
+        .collect();
+    names.dedup();
+    if names.is_empty() {
+        names = TAG_KEYS.iter().map(|k| k.to_string()).collect();
+    }
+    names
+}
+
 fn tags(mod_key: Mod) {
-    output::for_each_output(|output| {
-        let mut tags = tag::add(output, TAGS);
+    let names = workspace_names();
+    let for_outputs = names.clone();
+    output::for_each_output(move |output| {
+        let mut tags = tag::add(output, for_outputs.iter());
         tags.next().unwrap().set_active(true);
     });
 
-    for name in TAGS {
-        input::keybind(mod_key, name)
+    for (key, name) in TAG_KEYS.into_iter().zip(names) {
+        let n = key; // the workspace's number, for the bind descriptions
+        let go = name.clone();
+        input::keybind(mod_key, key)
             .on_press(move || {
-                if let Some(tag) = tag::get(name) {
+                if let Some(tag) = tag::get(&go) {
                     tag.switch_to();
                 }
             })
             .group("Workspace")
-            .description(format!("Go to workspace {name}"));
+            .description(format!("Go to workspace {n} ({name})"));
 
-        input::keybind(mod_key | Mod::SHIFT, name)
+        let send = name.clone();
+        input::keybind(mod_key | Mod::SHIFT, key)
             .on_press(move || {
-                if let Some(tag) = tag::get(name)
+                if let Some(tag) = tag::get(&send)
                     && let Some(win) = window::get_focused()
                 {
                     win.move_to_tag(&tag);
                 }
             })
             .group("Workspace")
-            .description(format!("Move window to workspace {name}"));
+            .description(format!("Move window to workspace {n}"));
 
-        input::keybind(mod_key | Mod::CTRL, name)
+        let also = name.clone();
+        input::keybind(mod_key | Mod::CTRL, key)
             .on_press(move || {
-                if let Some(tag) = tag::get(name) {
+                if let Some(tag) = tag::get(&also) {
                     tag.toggle_active();
                 }
             })
             .group("Workspace")
-            .description(format!("Also show workspace {name}"));
+            .description(format!("Also show workspace {n}"));
     }
 }
 

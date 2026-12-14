@@ -1,6 +1,7 @@
 # End-to-end test: boot a VM with Entropy_OS, log in through greetd, and check
 # the Pinnacle session, its config and the shared services come up. Takes
-# screenshots of the desktop, the step menu and the on-screen keyboard.
+# screenshots of the desktop, the dock, Settings, the step menu and the
+# on-screen keyboard.
 #
 #   nix build .#checks.x86_64-linux.desktop -L
 #   (screenshots land in ./result/)
@@ -18,6 +19,10 @@
 let
   testLib = import ./lib.nix { inherit pkgs; };
   openKeyboard = testLib.taps "open-keyboard" [ "Open" ];
+  # Point at the step menu's second step, then at the step it opens.
+  hoverMenu = pkgs.writeText "hover-menu" "move 60 118\nsleep 800\nmove 290 118\nsleep 800\n";
+  # The dock's corner block, bottom-left (56 px blocks, 6 px margin).
+  dockCorner = pkgs.writeText "dock-corner" "tap 34 766\nsleep 500\n";
   typeHiOk = testLib.taps "type-hi-ok" [ "Shift" "h" "i" "Shift" "1" "Space" "o" "k" "Enter" ];
   outerDisplay = pkgs.writeText "outer-sway.conf" ''
     output * bg #202020 solid_color
@@ -111,7 +116,7 @@ pkgs.testers.runNixOSTest {
             raise
 
     with subtest("shared session services run"):
-        for unit in ["entropy-wallpaper", "entropy-notifications", "entropy-idle", "entropy-polkit"]:
+        for unit in ["entropy-wallpaper", "entropy-notifications", "entropy-idle", "entropy-polkit", "entropy-dock"]:
             machine.wait_until_succeeds(as_alice(f"systemctl --user is-active {unit}"), timeout=120)
         machine.succeed(as_alice("systemctl --user is-active entropy-user-defaults"))
 
@@ -123,6 +128,21 @@ pkgs.testers.runNixOSTest {
         machine.succeed("test -f /etc/entropy/theme/palette.toml")
         machine.succeed("test -f /etc/entropy/pinnacle/pinnacle.toml")
         machine.succeed("niri validate --config /etc/entropy/niri/config.kdl")
+
+    with subtest("the dock is on the empty desktop"):
+        globals = machine.succeed(as_alice("systemd-run --user --wait --pipe --quiet wayland-info"))
+        for proto in ["zwlr_foreign_toplevel_manager_v1", "ext_workspace_manager_v1"]:
+            if proto not in globals:
+                print(f"note: Pinnacle has no {proto}; the dock works without it")
+        machine.sleep(10)
+        machine.screenshot("dock")
+
+    with subtest("Settings opens in a terminal"):
+        spawn("alacritty -e entropy-settings --page dock")
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=60)
+        machine.sleep(10)
+        machine.screenshot("settings")
+        machine.succeed("pkill -u alice -x entropy-setting")
 
     with subtest("windows open in the session"):
         spawn("alacritty -e demo-hello")
@@ -136,10 +156,27 @@ pkgs.testers.runNixOSTest {
 
     with subtest("step menu opens"):
         spawn("entropy-menu")
-        machine.wait_until_succeeds("pgrep -u alice -x fuzzel", timeout=60)
+        machine.wait_until_succeeds("pgrep -u alice -f bin/entropy-stepmenu", timeout=60)
         machine.sleep(10)
         machine.screenshot("step-menu")
-        machine.succeed("pkill -u alice -x fuzzel || true")
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${hoverMenu}"))
+        machine.sleep(5)
+        machine.screenshot("step-menu-submenu")
+        # Running it again closes it.
+        spawn("entropy-menu")
+        machine.wait_until_fails("pgrep -u alice -f 'bin/entropy-stepmenu'", timeout=60)
+
+    with subtest("the dock's corner block opens the step menu"):
+        # Windows cover the dock (it is under them), so tap where the corner
+        # block is only if nothing is there: close the test windows first.
+        machine.succeed("pkill -u alice -x alacritty || true; pkill -u alice -x foot || true")
+        machine.sleep(5)
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dockCorner}"))
+        machine.wait_until_succeeds("pgrep -u alice -f 'bin/entropy-stepmenu'", timeout=60)
+        machine.sleep(8)
+        machine.screenshot("dock-menu")
+        spawn("entropy-menu")
+        machine.wait_until_fails("pgrep -u alice -f 'bin/entropy-stepmenu'", timeout=60)
 
     with subtest("on-screen keyboard types through Pinnacle"):
         spawn("foot kb-sink")

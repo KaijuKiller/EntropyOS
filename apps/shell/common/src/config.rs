@@ -50,9 +50,7 @@ impl Default for MenuConfig {
             items: ["favorites", "applications", "terminal", "browser", "files", "settings", "session"]
                 .map(String::from)
                 .to_vec(),
-            settings: ["appearance", "dock", "menu", "workspaces", "default-apps", "keyboard"]
-                .map(String::from)
-                .to_vec(),
+            settings: SETTINGS_PAGES.iter().map(|p| p.0.to_string()).collect(),
             status: true,
         }
     }
@@ -79,13 +77,14 @@ pub const SETTINGS_PAGES: &[(&str, &str, bool)] = &[
     ("menu", "Step menu", true),
     ("workspaces", "Workspaces", true),
     ("default-apps", "Default apps", true),
-    ("keyboard", "Keyboard", true),
-    ("display", "Display", false),
+    ("display", "Displays", false),
     ("sound", "Sound", false),
     ("network", "Network", false),
     ("bluetooth", "Bluetooth", false),
+    ("keyboard", "Keyboard & mouse", false),
     ("power", "Power", false),
-    ("updates", "Updates & backups", false),
+    ("updates", "Backups & updates", false),
+    ("users", "Users", false),
     ("about", "About", true),
 ];
 

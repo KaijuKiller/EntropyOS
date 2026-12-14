@@ -49,6 +49,7 @@
           pinnacle-config = self'.callPackage ./nix/packages/pinnacle-config.nix { pinnacleSrc = pinnacle; };
           session = self'.callPackage ./nix/packages/session.nix { };
           keyboard = self'.callPackage ./nix/packages/keyboard.nix { };
+          shell = self'.callPackage ./nix/packages/shell.nix { };
         });
       };
 
@@ -71,6 +72,7 @@
           pinnacle-config
           session
           keyboard
+          shell
           ;
         default = pkgs.entropy.session;
         iso = self.nixosConfigurations.live.config.system.build.isoImage;

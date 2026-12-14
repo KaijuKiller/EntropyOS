@@ -8,6 +8,7 @@
   theme,
   niri,
   keyboard,
+  shell,
   # used by the step menu
   alacritty,
   coreutils,
@@ -46,6 +47,7 @@ stdenvNoCC.mkDerivation {
       lib.makeBinPath [
         alacritty
         keyboard
+        shell # entropy-stepmenu: the real menu; the script below is its fallback
         coreutils
         fuzzel
         gawk

@@ -12,7 +12,8 @@ top step shows the usual taskbar information.
 | Distribution | This flake | Each app ships as a flake; Entropy pins them in `flake.lock` |
 | Compositor | **Pinnacle** (Rust, Smithay) | Pinned to an exact upstream commit; configured in Rust |
 | Fallback session | **niri** (Rust) | Same theme; available at the login screen if Pinnacle breaks |
-| Shell UI | **Step menu** (Rust, layer-shell + iced) | Standalone app with one adapter per compositor |
+| Shell UI | **Step menu**, **dock**, **Settings** (Rust; layer-shell, and a terminal app for Settings) | Work on any wlroots-protocol compositor: Pinnacle and niri both |
+| Browser | **Ladybird** (default) and **Firefox**, both installed | `entropy.browser.default`; the installer will ask |
 | Login | **greetd** + tuigreet, shown in Ghostty under a niri kiosk with the on-screen keyboard | Falls back to tuigreet on the console |
 | Installer | **Calamares** | NixOS's Calamares setup, extended to write an Entropy config with the chosen editions |
 | Boot | **systemd-boot** + Plymouth | Boot menu lists previous system generations |
@@ -39,7 +40,7 @@ switched on or off after installing, not just chosen at install time.
 entropyos/
 ├── flake.nix                 # inputs (NixOS, Pinnacle), packages, module, ISOs, checks
 ├── nix/
-│   ├── packages/             # pinnacle, theme, pinnacle-config, session, keyboard
+│   ├── packages/             # pinnacle, theme, pinnacle-config, session, keyboard, shell
 │   ├── patches/              # patches carried on Pinnacle until upstream has them
 │   ├── modules/              # the `entropy` NixOS module
 │   │   ├── theme.nix         #   fonts, GTK, Qt, icons, console colors, app configs
@@ -56,12 +57,15 @@ entropyos/
 ├── config/
 │   └── pinnacle/             # the desktop, as a Rust Pinnacle config client
 ├── apps/
-│   └── keyboard/             # entropy-keyboard, the on-screen keyboard
+│   ├── keyboard/             # entropy-keyboard, the on-screen keyboard
+│   └── shell/                # entropy-stepmenu, entropy-dock, entropy-settings
 ├── session/                  # session launchers, step menu stand-in, session entries
 ├── tests/
 │   └── desktop.nix           # boots a VM into the desktop and screenshots it
 └── docs/
-    └── keybindings.md
+    ├── keybindings.md
+    ├── style-guide.md        # how Entropy apps look and behave
+    └── software-checklist.md # apps still to write or package
 ```
 
 ## Using it
@@ -151,8 +155,8 @@ nix build .#checks.x86_64-linux.desktop -L        # VM test; screenshots in ./re
 ```
 
 The VM test boots Entropy_OS, logs in through greetd, checks Pinnacle, its config
-and the shared services come up, opens windows and the step menu, and screenshots
-both. It's much faster on a machine with KVM.
+and the shared services come up, shows the dock, Settings, windows and the step
+menu (also opened from the dock's corner block), and screenshots each. It's much faster on a machine with KVM.
 
 **Graphics requirement:** Pinnacle (and niri) drive the display through the GPU's
 render node, which every real GPU has. In a virtual machine, turn on 3D
@@ -160,6 +164,34 @@ acceleration (virt-manager: Video "Virtio" with OpenGL; VirtualBox: VMSVGA with
 3D; VMware: "Accelerate 3D graphics"), or the session won't start. The test VM
 has no 3D acceleration, so it runs the session nested inside a software-rendered
 sway instead.
+
+## Step menu, dock and Settings
+
+All three read `~/.config/entropy/shell.toml` (missing keys take defaults;
+`/etc/entropy/shell.toml` is used when the user has none). Settings writes it,
+and the dock reloads when it changes.
+
+- **Step menu** (`entropy-stepmenu`): opens with Super+Space, Super+right-click
+  (at the pointer) or the dock's corner block. The top step shows time,
+  network, battery and volume. Steps open on hover or click; keys are arrows
+  or hjkl, Enter and Esc. **Right-click an app** (or press Menu / `m`) to add it
+  to Favorites, to the dock, or to the main menu. Running the command again
+  closes the menu.
+- **Dock** (`entropy-dock`, a user service): square blocks in an **L around a
+  corner** (bottom-left by default) or along one edge. The corner block opens
+  the step menu; the short arm holds the workspace grid and the clock; the long
+  arm holds apps, with a red dot per open window. Click an app to raise it (again
+  to cycle its windows) or start it; middle-click starts another; right-click
+  opens Settings › Dock. It sits **under windows** by default.
+- **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
+  which apps follow them), Dock, Step menu (main steps, Settings categories,
+  favorites), Workspaces (count and names; Pinnacle reads them at login),
+  Default apps (browser, terminal) and About. Displays, Sound, Network,
+  Bluetooth, Keyboard & mouse, Power, Backups & updates and Users are listed but
+  not built yet. ^S applies.
+
+The dock and menu use wlr-foreign-toplevel-management (running apps) and
+ext-workspace-v1 (workspaces) when the compositor has them, and work without.
 
 ## On-screen keyboard
 
@@ -238,7 +270,8 @@ Apps still to write or package are tracked in [docs/software-checklist.md](docs/
 - [x] **On-screen keyboard:** `entropy-keyboard`, Pinnacle virtual-keyboard patch
 - [ ] **VR:** Pinnacle DRM-lease patch (written, untested on a headset), virtual-pointer patch, output chooser
 - [x] **Login screen:** tuigreet in Ghostty under a niri kiosk, with the keyboard; Terminus on the console
-- [ ] **Phase 3, step menu:** status step, submenus, Pinnacle adapter, niri adapter, tear-off menus
+- [x] **Phase 3, shell:** step menu (status step, submenus, right-click actions), dock, Settings, named workspaces
+- [ ] **Phase 3b:** tear-off menus, Settings pages for displays/sound/network/Bluetooth/power, theme for borders, GTK and the login screen
 - [ ] **Phase 4, distribution:** branding, Calamares (systemd-boot, btrfs, edition choice, offline install), release pipeline and binary cache
 - [ ] **Phase 5, polish:** Plymouth, greeter theme, installer slideshow, wallpapers
 - [ ] **Phase 6, bundled apps:** flakes for the Entropy apps, added to their editions

@@ -7,15 +7,15 @@ ship and theme for now.
 
 ## Shell (this repo)
 
-- [ ] Step menu, real (Phase 3): Favorites, Applications, Settings step, right-click (add to Favorites, add a block to the Dock, add to the main menu)
-- [ ] Shared shell config, `~/.config/entropy/shell.toml` (menu, favorites, dock, workspaces)
-- [ ] Dock: blocks, L shape around a corner, under windows by default
-- [ ] `entropy_settings`: terminal settings app, categories in a side menu, editable Settings step
-- [ ] Global theme: colors, icons, fonts, applied to themed apps (`entropy-theme` crate)
-- [ ] Customizable workspaces: count, names, per-monitor, per-workspace layout and wallpaper
-- [ ] Installer browser page: Ladybird or Firefox as default, both installed
+- [x] Step menu, real (Phase 3): Favorites, Applications, Settings step, right-click (add to Favorites, add a block to the Dock, add to the main menu)
+- [x] Shared shell config, `~/.config/entropy/shell.toml` (menu, favorites, dock, workspaces)
+- [x] Dock: blocks, L shape around a corner, under windows by default
+- [x] `entropy_settings`: terminal settings app, categories in a side menu, editable Settings step (Displays, Sound, Network, Bluetooth, Keyboard & mouse, Power, Backups & updates, Users pages still to build)
+- [ ] Global theme: colors, icons, fonts, applied to themed apps (`entropy-theme` crate). Done: theme choice, palette.toml, dock/menu/Settings follow it, SIGUSR1 to opted-in apps. To do: window borders, GTK/Qt, login screen, icons, fonts
+- [ ] Customizable workspaces: count, names, per-monitor, per-workspace layout and wallpaper. Done: count and names (Pinnacle, at login), dock switcher. To do: per-monitor, layouts, wallpapers, rules, niri names
+- [ ] Installer browser page: Ladybird or Firefox as default, both installed (the option it sets exists; the page waits for Calamares, Phase 4)
 - [x] Ladybird installed and set as the default browser
-- [ ] Firefox installed alongside, with `entropy.browser.default = "ladybird" | "firefox"`
+- [x] Firefox installed alongside, with `entropy.browser.default = "ladybird" | "firefox"`, and Settings › Default apps per user
 
 ## Important
 

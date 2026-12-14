@@ -118,6 +118,7 @@ pub fn settings_icon(id: &str) -> char {
         "workspaces" => '#',
         "default-apps" => '→',
         "keyboard" => '¶',
+        "users" => '@',
         "display" => '►',
         "sound" => '♪',
         "network" => '↑',
