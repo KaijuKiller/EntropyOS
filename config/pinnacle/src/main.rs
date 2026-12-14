@@ -432,7 +432,7 @@ fn tags(mod_key: Mod) {
 }
 
 fn input_devices() {
-    input::set_xcursor_theme("Adwaita");
+    input::set_xcursor_theme("Entropy");
     input::set_xcursor_size(24);
     input::set_repeat_rate(30, 300);
 

@@ -163,6 +163,17 @@ does, and the screen goes black. That outro holds back the login screen by
 0.8 s. `generate.py` draws the frames; the package renders them with resvg, so
 the splash needs no fonts at boot. Shutdown and reboot show the lockup at rest.
 
+## Cursors
+
+The cursor theme is **Entropy** (`theme/cursors`), set for Pinnacle, niri, the
+login screen, GTK and XCursor apps. Pointers are black with a red edge and square
+corners, so they read on light windows, dark ones and red. The busy cursor is the
+Hourglass mark: the sand runs down for about a second, then the glass flips over
+and starts again; the "working in the background" cursor is the arrow with a
+small hourglass. `generate.py` draws every cursor as SVG; the package renders
+them at 24, 32, 48 and 64 px with resvg and packs them with xcursorgen, with the
+usual alias names (`left_ptr`, `xterm`, `watch` and so on).
+
 ## Testing
 
 ```sh

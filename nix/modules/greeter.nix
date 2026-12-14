@@ -130,7 +130,11 @@ let
     prefer-no-csd
     hotkey-overlay { skip-at-startup; }
     animations { off; }
-    cursor { hide-when-typing; }
+    cursor {
+        xcursor-theme "Entropy"
+        xcursor-size 24
+        hide-when-typing
+    }
     screenshot-path null
 
     spawn-at-startup "${lib.getExe e.keyboard}"

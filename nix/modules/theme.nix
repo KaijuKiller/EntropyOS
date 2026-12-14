@@ -42,7 +42,13 @@ in
     environment.systemPackages = with pkgs; [
       entropy.theme
       adw-gtk3
-      adwaita-icon-theme # also the cursor theme
+      adwaita-icon-theme
+      entropy.cursor-theme
+      # Apps that ignore XCURSOR_THEME look up the "default" theme.
+      (writeTextDir "share/icons/default/index.theme" ''
+        [Icon Theme]
+        Inherits=Entropy
+      '')
       papirus-icon-theme
     ];
 
@@ -55,7 +61,7 @@ in
             color-scheme = "prefer-dark";
             gtk-theme = "adw-gtk3-dark";
             icon-theme = "Papirus-Dark";
-            cursor-theme = "Adwaita";
+            cursor-theme = "Entropy";
             cursor-size = lib.gvariant.mkInt32 24;
             font-name = "${ui.font_ui} ${toString ui.font_size}";
             monospace-font-name = "${ui.font_mono} ${toString ui.font_size}";
@@ -72,7 +78,7 @@ in
     environment.variables.QT_QPA_PLATFORMTHEME = lib.mkForce "qt6ct";
 
     environment.sessionVariables = {
-      XCURSOR_THEME = "Adwaita";
+      XCURSOR_THEME = "Entropy";
       XCURSOR_SIZE = "24";
     };
 

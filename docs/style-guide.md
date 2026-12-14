@@ -250,6 +250,13 @@ Same keys, same meaning, in every app:
   headers, the login screen), or mark above the name (boot, About).
 - App icons keep their own marks; `◆` stays the in-text app symbol.
 
+## 12. Cursors
+
+Use the system cursor theme, Entropy; don't ship your own. Ask for cursors by
+their standard names (`default`, `pointer`, `text`, `wait`, `progress`,
+`not-allowed`, the `*-resize` family) so the theme can answer. Show `wait` only
+when the window can't take input, and `progress` when it can.
+
 ## Checklist for bringing an app up to standard
 
 - [ ] Uses one layout family (section 1)
