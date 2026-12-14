@@ -178,6 +178,16 @@ small hourglass. `generate.py` draws every cursor as SVG; the package renders
 them at 24, 32, 48 and 64 px with resvg and packs them with xcursorgen, with the
 usual alias names (`left_ptr`, `xterm`, `watch` and so on).
 
+## Icons
+
+The icon theme is also **Entropy** (`theme/icons`), set for GTK, Qt, fuzzel,
+mako, the dock and the step menu. Each icon is a black tile with one red outline
+whose shape says what it is (a screen, folder, page, bin or speech bubble) and a
+bright red glyph inside, the style of the Entropy app icons. It covers the
+common apps, places and file types, plus app_killer, play_killer and
+chat_killer; anything else falls back to Papirus-Dark. `generate.py` writes the
+SVGs and the alias names.
+
 ## Testing
 
 ```sh

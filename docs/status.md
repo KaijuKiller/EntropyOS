@@ -53,6 +53,8 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] Mark picker: Settings › Appearance › Mark (dock corner and step menu)
 - [x] Cursor theme "Entropy": square black-and-red pointers, the Hourglass as the
       busy cursor (runs, then flips)
+- [x] Icon theme "Entropy": apps, places and file types in the style of the
+      Entropy app icons, Papirus-Dark behind it for the rest
 - [x] On-screen keyboard (`entropy-keyboard`); on the desktop its corner button
       is off by default (Settings › Keyboard turns it on), always on at login
 - [x] Named workspaces (count and names, applied at login), dock switcher
@@ -67,7 +69,7 @@ how things should look is [style-guide.md](style-guide.md).
 - [ ] **Style guide** grows into the reference for the OS and the apps
       (OS and application sections now exist; keep adding as things are built)
 - [ ] **Theme everywhere:** done for the shell and Settings; still to reach
-      window borders, GTK and Qt apps, icons and the login screen's colours
+      window borders, GTK and Qt apps and the login screen's colours
 
 ## Next up
 
@@ -94,4 +96,7 @@ how things should look is [style-guide.md](style-guide.md).
 - [ ] The keyboard crate has two old clippy warnings (a collapsible `if`, a
       function with too many arguments)
 - [ ] "splash" appears twice on the ISO's kernel command line (harmless)
+- [ ] Icons are one scalable drawing each; at 16 px the small details (the
+      agent badge, play_killer's buttons) blur. Hand-drawn 16 and 24 px
+      versions would fix it
 - [ ] The boot splash outro holds the login screen back by 0.8 s on purpose

@@ -193,7 +193,7 @@ pub struct Icons {
     cache: HashMap<(String, u32), Option<Vec<u8>>>,
 }
 
-const ICON_THEMES: &[&str] = &["Papirus-Dark", "Papirus", "Adwaita", "hicolor"];
+const ICON_THEMES: &[&str] = &["Entropy", "Papirus-Dark", "Papirus", "Adwaita", "hicolor"];
 
 impl Icons {
     /// Premultiplied RGBA, `size`×`size`, or `None` if no icon was found.

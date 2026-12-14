@@ -308,6 +308,37 @@ niri, the login screen, GTK and `XCURSOR_THEME`.
 
 ![wait](style-guide/media/cursor-wait.gif) ![progress](style-guide/media/cursor-progress.gif)
 
+## OS10. Icons
+
+The icon theme is **Entropy** (`theme/icons`, scalable SVG), set for GTK, Qt,
+fuzzel, mako and the dock and step menu. It shares `share/icons/Entropy` with
+the cursors. What it doesn't draw comes from Papirus-Dark, then Adwaita and
+hicolor.
+
+| Token | Value |
+|---|---|
+| Grid | 256 units, one scalable SVG per icon |
+| Tile | `base`, edge to edge, square |
+| Outline | `accent`, 14 units, miter joins, filled `base`; its shape names the kind of thing (screen, folder, page, bin, speech bubble, box, drive) |
+| Glyph | one, in `bright`: solid blocks and 10–16-unit strokes, inside the outline |
+| Detail | at most two small marks in `fg.primary` (a bar, a cursor, a button) |
+| Never | gradients, shadows, round corners, a second red, text |
+
+| Group | Outline | Icons |
+|---|---|---|
+| Apps | screen | terminal (`>_`), settings (sliders), browser (title bar and the diamond), text editor (lines and a block cursor), play_killer (controller) |
+| | other | file manager (folder with files), app_killer (bag with a down arrow), chat_killer (bubble with three blocks), chat_killer agent (the same with a square badge) |
+| Places | folder | folder; Downloads, Documents, Pictures, Music, Videos and Desktop each add their glyph under the flap |
+| | other | home (house), trash (bin; full: filled bright), hard disk, removable drive |
+| File types | page with a folded corner | text (lines), executable and scripts (`>_`), image, audio, video, unknown (`?`); archives are a taped box |
+
+- Each icon answers to the common names too (`Alacritty`, `org.gnome.Nautilus`,
+  `inode-directory`, `application-zip`, …). Brand icons such as Firefox's are
+  left to the app.
+- An app's own icon (A8) follows this table: if the app ships one in this
+  style, the theme's copy and the app's look the same.
+- Add an icon by adding an entry to `ICONS` in `theme/icons/generate.py`.
+
 ---
 
 # Part 3: Applications
@@ -479,8 +510,10 @@ Same keys, same meaning, in every app:
 - A `.desktop` file with `Name`, `Comment`, `Icon`, `Categories` and
   `Terminal=true`. The step menu and dock read these. Terminal apps open in
   Ghostty.
-- An icon at `share/icons/hicolor/scalable/apps/<app_name>.svg`: square-edged,
-  red on black, readable at 24 px.
+- An icon at `share/icons/hicolor/scalable/apps/<app_name>.svg` in the OS10
+  style and palette, readable at 24 px. The Entropy theme already draws
+  app_killer, play_killer, chat_killer and chat_killer-agent; standalone
+  releases should ship the same drawings.
 - A Nix flake output (`packages.<system>.default`) so the OS can include it.
 
 ## A9. Cursors and motion in apps
@@ -526,4 +559,5 @@ Same keys, same meaning, in every app:
 | Wallpapers | `theme/wallpapers/*.svg` | `theme/wallpapers/generate.py` |
 | Boot splash | `theme/boot` | `theme/boot/generate.py`, `nix/packages/plymouth-theme.nix` |
 | Cursors | `theme/cursors` | `theme/cursors/generate.py`, `nix/packages/cursor-theme.nix` |
+| Icons | `theme/icons` | `theme/icons/generate.py`, `nix/packages/icon-theme.nix` |
 | Mock-ups | the design canvas (marks, lockups, wallpapers, live wallpapers, boot, picker) | by hand |

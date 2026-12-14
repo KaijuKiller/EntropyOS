@@ -58,7 +58,7 @@ stdenvNoCC.mkDerivation {
     dir=$out/share/icons/Entropy
     mkdir -p $dir
     cp -P -r cursors $dir/
-    printf '[Icon Theme]\nName=Entropy\nComment=Entropy_OS cursors\n' > $dir/index.theme
+    # index.theme comes from the icon theme (icon-theme.nix), which shares the name.
     printf '[Icon Theme]\nName=Entropy\nComment=Entropy_OS cursors\n' > $dir/cursor.theme
     runHook postInstall
   '';

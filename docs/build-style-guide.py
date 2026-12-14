@@ -256,6 +256,32 @@ def wallpapers_specimen(prefix):
             'Descent and Signal run at their real speed.</p>')
 
 
+def icons_specimen():
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run([sys.executable, path('theme', 'icons', 'generate.py'), d], check=True)
+        sys.path.insert(0, path('theme', 'icons'))
+        sys.dont_write_bytecode = True
+        import generate as icons
+        sys.path.pop(0)
+        groups = {'apps': 'Apps', 'places': 'Places', 'mimetypes': 'File types'}
+        out = []
+        for ctx, label in groups.items():
+            cells = []
+            for (c, name), (_, aliases) in icons.ICONS.items():
+                if c != ctx:
+                    continue
+                svg = open(os.path.join(d, 'scalable', c, name + '.svg')).read()
+                sized = lambda px, extra: svg.strip().replace(
+                    'width="256" height="256"', f'width="{px}" height="{px}" {extra}', 1)
+                big = sized(96, f'role="img" aria-label="{name}"')
+                small = ''.join(sized(px, 'aria-hidden="true"') for px in (48, 24, 16))
+                title = html.escape(', '.join(aliases[:4]) or name)
+                cells.append(f'<figure class="ico" title="also: {title}">{big}<div class="sizes">{small}</div>'
+                             f'<figcaption>{html.escape(name)}</figcaption></figure>')
+            out.append(f'<p class="ico-group">{label}</p><div class="specimen icons">{"".join(cells)}</div>')
+    return ''.join(out)
+
+
 def cursors_specimen():
     with tempfile.TemporaryDirectory() as d:
         subprocess.run([sys.executable, path('theme', 'cursors', 'generate.py'), d], check=True)
@@ -382,6 +408,13 @@ figcaption i{display:block;font-style:normal;color:var(--bright);font-size:11px}
 .wp .v{position:relative;aspect-ratio:16/10;overflow:hidden;border:1px solid var(--line);background:var(--void)}
 .wp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .wp figcaption{margin-top:6px}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin-bottom:16px}
+.ico{margin:0;background:var(--void);border:1px solid var(--line);padding:10px 6px 6px;text-align:center}
+.ico>svg{display:block;margin:0 auto 6px}
+.ico .sizes{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin-bottom:4px}
+.ico .sizes svg{display:block}
+.ico figcaption{font:12px/1.3 "IBM Plex Mono",monospace;color:var(--dim);overflow-wrap:anywhere}
+.ico-group{font:600 13px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
 .cursors{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .cur{margin:0;background:var(--void);border:1px solid var(--line);padding:10px 6px 6px;text-align:center;position:relative}
 .cur svg,.cur img{width:48px;height:48px;display:block;margin:0 auto 4px}
@@ -433,6 +466,7 @@ def main():
         'os1': boot_specimen(),
         'os4': wallpapers_specimen('wallpapers/'),
         'os9': cursors,
+        'os10': icons_specimen(),
     }
     body, toc = markdown(read('docs', 'style-guide.md'), lambda hid: specimens.get(hid))
     # The intro (everything before Part 1) goes in the header instead.

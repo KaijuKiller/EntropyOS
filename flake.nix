@@ -53,6 +53,7 @@
           wallpapers = self'.callPackage ./nix/packages/wallpapers.nix { };
           plymouth-theme = self'.callPackage ./nix/packages/plymouth-theme.nix { };
           cursor-theme = self'.callPackage ./nix/packages/cursor-theme.nix { };
+          icon-theme = self'.callPackage ./nix/packages/icon-theme.nix { };
         });
       };
 
@@ -79,6 +80,7 @@
           wallpapers
           plymouth-theme
           cursor-theme
+          icon-theme
           ;
         default = pkgs.entropy.session;
         iso = self.nixosConfigurations.live.config.system.build.isoImage;

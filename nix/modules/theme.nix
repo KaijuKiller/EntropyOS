@@ -44,6 +44,7 @@ in
       adw-gtk3
       adwaita-icon-theme
       entropy.cursor-theme
+      entropy.icon-theme # falls back to Papirus-Dark, kept below
       # Apps that ignore XCURSOR_THEME look up the "default" theme.
       (writeTextDir "share/icons/default/index.theme" ''
         [Icon Theme]
@@ -60,7 +61,7 @@ in
           settings."org/gnome/desktop/interface" = {
             color-scheme = "prefer-dark";
             gtk-theme = "adw-gtk3-dark";
-            icon-theme = "Papirus-Dark";
+            icon-theme = "Entropy";
             cursor-theme = "Entropy";
             cursor-size = lib.gvariant.mkInt32 24;
             font-name = "${ui.font_ui} ${toString ui.font_size}";
