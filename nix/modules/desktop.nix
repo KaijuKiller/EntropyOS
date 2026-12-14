@@ -66,6 +66,7 @@ in
       e.pinnacle-config
       e.keyboard # on-screen keyboard: step menu › Keyboard, or Mod+Ctrl+K
       e.shell # step menu, dock and Settings
+      e.wallpapers # share/backgrounds/entropy
       xwayland-satellite # X11 apps under niri
       # Both browsers, whichever is the default (entropy.browser.default).
       # Ladybird is pre-alpha: many sites still break in it.

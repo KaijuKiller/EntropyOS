@@ -8,7 +8,7 @@ ship and theme for now.
 ## Shell (this repo)
 
 - [x] Step menu, real (Phase 3): Favorites, Applications, Settings step, right-click (add to Favorites, add a block to the Dock, add to the main menu)
-- [x] Desktop background (`entropy-desktop`): wallpaper images (PNG, JPEG, WebP, SVG; five fit modes, picked in Settings › Appearance), and right-click on empty desktop opens the step menu
+- [x] Desktop background (`entropy-desktop`): wallpaper images (PNG, JPEG, WebP, SVG; five fit modes, picked in Settings › Appearance), and right-click on empty desktop opens the step menu. Seven built-in wallpapers. To do: live wallpapers
 - [x] Shared shell config, `~/.config/entropy/shell.toml` (menu, favorites, dock, workspaces)
 - [x] Dock: blocks, L shape around a corner, under windows by default
 - [x] `entropy_settings`: terminal settings app, categories in a side menu, editable Settings step (Displays, Sound, Network, Bluetooth, Keyboard & mouse, Power, Backups & updates, Users pages still to build)

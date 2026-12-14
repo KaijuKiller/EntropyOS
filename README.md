@@ -186,7 +186,9 @@ and the dock reloads when it changes.
 - **Desktop** (`entropy-desktop`, a user service): the background on every
   output: a wallpaper (PNG, JPEG, WebP or SVG; fill, fit, centre, stretch or
   tile) over the theme's void colour. Pick one in Settings › Appearance, from
-  `~/Pictures/Wallpapers` and the usual `backgrounds/` folders, or type a path. Windows sit above it, so a right-click
+  `~/Pictures/Wallpapers` and the usual `backgrounds/` folders, or type a path.
+  Seven built-in wallpapers (`theme/wallpapers`, made by its `generate.py`)
+  install to `share/backgrounds/entropy`. Windows sit above it, so a right-click
   reaches it only on empty desktop; there it opens the step menu where you
   clicked (Settings › Step menu turns this off).
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,

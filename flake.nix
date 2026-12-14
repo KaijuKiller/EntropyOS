@@ -50,6 +50,7 @@
           session = self'.callPackage ./nix/packages/session.nix { };
           keyboard = self'.callPackage ./nix/packages/keyboard.nix { };
           shell = self'.callPackage ./nix/packages/shell.nix { };
+          wallpapers = self'.callPackage ./nix/packages/wallpapers.nix { };
         });
       };
 
@@ -73,6 +74,7 @@
           session
           keyboard
           shell
+          wallpapers
           ;
         default = pkgs.entropy.session;
         iso = self.nixosConfigurations.live.config.system.build.isoImage;
