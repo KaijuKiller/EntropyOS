@@ -7,13 +7,23 @@
 //!
 //! Follows changes: the palette, shell.toml and the image file are re-read
 //! when they change.
+//!
+//! Live wallpapers (see `live`) move when `[desktop] motion` is on. Frames
+//! are paced by the compositor's frame callbacks, which stop when the
+//! desktop isn't being drawn, and capped at the motion's frame rate. The
+//! motion holds still on battery and while the screen is locked.
 
+mod live;
 mod wallpaper;
 
-use std::{path::PathBuf, time::Duration};
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use anyhow::Context as _;
 use entropy_shell::{Palette, ShellConfig, desktop};
+use live::Live;
 use wallpaper::Wallpaper;
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
@@ -21,7 +31,7 @@ use smithay_client_toolkit::{
     output::{OutputHandler, OutputState},
     reexports::{
         calloop::{
-            EventLoop,
+            EventLoop, LoopHandle,
             timer::{TimeoutAction, Timer},
         },
         calloop_wayland_source::WaylandSource,
@@ -61,8 +71,13 @@ fn main() -> anyhow::Result<()> {
     let layer_shell = LayerShell::bind(&globals, &qh).context("wlr-layer-shell missing")?;
     let shm = Shm::bind(&globals, &qh).context("wl_shm missing")?;
     let pool = SlotPool::new(256 * 256 * 4, &shm)?;
+    let mut event_loop: EventLoop<App> = EventLoop::try_new()?;
 
     let mut app = App {
+        qh: qh.clone(),
+        handle: event_loop.handle(),
+        clock: Clock::new(),
+        hold: false,
         registry_state: RegistryState::new(&globals),
         seat_state: SeatState::new(&globals, &qh),
         output_state: OutputState::new(&globals, &qh),
@@ -79,8 +94,8 @@ fn main() -> anyhow::Result<()> {
         failed: None,
     };
     app.load_wallpaper();
-
-    let mut event_loop: EventLoop<App> = EventLoop::try_new()?;
+    app.hold = app.should_hold();
+    app.clock.set_running(!app.hold);
     WaylandSource::new(conn.clone(), event_queue)
         .insert(event_loop.handle())
         .map_err(|e| anyhow::anyhow!("wayland source: {e}"))?;
@@ -111,9 +126,47 @@ struct Background {
     size: (u32, u32),
     scale: i32,
     configured: bool,
+    /// The live wallpaper at this output's size, if it has one and motion
+    /// is on.
+    live: Option<Live>,
+    /// When the last frame was drawn, and whether a frame callback or timer
+    /// is already waiting to draw the next.
+    last_frame: Option<Instant>,
+    pending: bool,
+}
+
+/// Animation time: seconds spent running, so motion picks up where it
+/// stopped rather than jumping.
+struct Clock {
+    run: Duration,
+    since: Option<Instant>,
+}
+
+impl Clock {
+    fn new() -> Self {
+        Self { run: Duration::ZERO, since: None }
+    }
+    fn set_running(&mut self, on: bool) {
+        match (on, self.since) {
+            (true, None) => self.since = Some(Instant::now()),
+            (false, Some(t)) => {
+                self.run += t.elapsed();
+                self.since = None;
+            }
+            _ => {}
+        }
+    }
+    fn now(&self) -> f64 {
+        (self.run + self.since.map_or(Duration::ZERO, |t| t.elapsed())).as_secs_f64()
+    }
 }
 
 struct App {
+    qh: QueueHandle<App>,
+    handle: LoopHandle<'static, App>,
+    clock: Clock,
+    /// Motion is held still (off in settings, on battery, or locked).
+    hold: bool,
     registry_state: RegistryState,
     seat_state: SeatState,
     output_state: OutputState,
@@ -145,7 +198,16 @@ impl App {
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
         layer.commit();
-        self.backgrounds.push(Background { output, layer, size: (0, 0), scale: 1, configured: false });
+        self.backgrounds.push(Background {
+            output,
+            layer,
+            size: (0, 0),
+            scale: 1,
+            configured: false,
+            live: None,
+            last_frame: None,
+            pending: false,
+        });
     }
 
     /// Loads the configured wallpaper, unless it is already loaded and unchanged.
@@ -197,11 +259,73 @@ impl App {
         }
         // Also catches the image file itself being replaced.
         redraw |= self.load_wallpaper();
-        if redraw {
-            for i in 0..self.backgrounds.len() {
+        let hold = self.should_hold();
+        let resumed = self.hold && !hold;
+        if hold != self.hold {
+            eprintln!("motion {}", if hold { "held" } else { "running" });
+            self.hold = hold;
+            self.clock.set_running(!hold);
+        }
+        for i in 0..self.backgrounds.len() {
+            if redraw {
                 self.draw(i);
+            } else if resumed {
+                self.animate(i);
             }
         }
+    }
+
+    fn should_hold(&self) -> bool {
+        !self.cfg.desktop.motion || live::on_battery() || live::locked()
+    }
+
+    /// Draws the next frame of a live wallpaper, or arranges to: on the
+    /// next frame callback, no sooner than the frame rate allows.
+    fn animate(&mut self, i: usize) {
+        let b = &mut self.backgrounds[i];
+        let Some(live) = &b.live else { return };
+        if self.hold || b.pending {
+            return;
+        }
+        let gap = Duration::from_secs_f64(1.0 / live.motion_fps() as f64);
+        let wait = b.last_frame.map_or(Duration::ZERO, |t| gap.saturating_sub(t.elapsed()));
+        if wait.is_zero() {
+            self.present(i);
+            return;
+        }
+        b.pending = true;
+        let layer = b.layer.clone();
+        let _ = self.handle.insert_source(Timer::from_duration(wait), move |_, _, app: &mut App| {
+            if let Some(i) = app.backgrounds.iter().position(|b| b.layer == layer) {
+                app.backgrounds[i].pending = false;
+                app.animate(i);
+            }
+            TimeoutAction::Drop
+        });
+    }
+
+    /// Draws the live frame for now and asks for a frame callback.
+    fn present(&mut self, i: usize) {
+        let t = self.clock.now();
+        let b = &self.backgrounds[i];
+        let Some(live) = &b.live else { return };
+        let (w, h) = live.size();
+        let Ok((buffer, data)) = self.pool.create_buffer(w as i32, h as i32, w as i32 * 4, wl_shm::Format::Xrgb8888)
+        else {
+            return;
+        };
+        live.draw(t, data);
+        let surface = b.layer.wl_surface();
+        surface.set_buffer_scale(b.scale);
+        surface.damage_buffer(0, 0, w as i32, h as i32);
+        buffer.attach_to(surface).ok();
+        if !self.hold {
+            surface.frame(&self.qh, smithay_client_toolkit::compositor::FrameCallbackData(surface.clone()));
+        }
+        surface.commit();
+        let b = &mut self.backgrounds[i];
+        b.last_frame = Some(Instant::now());
+        b.pending = !self.hold;
     }
 
     fn draw(&mut self, i: usize) {
@@ -212,6 +336,19 @@ impl App {
         let s = bg.scale;
         let (w, h) = (bg.size.0 as i32 * s, bg.size.1 as i32 * s);
         let c = self.pal.void;
+        // A live wallpaper: (re)build it for this size, then draw a frame.
+        let motion = self.wallpaper.as_ref().and_then(|wp| wp.motion).filter(|_| self.cfg.desktop.motion);
+        if let (Some(m), Some(wp)) = (motion, &self.wallpaper) {
+            self.backgrounds[i].live = Some(Live::new(wp, m, w as u32, h as u32, c));
+            // A frame callback may already be waiting; it will draw the
+            // new one. Otherwise draw now.
+            if !self.backgrounds[i].pending || self.hold {
+                self.backgrounds[i].pending = false;
+                self.present(i);
+            }
+            return;
+        }
+        self.backgrounds[i].live = None;
         let pixels = self.wallpaper.as_ref().map(|wp| wp.compose(w as u32, h as u32, self.cfg.desktop.fit, c));
         let Ok((buffer, data)) = self.pool.create_buffer(w, h, w * 4, wl_shm::Format::Xrgb8888) else { return };
         match pixels {
@@ -241,7 +378,12 @@ impl CompositorHandler for App {
         }
     }
     fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: wl_output::Transform) {}
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
+    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: &wl_surface::WlSurface, _: u32) {
+        if let Some(i) = self.backgrounds.iter().position(|b| b.layer.wl_surface() == surface) {
+            self.backgrounds[i].pending = false;
+            self.animate(i);
+        }
+    }
     fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
     fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
 }

@@ -219,6 +219,13 @@ and the dock reloads when it changes.
   install to `share/backgrounds/entropy`. Windows sit above it, so a right-click
   reaches it only on empty desktop; there it opens the step menu where you
   clicked (Settings › Step menu turns this off).
+  Three of the built-ins are live: Spiral turns so its arms fall into the core,
+  Descent zooms down its tunnel, Signal sweeps a scanline and pulses its centre.
+  An SVG asks for this with `data-entropy-motion` on its root. Motion is on by
+  default ("Motion for live wallpapers" in Appearance turns it off), holds still
+  on battery and while swaylock runs, and follows the compositor's frame
+  callbacks. Spiral and Descent run at 20 fps and cost about a quarter of one
+  core at 1080p in software; Signal runs at 30 fps for well under a tenth.
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
   Entropy first, which apps follow them, and the wallpaper), Dock, Step menu (main steps, Settings categories,
   favorites), Workspaces (count and names; Pinnacle reads them at login),

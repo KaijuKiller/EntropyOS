@@ -75,13 +75,22 @@ pub struct KeyboardConfig {
 }
 
 /// The desktop background (entropy-desktop).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct DesktopConfig {
     /// Image file (PNG, JPEG, WebP or SVG; `~/` allowed). Empty: the theme's
     /// background colour only.
     pub wallpaper: String,
     pub fit: Fit,
+    /// Play a live wallpaper's motion (Spiral turns, Descent falls, Signal
+    /// scans). It holds still on battery and while the screen is locked.
+    pub motion: bool,
+}
+
+impl Default for DesktopConfig {
+    fn default() -> Self {
+        Self { wallpaper: String::new(), fit: Fit::default(), motion: true }
+    }
 }
 
 impl DesktopConfig {

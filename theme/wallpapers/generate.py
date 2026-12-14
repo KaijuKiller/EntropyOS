@@ -20,8 +20,11 @@ P=dict(void='#000000',base='#080404',surface='#0e0002',raised='#241214',line='#5
 def hexrgb(h): return tuple(int(h[i:i+2],16) for i in (1,3,5))
 def mix(a,b,t):
     a,b=hexrgb(a),hexrgb(b); return '#%02x%02x%02x'%tuple(round(a[i]+(b[i]-a[i])*t) for i in range(3))
-def svg(body, bg=P['void'], defs=''):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMid slice">'
+def svg(body, bg=P['void'], defs='', motion=''):
+    # data-entropy-motion names the animation entropy-desktop plays on it
+    # (spiral, descent or signal) when motion is on in Settings.
+    live=f' data-entropy-motion="{motion}"' if motion else ''
+    return (f'<svg xmlns="http://www.w3.org/2000/svg"{live} width="{W}" height="{H}" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMid slice">'
             f'{"<defs>"+defs+"</defs>" if defs else ""}<rect width="{W}" height="{H}" fill="{bg}"/>{body}</svg>')
 f=lambda v: f'{v:.1f}'.rstrip('0').rstrip('.')
 
@@ -78,11 +81,16 @@ def spiral(arms=6, b=0.36, seed=7):
     random.seed(seed)
     chars='#*+=-:;~01/\\|<>{}[]()%&$@?!^'
     out=[]
-    # faint scattered background characters
-    for _ in range(260):
-        x,y=random.uniform(0,W),random.uniform(0,H)
-        out.append(G.use(random.choice(chars), x, y, random.choice([9,10,11,12]), f'fill="{P["deep"]}"'))
     rmax=math.hypot(W,H)/2+40
+    # Faint scattered background characters. They (and the arms) fill the
+    # whole circle the screen sweeps when the live wallpaper turns, not just
+    # the frame, so no bare corners come round.
+    n=0
+    while n<500:
+        x,y=random.uniform(CX-rmax,CX+rmax),random.uniform(CY-rmax,CY+rmax)
+        if math.hypot(x-CX,y-CY)>rmax: continue
+        n+=1
+        out.append(G.use(random.choice(chars), x, y, random.choice([9,10,11,12]), f'fill="{P["deep"]}"'))
     for a in range(arms):
         off=a*2*math.pi/arms
         r=rmax
@@ -95,8 +103,7 @@ def spiral(arms=6, b=0.36, seed=7):
             op=0.6+0.4*t
             # tangent direction, so characters follow the arm
             ang=math.degrees(th)+90+math.degrees(math.atan(1/b))-90
-            if -40<x<W+40 and -40<y<H+40:
-                out.append(G.use(random.choice(chars), x, y, size, f'fill="{col}" fill-opacity="{op:.2f}"', rot=ang))
+            out.append(G.use(random.choice(chars), x, y, size, f'fill="{col}" fill-opacity="{op:.2f}"', rot=ang))
             # step inward by about one character's width along the arm
             ds=size*0.95
             dth=ds/(r*math.sqrt(1+b*b))
@@ -104,7 +111,7 @@ def spiral(arms=6, b=0.36, seed=7):
     defs=G.defs()+(f'<radialGradient id="core" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="{P["bright"]}" stop-opacity="0.9"/>'
           f'<stop offset="0.25" stop-color="{P["accent"]}" stop-opacity="0.35"/><stop offset="1" stop-color="{P["accent"]}" stop-opacity="0"/></radialGradient>')
     body=(''.join(out)+f'<circle cx="{CX}" cy="{CY}" r="70" fill="url(#core)"/><circle cx="{CX}" cy="{CY}" r="3" fill="{P["text"]}"/>')
-    return svg(body, defs=defs)
+    return svg(body, defs=defs, motion='spiral')
 
 # 2. Descent: concentric diamonds, each turned a little more, into a tunnel.
 def descent():
@@ -117,7 +124,7 @@ def descent():
                    f'transform="rotate({f(45+k*4)} {CX} {CY})"/>')
         s*=0.88; k+=1
     out.append(f'<circle cx="{CX}" cy="{CY}" r="4" fill="{P["bright"]}"/>')
-    return svg(''.join(out), bg=P['base'])
+    return svg(''.join(out), bg=P['base'], motion='descent')
 
 # 3. Entropy field: an ordered grid on the left that comes apart to the right.
 def field():
@@ -167,7 +174,7 @@ def signal():
           f'<path d="M{CX} {CY-d+26} L{CX+d-46} {CY-20} L{CX} {CY+d-66} L{CX-d+46} {CY-20} Z" fill="none" stroke="{P["dim"]}" stroke-width="1.5"/>'
           f'<circle cx="{CX}" cy="{CY-20}" r="9" fill="{P["accent"]}"/>')
     name=G.line('ENTROPY_OS', CX, CY+d+50, 20, 8, f'fill="{P["muted"]}"')
-    return svg(f'{mark}{name}<g fill="{P["surface"]}" fill-opacity="0.55">{scan}</g>', bg=P['base'], defs=G.defs())
+    return svg(f'{mark}{name}<g fill="{P["surface"]}" fill-opacity="0.55">{scan}</g>', bg=P['base'], defs=G.defs(), motion='signal')
 
 HERE=os.path.dirname(os.path.abspath(__file__))
 TERMINUS=os.environ.get('TERMINUS')

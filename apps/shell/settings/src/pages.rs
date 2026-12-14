@@ -24,6 +24,7 @@ pub enum Field {
     /// The wallpaper image: Enter picks, ←→ steps through the found ones, Del clears.
     Wallpaper,
     WallpaperFit,
+    WallpaperMotion,
     MenuItem(usize),
     SettingsCat(&'static str),
     Favorite(usize),
@@ -191,6 +192,9 @@ pub fn appearance(ctx: &Ctx) -> Vec<Row> {
     rows.push(Row::Choice { label: "Fit".into(), value: d.fit.label().into(), field: Field::WallpaperFit });
     rows.push(Row::Note("PNG, JPEG, WebP or SVG. Keep your own in ~/Pictures/Wallpapers,".into()));
     rows.push(Row::Note("or type a path in the list. Uncovered space shows the theme colour.".into()));
+    rows.push(Row::Check { label: "Motion for live wallpapers".into(), on: d.motion, field: Field::WallpaperMotion });
+    rows.push(Row::Note("Spiral turns, Descent falls, Signal scans. Holds still on battery".into()));
+    rows.push(Row::Note("and while the screen is locked.".into()));
     rows.push(Row::Blank);
     rows.push(Row::Note("The desktop, dock, step menu and Settings change at once. Window".into()));
     rows.push(Row::Note("borders, GTK and Qt apps and the login screen stay Entropy for now.".into()));
@@ -391,6 +395,7 @@ pub fn toggle(cfg: &mut ShellConfig, field: &Field) {
         Field::MenuStatus => cfg.menu.status = !cfg.menu.status,
         Field::MenuRightClick => cfg.menu.right_click = !cfg.menu.right_click,
         Field::KeyboardButton => cfg.keyboard.button = !cfg.keyboard.button,
+        Field::WallpaperMotion => cfg.desktop.motion = !cfg.desktop.motion,
         Field::SettingsCat(id) => {
             let s = &mut cfg.menu.settings;
             if s.iter().any(|x| x == id) {

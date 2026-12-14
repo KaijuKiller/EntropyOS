@@ -19,6 +19,9 @@ pub enum Source {
 pub struct Wallpaper {
     pub path: PathBuf,
     pub modified: Option<std::time::SystemTime>,
+    /// The animation a live wallpaper asks for (`data-entropy-motion` on
+    /// its root `<svg>`).
+    pub motion: Option<crate::live::Motion>,
     source: Source,
 }
 
@@ -26,8 +29,10 @@ impl Wallpaper {
     pub fn load(path: &Path) -> anyhow::Result<Self> {
         let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
         let is_svg = path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+        let mut motion = None;
         let source = if is_svg {
             let data = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+            motion = crate::live::Motion::declared(&data);
             let tree = usvg::Tree::from_data(&data, &usvg::Options::default(), &usvg::Resolvers::default())
                 .with_context(|| format!("{} is not a readable SVG", path.display()))?;
             Source::Svg(Box::new(tree))
@@ -40,10 +45,10 @@ impl Wallpaper {
             let img = if img.width().max(img.height()) > MAX_SIDE { img.thumbnail(MAX_SIDE, MAX_SIDE) } else { img };
             Source::Raster(img.into_rgba8())
         };
-        Ok(Self { path: path.to_path_buf(), modified, source })
+        Ok(Self { path: path.to_path_buf(), modified, motion, source })
     }
 
-    fn natural_size(&self) -> (u32, u32) {
+    pub fn natural_size(&self) -> (u32, u32) {
         match &self.source {
             Source::Raster(img) => img.dimensions(),
             Source::Svg(tree) => {
@@ -51,6 +56,21 @@ impl Wallpaper {
                 (s.width().ceil().max(1.0) as u32, s.height().ceil().max(1.0) as u32)
             }
         }
+    }
+
+    /// An SVG drawn `sw`×`sh` and centred on a `w`×`h` canvas, overflow and
+    /// all. None for raster images.
+    fn on_canvas(&self, sw: u32, sh: u32, w: u32, h: u32) -> Option<RgbaImage> {
+        let Source::Svg(tree) = &self.source else { return None };
+        if (sw, sh) == (w, h) {
+            return None;
+        }
+        let mut pixmap = tiny_skia::Pixmap::new(w.max(1), h.max(1))?;
+        let s = tree.size();
+        let t = tiny_skia::Transform::from_scale(sw as f32 / s.width(), sh as f32 / s.height())
+            .post_translate((w as f32 - sw as f32) / 2.0, (h as f32 - sh as f32) / 2.0);
+        resvg::render(tree, t, &mut pixmap.as_mut());
+        Some(demultiplied(&pixmap))
     }
 
     /// The image at exactly `w`×`h`.
@@ -64,13 +84,7 @@ impl Wallpaper {
                 let s = tree.size();
                 let t = tiny_skia::Transform::from_scale(w as f32 / s.width(), h as f32 / s.height());
                 resvg::render(tree, t, &mut pixmap.as_mut());
-                // tiny-skia is premultiplied; undo it for blending below.
-                let mut out = RgbaImage::new(w, h);
-                for (px, c) in out.pixels_mut().zip(pixmap.pixels()) {
-                    let c = c.demultiply();
-                    *px = image::Rgba([c.red(), c.green(), c.blue(), c.alpha()]);
-                }
-                out
+                demultiplied(&pixmap)
             }
         }
     }
@@ -78,7 +92,17 @@ impl Wallpaper {
     /// The output's pixels (`w`×`h`, little-endian XRGB, as wl_shm wants):
     /// the image laid out by `fit` over `bg`.
     pub fn compose(&self, w: u32, h: u32, fit: Fit, bg: Rgb) -> Vec<u8> {
+        self.compose_on(w, h, w, h, fit, bg)
+    }
+
+    /// Like [`compose`](Self::compose) for a `w`×`h` screen, but on a larger
+    /// `cw`×`ch` canvas centred on it. An SVG draws into the margin too
+    /// (whatever lies outside its frame), so a live wallpaper can turn
+    /// without bare corners coming round.
+    pub fn compose_on(&self, cw: u32, ch: u32, w: u32, h: u32, fit: Fit, bg: Rgb) -> Vec<u8> {
         let (iw, ih) = self.natural_size();
+        let (w, h, dx, dy) = (cw, ch, (cw as f64 - w as f64) / 2.0, (ch as f64 - h as f64) / 2.0);
+        let (sw0, sh0) = (w as f64 - 2.0 * dx, h as f64 - 2.0 * dy);
         let mut out = vec![0u8; (w * h * 4) as usize];
         for px in out.chunks_exact_mut(4) {
             px.copy_from_slice(&[bg.2, bg.1, bg.0, 0xff]);
@@ -86,15 +110,15 @@ impl Wallpaper {
         let scale_to = |s: f64| (((iw as f64) * s).round().max(1.0) as u32, ((ih as f64) * s).round().max(1.0) as u32);
         let (img, tile) = match fit {
             Fit::Fill => {
-                let (sw, sh) = scale_to((w as f64 / iw as f64).max(h as f64 / ih as f64));
-                (self.sized(sw, sh), false)
+                let (sw, sh) = scale_to((sw0 / iw as f64).max(sh0 / ih as f64));
+                (self.on_canvas(sw, sh, w, h).unwrap_or_else(|| self.sized(sw, sh)), false)
             }
             Fit::Fit => {
-                let (sw, sh) = scale_to((w as f64 / iw as f64).min(h as f64 / ih as f64));
+                let (sw, sh) = scale_to((sw0 / iw as f64).min(sh0 / ih as f64));
                 (self.sized(sw, sh), false)
             }
             Fit::Center => (self.sized(iw, ih), false),
-            Fit::Stretch => (self.sized(w, h), false),
+            Fit::Stretch => (self.sized(sw0 as u32, sh0 as u32), false),
             Fit::Tile => (self.sized(iw, ih), true),
         };
         let (iw, ih) = img.dimensions();
@@ -122,6 +146,16 @@ impl Wallpaper {
     }
 }
 
+/// tiny-skia is premultiplied; undo it for blending in `compose_on`.
+fn demultiplied(pixmap: &tiny_skia::Pixmap) -> RgbaImage {
+    let mut out = RgbaImage::new(pixmap.width(), pixmap.height());
+    for (px, c) in out.pixels_mut().zip(pixmap.pixels()) {
+        let c = c.demultiply();
+        *px = image::Rgba([c.red(), c.green(), c.blue(), c.alpha()]);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,7 +165,7 @@ mod tests {
         let mut img = RgbaImage::new(2, 1);
         img.put_pixel(0, 0, image::Rgba([255, 0, 0, 255]));
         img.put_pixel(1, 0, image::Rgba([0, 0, 255, 128]));
-        Wallpaper { path: PathBuf::new(), modified: None, source: Source::Raster(img) }
+        Wallpaper { path: PathBuf::new(), modified: None, motion: None, source: Source::Raster(img) }
     }
 
     fn px(buf: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
