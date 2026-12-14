@@ -122,6 +122,9 @@ in
       entropy-dock = sessionService {
         description = "Entropy_OS dock";
         serviceConfig.ExecStart = lib.getExe' e.shell "entropy-dock";
+        # The dock launches apps and the step menu, so it needs the user's
+        # PATH, not the bare one NixOS gives services.
+        path = [ "/run/wrappers" "/etc/profiles/per-user/%u" "/run/current-system/sw" ];
       };
 
       entropy-wallpaper = sessionService {
