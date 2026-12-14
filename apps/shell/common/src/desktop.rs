@@ -205,15 +205,18 @@ fn unescape(s: &str) -> String {
 }
 
 /// Runs a shell command detached from us, so it outlives the menu.
+/// Starts `cmd` detached. A short-lived shell starts it in the background
+/// and exits at once; waiting on that shell means the program is handed to
+/// the session's reaper instead of becoming our zombie when it exits.
 pub fn spawn(cmd: &str) {
     let r = Command::new("/bin/sh")
         .arg("-c")
-        .arg(format!("exec {cmd}"))
+        .arg(format!("{cmd} &"))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .process_group(0)
-        .spawn();
+        .status();
     if let Err(e) = r {
         eprintln!("entropy-shell: could not run {cmd:?}: {e}");
     }
