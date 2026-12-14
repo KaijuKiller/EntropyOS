@@ -55,6 +55,12 @@ pub mod status {
     pub const INFO: Color = Color::rgb(0.541, 0.608, 0.702);
 }
 
+pub mod ansi {
+    use super::Color;
+    pub const BLACK: Color = Color::rgb(0.102, 0.055, 0.063);
+    pub const BRIGHT_BLACK: Color = Color::rgb(0.290, 0.204, 0.212);
+}
+
 pub mod ui {
     pub const BORDER_WIDTH: u32 = 2;
     pub const GAPS: u32 = 6;

@@ -55,6 +55,12 @@ pub mod status {
     pub const INFO: Color = Color::rgb({{ status.info | rgbf }});
 }
 
+pub mod ansi {
+    use super::Color;
+    pub const BLACK: Color = Color::rgb({{ ansi.black | rgbf }});
+    pub const BRIGHT_BLACK: Color = Color::rgb({{ ansi.bright_black | rgbf }});
+}
+
 pub mod ui {
     pub const BORDER_WIDTH: u32 = {{ ui.border_width }};
     pub const GAPS: u32 = {{ ui.gaps }};

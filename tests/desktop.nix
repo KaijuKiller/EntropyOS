@@ -1,6 +1,6 @@
 # End-to-end test: boot a VM with Entropy_OS, log in through greetd, and check
 # the Pinnacle session, its config and the shared services come up. Takes
-# screenshots of the desktop and the step menu.
+# screenshots of the desktop, the step menu and the on-screen keyboard.
 #
 #   nix build .#checks.x86_64-linux.desktop -L
 #   (screenshots land in ./result/)
@@ -16,6 +16,25 @@
 # shares Pinnacle's display with the user services itself.
 { pkgs, entropyModule }:
 let
+  # The keyboard's test driver (apps/keyboard/examples/vpointer.rs): a virtual
+  # pointer on the outer display, so clicks reach Pinnacle like a real mouse's.
+  vpointer = pkgs.entropy.keyboard.overrideAttrs (old: {
+    pname = "entropy-keyboard-vpointer";
+    cargoBuildFlags = [ "--example" "vpointer" ];
+    doCheck = false;
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 "$(find . -path '*/release/examples/vpointer' -type f | head -n1)" $out/bin/vpointer
+      runHook postInstall
+    '';
+  });
+  # Shift h i Shift 1 Space o k Enter, at 1280x800 with the keyboard 312 px tall
+  # (key centres from the keyboard's own layout).
+  typeHiOk = pkgs.writeText "kb-taps" (
+    pkgs.lib.concatMapStrings (xy: "tap ${xy}\nsleep 300\n") [
+      "101 702" "620 644" "767 586" "101 702" "136 528" "563 760" "851 586" "790 644" "1179 644"
+    ]
+  );
   outerDisplay = pkgs.writeText "outer-sway.conf" ''
     output * bg #202020 solid_color
     default_border none
@@ -58,6 +77,10 @@ pkgs.testers.runNixOSTest {
 
       environment.systemPackages = [
         pkgs.foot
+        pkgs.wayland-utils # wayland-info
+        vpointer
+        # Records what the keyboard test types.
+        (pkgs.writeShellScriptBin "kb-sink" "stty -echo; exec cat > /tmp/kb-typed.txt")
         # What the test windows show.
         (pkgs.writeShellScriptBin "demo-hello" "echo Entropy_OS; echo; ls --color=always /etc/entropy; sleep 600")
         (pkgs.writeShellScriptBin "demo-colors" ''
@@ -132,5 +155,29 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("pgrep -u alice -x fuzzel", timeout=60)
         machine.sleep(10)
         machine.screenshot("step-menu")
+        machine.succeed("pkill -u alice -x fuzzel || true")
+
+    with subtest("on-screen keyboard types through Pinnacle"):
+        spawn("foot kb-sink")
+        machine.wait_until_succeeds("pgrep -u alice -f 'cat'", timeout=60)
+        machine.sleep(10)
+        spawn("entropy-keyboard")
+        machine.wait_until_succeeds("ls /run/user/1000/entropy-keyboard-*.pid", timeout=60)
+        machine.sleep(10)
+        machine.screenshot("keyboard")
+        # Our Pinnacle patch adds the protocol the keyboard types through.
+        globals = machine.succeed(as_alice("systemd-run --user --wait --pipe --quiet wayland-info"))
+        assert "zwp_virtual_keyboard_manager_v1" in globals, "Pinnacle lacks zwp_virtual_keyboard_manager_v1"
+        # Click keys with a pointer on the outer display; they should reach foot.
+        machine.succeed(as_alice(f"WAYLAND_DISPLAY=wayland-1 vpointer < ${typeHiOk}"))
+        try:
+            machine.wait_until_succeeds("grep -qx 'Hi! ok' /tmp/kb-typed.txt", timeout=60)
+        except Exception:
+            machine.screenshot("keyboard-typing-failed")
+            print(machine.execute("od -c /tmp/kb-typed.txt; journalctl -b --no-pager -o cat _UID=1000 | grep -iv egl | tail -n 60")[1])
+            raise
+        spawn("entropy-keyboard --toggle")
+        machine.sleep(5)
+        machine.screenshot("keyboard-hidden")
   '';
 }

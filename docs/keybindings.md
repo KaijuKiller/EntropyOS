@@ -14,6 +14,7 @@ Both sessions share these bindings where niri has an equivalent. Press
 | `Super+right-click` | Step menu | (not available) |
 | `Super+Return` | Terminal (Alacritty) | same |
 | `Super+D` | App launcher (fuzzel) | same |
+| `Super+Ctrl+K` | Show or hide the on-screen keyboard | same |
 | `Super+Q` | Close window | same |
 | `Super+Escape` | Lock screen | same |
 | `Super+S` | Show all bindings | same |

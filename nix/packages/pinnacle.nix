@@ -33,6 +33,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
   version = "0.2.4";
   inherit src;
 
+  patches = [
+    # zwp_virtual_keyboard_v1, so entropy-keyboard can type into windows.
+    # Small enough to offer upstream; drop it once Pinnacle has it.
+    ../patches/pinnacle-virtual-keyboard.patch
+  ];
+
   cargoHash = "sha256-hM19RB2+ejC+OFU4keH+PKWYf5NRUXJ1W33eSUhKR/g=";
   cargoBuildFlags = [
     "--package"

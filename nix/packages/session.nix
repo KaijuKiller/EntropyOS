@@ -7,6 +7,7 @@
   pinnacle,
   theme,
   niri,
+  keyboard,
   # used by the step menu
   alacritty,
   coreutils,
@@ -44,6 +45,7 @@ stdenvNoCC.mkDerivation {
     wrapProgram $out/bin/entropy-menu --prefix PATH : ${
       lib.makeBinPath [
         alacritty
+        keyboard
         coreutils
         fuzzel
         gawk

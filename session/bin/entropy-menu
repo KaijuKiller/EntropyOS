@@ -56,11 +56,12 @@ session_menu() {
     esac
 }
 
-choice="$(printf 'Applications  ›\nTerminal\nFiles\nScreenshot\nSession  ›\n' | menu "$(status)" 5)"
+choice="$(printf 'Applications  ›\nTerminal\nFiles\nScreenshot\nKeyboard\nSession  ›\n' | menu "$(status)" 6)"
 case "$choice" in
     Applications*) exec fuzzel ;;
     Terminal)      exec alacritty ;;
     Files)         exec xdg-open "$HOME" ;;
     Screenshot)    sleep 0.2; grim -g "$(slurp -d)" - | wl-copy --type image/png ;;
+    Keyboard)      exec entropy-keyboard --toggle ;;
     Session*)      session_menu ;;
 esac

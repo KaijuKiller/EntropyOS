@@ -119,6 +119,11 @@ fn app_binds(mod_key: Mod) {
         .group("Apps")
         .description("Open the app launcher");
 
+    input::keybind(mod_key | Mod::CTRL, 'k')
+        .on_press(shell("entropy-keyboard --toggle"))
+        .group("Apps")
+        .description("Show or hide the on-screen keyboard");
+
     input::keybind(Mod::empty(), Keysym::Print)
         .on_press(shell(r#"grim -g "$(slurp -d)" - | wl-copy --type image/png"#))
         .group("Apps")

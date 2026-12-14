@@ -48,6 +48,7 @@
           theme = self'.callPackage ./nix/packages/theme.nix { };
           pinnacle-config = self'.callPackage ./nix/packages/pinnacle-config.nix { pinnacleSrc = pinnacle; };
           session = self'.callPackage ./nix/packages/session.nix { };
+          keyboard = self'.callPackage ./nix/packages/keyboard.nix { };
         });
       };
 
@@ -69,6 +70,7 @@
           theme
           pinnacle-config
           session
+          keyboard
           ;
         default = pkgs.entropy.session;
         iso = self.nixosConfigurations.live.config.system.build.isoImage;
@@ -76,7 +78,7 @@
       };
 
       checks.${system} = {
-        inherit (pkgs.entropy) theme session;
+        inherit (pkgs.entropy) theme session keyboard;
         # The full desktop must evaluate and build as a NixOS system.
         system = self.nixosConfigurations.live.config.system.build.toplevel;
         # Boots a VM into the desktop and takes screenshots (see the file).

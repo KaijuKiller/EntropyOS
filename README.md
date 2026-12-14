@@ -39,7 +39,8 @@ switched on or off after installing, not just chosen at install time.
 entropyos/
 ├── flake.nix                 # inputs (NixOS, Pinnacle), packages, module, ISOs, checks
 ├── nix/
-│   ├── packages/             # pinnacle, theme, pinnacle-config, session
+│   ├── packages/             # pinnacle, theme, pinnacle-config, session, keyboard
+│   ├── patches/              # patches carried on Pinnacle until upstream has them
 │   ├── modules/              # the `entropy` NixOS module
 │   │   ├── theme.nix         #   fonts, GTK, Qt, icons, console colors, app configs
 │   │   ├── desktop.nix       #   sessions, portals, audio, shared user services
@@ -54,6 +55,8 @@ entropyos/
 │   └── static/               # theme files that need no palette values
 ├── config/
 │   └── pinnacle/             # the desktop, as a Rust Pinnacle config client
+├── apps/
+│   └── keyboard/             # entropy-keyboard, the on-screen keyboard
 ├── session/                  # session launchers, step menu stand-in, session entries
 ├── tests/
 │   └── desktop.nix           # boots a VM into the desktop and screenshots it
@@ -148,6 +151,33 @@ acceleration (virt-manager: Video "Virtio" with OpenGL; VirtualBox: VMSVGA with
 has no 3D acceleration, so it runs the session nested inside a software-rendered
 sway instead.
 
+## On-screen keyboard
+
+`entropy-keyboard` (`apps/keyboard`) is a layer-shell panel along the bottom of
+the screen, drawn in Terminus and the palette. It never takes keyboard focus, so
+the window you were typing in keeps it; keys go out through the
+`zwp_virtual_keyboard_v1` protocol.
+
+- **Open it:** step menu › Keyboard, or Mod+Ctrl+K. `entropy-keyboard --toggle`
+  and `--show` control a running instance (or start one).
+- **Modifiers are sticky:** tap Shift, Ctrl, Alt or Fn once for the next key, twice
+  to lock, again to release. Fn turns the number row into Esc and F1–F12, Bksp
+  into Del and the arrows into Home/PgDn/PgUp/End.
+- **Hide** collapses it to a small KBD tab in the corner; tap the tab to bring it
+  back. `--no-tab` hides it completely instead.
+- It takes the compositor's own keymap, so it types and labels its keys in the
+  layout set in Pinnacle or niri (a German layout shows ö, ä, ü). Smithay-based
+  compositors read virtual keys with the seat keymap anyway, so this is also what
+  makes keys come out right there; tools that bring their own keymap, such as
+  `wtype`, don't type correctly under Pinnacle for that reason.
+
+Pinnacle doesn't support virtual keyboards upstream yet, so the build carries a
+small patch (`nix/patches/pinnacle-virtual-keyboard.patch`) that turns on
+Smithay's implementation. niri supports it already.
+
+`apps/keyboard/examples/vpointer.rs` is a test driver that clicks keys through a
+virtual pointer.
+
 ## Updating Pinnacle (the one manual step)
 
 1. Read upstream `CHANGELOG.md` and `wiki/configuration/breaking-changes-and-migrations.md`.
@@ -159,7 +189,9 @@ sway instead.
    `cargo update` there. A broken API shows up as a compile error here, not on a
    user's desktop.
 5. Set both `cargoHash`es to `""`, build, and paste in the hashes Nix reports.
-6. Run the VM test.
+6. Check the patches in `nix/patches/` still apply, and drop any that upstream
+   has merged.
+7. Run the VM test.
 
 Upstream promises the compositor will keep accepting configs built against API
 versions up to three releases older, so a compositor update and a config
@@ -170,6 +202,8 @@ update don't have to land on the same day.
 - [x] **Phase 1, foundation:** layout, palette and generator, pinned Pinnacle package
 - [x] **Phase 2, desktop:** Pinnacle Rust config (binds, layouts, titlebars, Super+right-click hook), niri config, GTK/Qt/icons/cursor, launcher, notifications, lock screen, greetd
 - [x] **Move to NixOS:** flake, NixOS module, live ISO, VM test (replaces the Arch packages)
+- [x] **On-screen keyboard:** `entropy-keyboard`, Pinnacle virtual-keyboard patch
+- [ ] **Login screen:** tuigreet in Ghostty under a niri kiosk, with the keyboard; Terminus on the console
 - [ ] **Phase 3, step menu:** status step, submenus, Pinnacle adapter, niri adapter, tear-off menus
 - [ ] **Phase 4, distribution:** branding, Calamares (systemd-boot, btrfs, edition choice, offline install), release pipeline and binary cache
 - [ ] **Phase 5, polish:** Plymouth, greeter theme, installer slideshow, wallpapers

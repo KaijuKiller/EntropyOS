@@ -44,6 +44,7 @@ in
       e.session
       e.pinnacle
       e.pinnacle-config
+      e.keyboard # on-screen keyboard: step menu › Keyboard, or Mod+Ctrl+K
       xwayland-satellite # X11 apps under niri
       # Used by the key bindings and the step menu.
       alacritty
