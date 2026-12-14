@@ -21,6 +21,7 @@ rustPlatform.buildRustPackage {
       ../../apps/keyboard/Cargo.toml
       ../../apps/keyboard/Cargo.lock
       ../../apps/keyboard/src
+      ../../apps/keyboard/examples # the test driver; not installed
       ../../theme/generated/rust/palette.rs
     ];
   };
