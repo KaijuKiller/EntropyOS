@@ -195,6 +195,13 @@ in
       settings.default_session.command = lib.getExe greeter;
     };
 
+    # Let udev finish setting up devices first: logind won't hand the login
+    # screen a GPU udev hasn't processed yet ("No such device"). With the boot
+    # splash, greetd can start that early on a slow machine.
+    systemd.services.greetd.serviceConfig.ExecStartPre = [
+      "-${pkgs.systemd}/bin/udevadm settle --timeout=30"
+    ];
+
     # Checked at build time, so a bad config fails the build, not the login.
     system.checks = lib.optional cfg.graphical (
       pkgs.runCommand "entropy-greeter-configs" { } ''

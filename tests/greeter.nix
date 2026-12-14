@@ -23,6 +23,7 @@ let
   common = {
     imports = [ entropyModule ];
     entropy.enable = true;
+    entropy.boot.splash = false; # TEMP-COMPARE
     users.users.alice = {
       isNormalUser = true;
       password = "entropy";
