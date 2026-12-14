@@ -1,7 +1,7 @@
 //! The desktop palette at run time, and the six standard themes.
 //!
 //! Lookup order (style guide, section 5): `$XDG_CONFIG_HOME/entropy/palette.toml`,
-//! then `/etc/entropy/theme/palette.toml`, then built-in Crimson. Keys are
+//! then `/etc/entropy/theme/palette.toml`, then built-in Entropy. Keys are
 //! the ones in theme/palette.toml; the accent family is the `[red]` table
 //! whatever its hue, so every reader keeps working.
 
@@ -85,8 +85,8 @@ const fn pal(bg: [u32; 5], fg: [u32; 3], acc: [u32; 5]) -> Palette {
 /// The six standard themes, in the order every app lists them.
 pub const THEMES: &[Theme] = &[
     Theme {
-        id: "crimson",
-        name: "Crimson",
+        id: "entropy",
+        name: "Entropy",
         blurb: "red & black (default)",
         palette: pal(
             [0x000000, 0x080404, 0x0e0002, 0x241214, 0x5a141e],
@@ -147,6 +147,8 @@ pub const THEMES: &[Theme] = &[
 ];
 
 pub fn theme(id: &str) -> Option<&'static Theme> {
+    // "crimson" was the default theme's name before it became Entropy.
+    let id = if id.eq_ignore_ascii_case("crimson") { "entropy" } else { id };
     THEMES.iter().find(|t| t.id.eq_ignore_ascii_case(id))
 }
 
@@ -245,7 +247,14 @@ mod tests {
     }
 
     #[test]
-    fn crimson_matches_the_house_palette() {
+    fn crimson_is_the_old_name_for_entropy() {
+        assert_eq!(theme("crimson").map(|t| t.id), Some("entropy"));
+        assert_eq!(theme("Entropy").map(|t| t.id), Some("entropy"));
+        assert_eq!(THEMES[0].id, "entropy");
+    }
+
+    #[test]
+    fn entropy_matches_the_house_palette() {
         let text = include_str!("../../../../theme/palette.toml");
         let p = Palette::from_table(&text.parse().unwrap());
         let c = THEMES[0].palette;

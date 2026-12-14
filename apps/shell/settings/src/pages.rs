@@ -3,7 +3,7 @@
 
 use entropy_shell::{
     ShellConfig,
-    config::{self, DockLayer, Placement},
+    config::{self, DockLayer, Fit, Placement},
     desktop::App,
     palette::THEMES,
 };
@@ -20,6 +20,9 @@ pub enum Field {
     DockItem(bool, usize),
     MenuStatus,
     MenuRightClick,
+    /// The wallpaper image: Enter picks, ←→ steps through the found ones, Del clears.
+    Wallpaper,
+    WallpaperFit,
     MenuItem(usize),
     SettingsCat(&'static str),
     Favorite(usize),
@@ -181,8 +184,15 @@ pub fn appearance(ctx: &Ctx) -> Vec<Row> {
         rows.push(Row::Check { label: app.to_string(), on: a.apply_to.iter().any(|x| x == app), field: Field::ApplyTo(app) });
     }
     rows.push(Row::Blank);
-    rows.push(Row::Note("The dock, the step menu and Settings change at once. Window borders, GTK and Qt".into()));
-    rows.push(Row::Note("apps and the login screen stay Crimson for now.".into()));
+    rows.push(Row::Head("WALLPAPER".into(), "Enter choose · ←→ next image · Del none".into()));
+    let d = &ctx.cfg.desktop;
+    rows.push(Row::Choice { label: "Image".into(), value: wallpaper_label(&d.wallpaper), field: Field::Wallpaper });
+    rows.push(Row::Choice { label: "Fit".into(), value: d.fit.label().into(), field: Field::WallpaperFit });
+    rows.push(Row::Note("PNG, JPEG, WebP or SVG. Keep your own in ~/Pictures/Wallpapers,".into()));
+    rows.push(Row::Note("or type a path in the list. Uncovered space shows the theme colour.".into()));
+    rows.push(Row::Blank);
+    rows.push(Row::Note("The desktop, dock, step menu and Settings change at once. Window".into()));
+    rows.push(Row::Note("borders, GTK and Qt apps and the login screen stay Entropy for now.".into()));
     rows
 }
 
@@ -288,6 +298,45 @@ pub fn unbuilt(label: &str) -> Vec<Row> {
     ]
 }
 
+/// How a wallpaper path is shown: the file name, or "None".
+pub fn wallpaper_label(path: &str) -> String {
+    let p = path.trim();
+    if p.is_empty() {
+        return "None (theme colour)".into();
+    }
+    std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.into())
+}
+
+/// `path` with the home folder written as `~`.
+pub fn tilde(path: &std::path::Path) -> String {
+    let s = path.display().to_string();
+    match std::env::var("HOME") {
+        Ok(h) if !h.is_empty() && s.starts_with(&format!("{h}/")) => format!("~{}", &s[h.len()..]),
+        _ => s,
+    }
+}
+
+/// Whether a typed wallpaper path names an image file.
+pub fn wallpaper_path_ok(path: &str) -> bool {
+    let cfg = config::DesktopConfig { wallpaper: path.into(), ..Default::default() };
+    cfg.wallpaper_path().is_some_and(|p| {
+        p.is_file()
+            && p.extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| config::WALLPAPER_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+    })
+}
+
+/// Wallpaper choices for the picker: (path, label), "None" first.
+pub fn wallpaper_candidates() -> Vec<(String, String)> {
+    let mut out = vec![(String::new(), "None (theme colour only)".into())];
+    for p in config::find_wallpapers() {
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        out.push((tilde(&p), name));
+    }
+    out
+}
+
 /// Cycles a choice field one step left or right.
 pub fn cycle(cfg: &mut ShellConfig, field: &Field, dir: i32) {
     fn step<T: Copy + PartialEq>(all: &[T], cur: T, dir: i32) -> T {
@@ -300,6 +349,12 @@ pub fn cycle(cfg: &mut ShellConfig, field: &Field, dir: i32) {
         Field::DockLayer => d.layer = step(&[DockLayer::Under, DockLayer::Above], d.layer, dir),
         Field::DockBlock => d.block = step(&[40, 48, 56, 64, 72], d.block, dir),
         Field::DockMargin => d.margin = step(&[0, 2, 4, 6, 8, 12, 16], d.margin, dir),
+        Field::WallpaperFit => cfg.desktop.fit = step(&Fit::ALL, cfg.desktop.fit, dir),
+        Field::Wallpaper => {
+            let all: Vec<String> = wallpaper_candidates().into_iter().map(|c| c.0).collect();
+            let cur = all.iter().position(|p| *p == cfg.desktop.wallpaper).unwrap_or(0) as i32;
+            cfg.desktop.wallpaper = all[(cur + dir).rem_euclid(all.len() as i32) as usize].clone();
+        }
         Field::WsCount => {
             let names = &mut cfg.workspaces.names;
             if dir > 0 && names.len() < 9 {

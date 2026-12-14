@@ -16,6 +16,7 @@ pub struct ShellConfig {
     pub workspaces: Workspaces,
     pub appearance: Appearance,
     pub apps: Apps,
+    pub desktop: DesktopConfig,
 }
 
 impl Default for ShellConfig {
@@ -27,6 +28,7 @@ impl Default for ShellConfig {
             workspaces: Workspaces::default(),
             appearance: Appearance::default(),
             apps: Apps::default(),
+            desktop: DesktopConfig::default(),
         }
     }
 }
@@ -57,6 +59,113 @@ impl Default for MenuConfig {
             right_click: true,
         }
     }
+}
+
+/// The desktop background (entropy-desktop).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct DesktopConfig {
+    /// Image file (PNG, JPEG, WebP or SVG; `~/` allowed). Empty: the theme's
+    /// background colour only.
+    pub wallpaper: String,
+    pub fit: Fit,
+}
+
+impl DesktopConfig {
+    /// The wallpaper's path with `~/` expanded, if one is set.
+    pub fn wallpaper_path(&self) -> Option<PathBuf> {
+        let w = self.wallpaper.trim();
+        if w.is_empty() {
+            return None;
+        }
+        Some(match w.strip_prefix("~/") {
+            Some(rest) => home().join(rest),
+            None => PathBuf::from(w),
+        })
+    }
+}
+
+/// How the wallpaper meets the screen. Uncovered space shows the theme's
+/// background colour.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum Fit {
+    /// Cover the screen, cropping the overflow.
+    #[default]
+    Fill,
+    /// Show the whole image, with bars if the shapes differ.
+    Fit,
+    /// Actual size, centred.
+    Center,
+    /// Stretched to the screen's shape.
+    Stretch,
+    /// Repeated at actual size from the top-left.
+    Tile,
+}
+
+impl Fit {
+    pub const ALL: [Fit; 5] = [Fit::Fill, Fit::Fit, Fit::Center, Fit::Stretch, Fit::Tile];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Fill => "Fill (crop to cover)",
+            Self::Fit => "Fit (whole image)",
+            Self::Center => "Centre (actual size)",
+            Self::Stretch => "Stretch",
+            Self::Tile => "Tile",
+        }
+    }
+}
+
+/// Image types the desktop can show.
+pub const WALLPAPER_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "svg"];
+
+/// Folders searched for wallpapers, most personal first: ~/Pictures/Wallpapers,
+/// ~/Pictures, ~/.local/share/backgrounds, then backgrounds/ and wallpapers/
+/// under each of $XDG_DATA_DIRS.
+pub fn wallpaper_dirs() -> Vec<PathBuf> {
+    let h = home();
+    let mut dirs = vec![h.join("Pictures/Wallpapers"), h.join("Pictures"), h.join(".local/share/backgrounds")];
+    let data = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
+    for d in data.split(':').filter(|d| !d.is_empty()) {
+        dirs.push(PathBuf::from(d).join("backgrounds"));
+        dirs.push(PathBuf::from(d).join("wallpapers"));
+    }
+    dirs
+}
+
+/// Images in [`wallpaper_dirs`] (and one level of subfolders), without duplicates.
+pub fn find_wallpapers() -> Vec<PathBuf> {
+    fn is_image(p: &std::path::Path) -> bool {
+        p.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| WALLPAPER_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+    }
+    fn scan(dir: &std::path::Path, depth: u32, out: &mut Vec<PathBuf>) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        entries.sort();
+        for p in entries {
+            if p.is_dir() {
+                if depth > 0 && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')) {
+                    scan(&p, depth - 1, out);
+                }
+            } else if is_image(&p) {
+                out.push(p);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for d in wallpaper_dirs() {
+        scan(&d, 1, &mut out);
+    }
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|p| seen.insert(std::fs::canonicalize(p).unwrap_or_else(|_| p.clone())));
+    out
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// Built-in main-menu steps: (id, label).
@@ -218,7 +327,7 @@ pub struct Appearance {
 
 impl Default for Appearance {
     fn default() -> Self {
-        Self { theme: "crimson".into(), apply_to: Vec::new() }
+        Self { theme: "entropy".into(), apply_to: Vec::new() }
     }
 }
 
@@ -257,8 +366,14 @@ impl ShellConfig {
     pub fn load() -> Self {
         for p in [path(), PathBuf::from("/etc/entropy/shell.toml")] {
             match std::fs::read_to_string(&p) {
-                Ok(text) => match toml::from_str(&text) {
-                    Ok(c) => return c,
+                Ok(text) => match toml::from_str::<Self>(&text) {
+                    Ok(mut c) => {
+                        // The default theme was called Crimson before it became Entropy.
+                        if c.appearance.theme.eq_ignore_ascii_case("crimson") {
+                            c.appearance.theme = "entropy".into();
+                        }
+                        return c;
+                    }
                     Err(e) => eprintln!("entropy-shell: {}: {e}", p.display()),
                 },
                 Err(_) => continue,

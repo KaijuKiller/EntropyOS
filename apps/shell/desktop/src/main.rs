@@ -1,17 +1,20 @@
 //! entropy-desktop: the Entropy_OS desktop background.
 //!
-//! One background-layer surface per output, filled with the theme's void
-//! colour. Windows sit above it, so a click lands here only on empty
+//! One background-layer surface per output: the wallpaper (`[desktop]` in
+//! shell.toml: an image and how it fits) over the theme's void colour. Windows sit above it, so a click lands here only on empty
 //! desktop: a right-click there opens the step menu at the pointer
 //! (`[menu] right_click` in shell.toml, on by default).
 //!
-//! Follows theme changes: the palette and shell.toml are re-read when they
-//! change.
+//! Follows changes: the palette, shell.toml and the image file are re-read
+//! when they change.
+
+mod wallpaper;
 
 use std::{path::PathBuf, time::Duration};
 
 use anyhow::Context as _;
 use entropy_shell::{Palette, ShellConfig, desktop};
+use wallpaper::Wallpaper;
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
     delegate_registry,
@@ -72,7 +75,10 @@ fn main() -> anyhow::Result<()> {
         stamp: stamp(),
         backgrounds: Vec::new(),
         pointer: None,
+        wallpaper: None,
+        failed: None,
     };
+    app.load_wallpaper();
 
     let mut event_loop: EventLoop<App> = EventLoop::try_new()?;
     WaylandSource::new(conn.clone(), event_queue)
@@ -120,6 +126,10 @@ struct App {
     stamp: Vec<Option<std::time::SystemTime>>,
     backgrounds: Vec<Background>,
     pointer: Option<wl_pointer::WlPointer>,
+    wallpaper: Option<Wallpaper>,
+    /// The wallpaper that would not load, and its file's time then: not
+    /// retried until either changes.
+    failed: Option<(PathBuf, Option<std::time::SystemTime>)>,
 }
 
 impl App {
@@ -138,17 +148,58 @@ impl App {
         self.backgrounds.push(Background { output, layer, size: (0, 0), scale: 1, configured: false });
     }
 
+    /// Loads the configured wallpaper, unless it is already loaded and unchanged.
+    /// Returns whether anything changed.
+    fn load_wallpaper(&mut self) -> bool {
+        let want = self.cfg.desktop.wallpaper_path();
+        let modified = want.as_ref().and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+        if let (Some(w), Some(p)) = (&self.wallpaper, &want)
+            && &w.path == p
+            && w.modified == modified
+        {
+            return false;
+        }
+        if let (Some(p), Some(f)) = (&want, &self.failed)
+            && (p, &modified) == (&f.0, &f.1)
+        {
+            return false;
+        }
+        self.failed = None;
+        let had = self.wallpaper.is_some();
+        self.wallpaper = match want {
+            None => None,
+            Some(p) => match Wallpaper::load(&p) {
+                Ok(w) => {
+                    eprintln!("wallpaper {}", p.display());
+                    Some(w)
+                }
+                Err(e) => {
+                    eprintln!("entropy-desktop: {e:#}; showing the background colour");
+                    self.failed = Some((p, modified));
+                    None
+                }
+            },
+        };
+        had || self.wallpaper.is_some()
+    }
+
     fn tick(&mut self) {
         let now = stamp();
+        let mut redraw = false;
         if now != self.stamp {
             self.stamp = now;
-            self.cfg = ShellConfig::load();
+            let cfg = ShellConfig::load();
+            redraw |= cfg.desktop != self.cfg.desktop;
+            self.cfg = cfg;
             let pal = Palette::load();
-            if pal != self.pal {
-                self.pal = pal;
-                for i in 0..self.backgrounds.len() {
-                    self.draw(i);
-                }
+            redraw |= pal != self.pal;
+            self.pal = pal;
+        }
+        // Also catches the image file itself being replaced.
+        redraw |= self.load_wallpaper();
+        if redraw {
+            for i in 0..self.backgrounds.len() {
+                self.draw(i);
             }
         }
     }
@@ -160,11 +211,17 @@ impl App {
         }
         let s = bg.scale;
         let (w, h) = (bg.size.0 as i32 * s, bg.size.1 as i32 * s);
-        let Ok((buffer, data)) = self.pool.create_buffer(w, h, w * 4, wl_shm::Format::Xrgb8888) else { return };
         let c = self.pal.void;
-        // Little-endian XRGB: blue, green, red, unused.
-        for px in data.chunks_exact_mut(4) {
-            px.copy_from_slice(&[c.2, c.1, c.0, 0xff]);
+        let pixels = self.wallpaper.as_ref().map(|wp| wp.compose(w as u32, h as u32, self.cfg.desktop.fit, c));
+        let Ok((buffer, data)) = self.pool.create_buffer(w, h, w * 4, wl_shm::Format::Xrgb8888) else { return };
+        match pixels {
+            Some(p) => data.copy_from_slice(&p),
+            // Little-endian XRGB: blue, green, red, unused.
+            None => {
+                for px in data.chunks_exact_mut(4) {
+                    px.copy_from_slice(&[c.2, c.1, c.0, 0xff]);
+                }
+            }
         }
         let surface = self.backgrounds[i].layer.wl_surface();
         surface.set_buffer_scale(s);

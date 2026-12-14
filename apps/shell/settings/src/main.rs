@@ -58,6 +58,7 @@ enum Target {
     DockLong(usize),
     MenuItems,
     Favorites,
+    Wallpaper,
 }
 
 struct App {
@@ -191,6 +192,7 @@ impl App {
             ("dock", _) => ("dock", Target::DockLong(self.cfg.dock.blocks.len())),
             ("menu", Some(Field::Favorite(_))) => ("favorites", Target::Favorites),
             ("menu", _) => ("menu", Target::MenuItems),
+            ("appearance", Some(Field::Wallpaper)) => return self.choose_wallpaper(),
             ("workspaces", _) => {
                 if self.cfg.workspaces.names.len() < 9 {
                     self.mode = Mode::Rename { index: None, buf: String::new() };
@@ -204,8 +206,15 @@ impl App {
         self.mode = Mode::Picker { items, filter: String::new(), sel: 0, target };
     }
 
+    fn choose_wallpaper(&mut self) {
+        let items = pages::wallpaper_candidates();
+        let sel = items.iter().position(|i| i.0 == self.cfg.desktop.wallpaper).unwrap_or(0);
+        self.mode = Mode::Picker { items, filter: String::new(), sel, target: Target::Wallpaper };
+    }
+
     fn picked(&mut self, id: String, target: Target) {
         match target {
+            Target::Wallpaper => self.cfg.desktop.wallpaper = id,
             Target::DockSide(at) => self.cfg.dock.side.insert(at.min(self.cfg.dock.side.len()), id),
             Target::DockLong(at) => self.cfg.dock.blocks.insert(at.min(self.cfg.dock.blocks.len()), id),
             Target::MenuItems => self.cfg.toggle_menu_item(&id),
@@ -255,6 +264,15 @@ impl App {
                         if let Some((id, _)) = shown.get(*sel).cloned() {
                             self.mode = Mode::Normal;
                             self.picked(id, target);
+                        } else if matches!(target, Target::Wallpaper) && !filter.trim().is_empty() {
+                            // Nothing matched: take what was typed as a path.
+                            let path = filter.trim().to_string();
+                            self.mode = Mode::Normal;
+                            if pages::wallpaper_path_ok(&path) {
+                                self.picked(path, target);
+                            } else {
+                                self.msg = format!("No image at {path}");
+                            }
                         }
                     }
                     KeyCode::Char(ch) if !ctrl => {
@@ -338,6 +356,7 @@ impl App {
             KeyCode::Enter | KeyCode::Char(' ') => match (&row, &field) {
                 (Some(Row::Theme { idx, .. }), _) => self.cfg.appearance.theme = THEMES[*idx].id.to_string(),
                 (_, Some(Field::Browser(id))) => self.browser = Some(id.clone()),
+                (_, Some(Field::Wallpaper)) => self.choose_wallpaper(),
                 (_, Some(Field::WsName(i))) => {
                     self.mode = Mode::Rename { index: Some(*i), buf: self.cfg.workspaces.names[*i].clone() }
                 }
@@ -345,6 +364,9 @@ impl App {
                 _ => {}
             },
             KeyCode::Char('a') => self.add(),
+            KeyCode::Delete | KeyCode::Char('x') if matches!(field, Some(Field::Wallpaper)) => {
+                self.cfg.desktop.wallpaper.clear()
+            }
             KeyCode::Delete | KeyCode::Char('x') => {
                 if let Some(f) = &field
                     && let Some((list, i)) = pages::list_mut(&mut self.cfg, f)
@@ -462,6 +484,9 @@ impl App {
         f.render_widget(Paragraph::new(Line::from(spans)).style(Style::default().bg(c(p.surface))), status);
 
         let hints = match (&self.mode, &self.focus, self.page_id()) {
+            (Mode::Picker { target: Target::Wallpaper, .. }, ..) => {
+                "type to filter, or a full path · ↑↓ choose · Enter use · Esc cancel"
+            }
             (Mode::Picker { .. }, ..) => "type to filter · ↑↓ choose · Enter add · Esc cancel",
             (Mode::Rename { .. }, ..) => "type a name · Enter save · Esc cancel",
             (Mode::ConfirmQuit, ..) => "unsaved changes: s save and quit · d discard and quit · Esc stay",
@@ -480,7 +505,10 @@ impl App {
         );
 
         match &self.mode {
-            Mode::Picker { items, filter, sel, .. } => self.draw_picker(f, area, items, filter, *sel),
+            Mode::Picker { items, filter, sel, target } => {
+                let title = if matches!(target, Target::Wallpaper) { " Wallpaper " } else { " Add " };
+                self.draw_picker(f, area, title, items, filter, *sel)
+            }
             Mode::Rename { index, buf } => {
                 let title = if index.is_some() { " Rename workspace " } else { " New workspace " };
                 let r = centered(area, 44, 3);
@@ -540,9 +568,9 @@ impl App {
             .style(Style::default().bg(c(self.pal.surface)))
     }
 
-    fn draw_picker(&self, f: &mut Frame, area: Rect, items: &[(String, String)], filter: &str, sel: usize) {
+    fn draw_picker(&self, f: &mut Frame, area: Rect, title: &str, items: &[(String, String)], filter: &str, sel: usize) {
         let p = &self.pal;
-        let r = centered(area, 56, area.height.saturating_sub(6).min(22));
+        let r = centered(area, 72, area.height.saturating_sub(6).min(22));
         f.render_widget(Clear, r);
         let fl = filter.to_lowercase();
         let shown: Vec<&(String, String)> =
@@ -572,7 +600,7 @@ impl App {
         if shown.is_empty() {
             lines.push(Line::from(Span::styled("   nothing matches", Style::default().fg(c(p.muted)))));
         }
-        f.render_widget(Paragraph::new(lines).block(self.popup(" Add ")), r);
+        f.render_widget(Paragraph::new(lines).block(self.popup(title)), r);
     }
 
     fn row_line(&self, r: &Row, sel: bool) -> Line<'static> {

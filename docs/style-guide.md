@@ -88,9 +88,9 @@ Used by app_killer and play_killer. It suits libraries, stores and launchers.
 ## 3. Color roles
 
 Every app colors things by **role**, never by literal color. These are the
-roles, with their Crimson values from `theme/palette.toml`:
+roles, with their Entropy values from `theme/palette.toml`:
 
-| Role | Palette key | Crimson | Used for |
+| Role | Palette key | Entropy | Used for |
 |---|---|---|---|
 | `bg` | `bg.base` | `#080404` | window background |
 | `surface` | `bg.surface` | `#0e0002` | panels, inputs, popups |
@@ -122,7 +122,7 @@ How the apps' current role names map onto these:
 | raised | `button` | — | — | — |
 
 **Use truecolor (`Color::Rgb`)** from the palette. chat_killer and text_killer
-use 256-color indexes (`Indexed(160)`, `Indexed(88)`), so their Crimson is a
+use 256-color indexes (`Indexed(160)`, `Indexed(88)`), so their Entropy is a
 slightly different red from the desktop's. Keep the indexed values only as a
 fallback when `COLORTERM` isn't `truecolor`/`24bit`.
 
@@ -135,7 +135,7 @@ Every app ships the same six themes, under the same names and in this order:
 
 | Name | Accent |
 |---|---|
-| **Crimson** (default) | red |
+| **Entropy** (default) | red |
 | **Cobalt** | blue |
 | **Emerald** | green |
 | **Amber** | orange |
@@ -146,11 +146,12 @@ Plus **System**, which follows the desktop (section 5). On Entropy_OS it is the
 default.
 
 *Today the names disagree. app_killer has Ocean, Forest and Violet; play_killer
-has Ocean; chat_killer and text_killer use lowercase ids. Rename them, and keep
-the old names working as aliases when reading old configs.*
+has Ocean; chat_killer and text_killer use lowercase ids; and the default was
+called Crimson until it was renamed Entropy. Rename them, and keep the old names
+(including "crimson") working as aliases when reading old configs.*
 
 The theme menu shows a swatch, the name and a short blurb, for example
-"Crimson: red & black (default)", as text_killer does.
+"Entropy: red & black (default)", as text_killer does.
 
 ## 5. Following the desktop theme
 
@@ -158,10 +159,10 @@ When an app's theme is **System**, it reads the desktop palette:
 
 1. `$XDG_CONFIG_HOME/entropy/palette.toml` (the user's, written by Settings)
 2. otherwise `/etc/entropy/theme/palette.toml` (the system default)
-3. otherwise the built-in Crimson
+3. otherwise the built-in Entropy
 
 It maps the palette keys onto the roles in section 3. Unknown keys are ignored,
-and missing ones fall back to Crimson. The app should reload the palette when it
+and missing ones fall back to Entropy. The app should reload the palette when it
 receives `SIGUSR1`, so Settings can recolor running apps. Settings sends that
 signal to every process that has opted in by listing its name in
 `$XDG_CONFIG_HOME/entropy/themed-apps` (one name per line).

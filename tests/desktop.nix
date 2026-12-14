@@ -25,6 +25,17 @@ let
   dockCorner = pkgs.writeText "dock-corner" "tap 34 766\nsleep 500\n";
   # Empty desktop, away from the dock: a right-click there opens the menu.
   desktopRightClick = pkgs.writeText "desktop-right-click" "move 600 300\nsleep 300\nrtap 600 300\nsleep 500\n";
+  # A small SVG, tiled: shows the desktop reading [desktop] from shell.toml.
+  testWallpaper = pkgs.writeText "diamond.svg" ''
+    <svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+    <rect width="120" height="120" fill="#120606"/>
+    <path d="M60 20 L100 60 L60 100 L20 60 Z" fill="none" stroke="#e11622" stroke-width="3"/>
+    <circle cx="60" cy="60" r="6" fill="#e11622"/></svg>
+  '';
+  setWallpaper = pkgs.writeShellScript "set-wallpaper" ''
+    mkdir -p ~/.config/entropy
+    printf '\n[desktop]\nwallpaper = "%s"\nfit = "tile"\n' ${testWallpaper} >> ~/.config/entropy/shell.toml
+  '';
   typeHiOk = testLib.taps "type-hi-ok" [ "Shift" "h" "i" "Shift" "1" "Space" "o" "k" "Enter" ];
   outerDisplay = pkgs.writeText "outer-sway.conf" ''
     output * bg #202020 solid_color
@@ -216,5 +227,13 @@ pkgs.testers.runNixOSTest {
         spawn("entropy-keyboard --toggle")
         machine.sleep(5)
         machine.screenshot("keyboard-hidden")
+
+    with subtest("the desktop shows a wallpaper"):
+        machine.succeed("pkill -u alice -x foot || true")
+        machine.succeed(as_alice("${setWallpaper}"))
+        # The desktop checks shell.toml every two seconds.
+        machine.wait_until_succeeds("journalctl -b --no-pager -o cat _UID=1000 | grep -q 'wallpaper ${testWallpaper}'", timeout=60)
+        machine.sleep(5)
+        machine.screenshot("wallpaper")
   '';
 }

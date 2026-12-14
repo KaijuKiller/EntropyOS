@@ -4,7 +4,7 @@
 # Every config under theme/generated/ is rebuilt from it.
 #
 # Design notes:
-#   - This is the "Crimson" house palette the Entropy apps already share
+#   - This is the "Entropy" house palette the Entropy apps already share
 #     (tv_killer and video_killer use these exact values; file_killer,
 #     app_killer, play_killer, bot_killer and the rest are close variants).
 #     Keep the desktop and the apps in step: change it here and in the apps.
@@ -13,7 +13,7 @@
 #   - Square corners (radius 0) and thin solid borders: NeXTSTEP, not glassmorphism.
 
 [meta]
-name = "Entropy Crimson"
+name = "Entropy"
 variant = "dark"
 
 # Backgrounds, darkest → lightest.

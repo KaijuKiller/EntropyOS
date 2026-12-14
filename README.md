@@ -18,7 +18,7 @@ top step shows the usual taskbar information.
 | Installer | **Calamares** | NixOS's Calamares setup, extended to write an Entropy config with the chosen editions |
 | Boot | **systemd-boot** + Plymouth | Boot menu lists previous system generations |
 | Filesystem | **btrfs** | Snapshots for `/home`; the system itself rolls back through generations |
-| Theme | One palette file → generated configs | `theme/palette.toml`, the "Crimson" palette shared with the Entropy apps |
+| Theme | One palette file → generated configs | `theme/palette.toml`, the "Entropy" palette shared with the Entropy apps |
 | Fonts | IBM Plex Sans (UI), IBM Plex Mono (mono) | Same as tv_killer |
 
 ## Editions
@@ -183,12 +183,14 @@ and the dock reloads when it changes.
   arm holds apps, with a red dot per open window. Click an app to raise it (again
   to cycle its windows) or start it; middle-click starts another; right-click
   opens Settings › Dock. It sits **under windows** by default.
-- **Desktop** (`entropy-desktop`, a user service): the background, in the
-  theme's void colour on every output. Windows sit above it, so a right-click
+- **Desktop** (`entropy-desktop`, a user service): the background on every
+  output: a wallpaper (PNG, JPEG, WebP or SVG; fill, fit, centre, stretch or
+  tile) over the theme's void colour. Pick one in Settings › Appearance, from
+  `~/Pictures/Wallpapers` and the usual `backgrounds/` folders, or type a path. Windows sit above it, so a right-click
   reaches it only on empty desktop; there it opens the step menu where you
   clicked (Settings › Step menu turns this off).
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
-  which apps follow them), Dock, Step menu (main steps, Settings categories,
+  Entropy first, which apps follow them, and the wallpaper), Dock, Step menu (main steps, Settings categories,
   favorites), Workspaces (count and names; Pinnacle reads them at login),
   Default apps (browser, terminal) and About. Displays, Sound, Network,
   Bluetooth, Keyboard & mouse, Power, Backups & updates and Users are listed but
