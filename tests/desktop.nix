@@ -185,6 +185,8 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("pgrep -u alice -x entropy-stepmen", timeout=60)
         machine.sleep(8)
         machine.screenshot("desktop-menu")
+        print(machine.succeed("journalctl -b --no-pager -o cat _UID=1000 | grep -E 'right-click at|background [0-9]' || true"))
+        print(machine.succeed("pgrep -a -u alice -x entropy-stepmen || true"))
         spawn("entropy-menu")
         machine.wait_until_fails("pgrep -u alice -x entropy-stepmen", timeout=60)
 

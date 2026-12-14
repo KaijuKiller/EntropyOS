@@ -214,6 +214,7 @@ impl LayerShellHandler for App {
             b.size = cfg.new_size;
         }
         b.configured = true;
+        eprintln!("background {}x{}", b.size.0, b.size.1);
         self.draw(i);
     }
 }
@@ -249,6 +250,7 @@ impl PointerHandler for App {
             {
                 // The background fills its output, so this is output-local.
                 let (x, y) = (e.position.0.round() as i32, e.position.1.round() as i32);
+                eprintln!("right-click at {x},{y}: opening the step menu");
                 desktop::spawn(&format!("entropy-stepmenu --at {x},{y}"));
             }
         }
