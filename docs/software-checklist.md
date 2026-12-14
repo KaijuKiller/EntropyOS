@@ -39,7 +39,6 @@ ship and theme for now.
 - [ ] File manager (the menu's Files entry only runs `xdg-open ~` today)
 - [ ] Disk manager (partitions, formatting USB drives)
 - [ ] Software center front end for Nix packages and Flatpak
-- [ ] Clipboard history
 
 ## Borrowed for now
 
