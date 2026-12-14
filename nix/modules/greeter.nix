@@ -126,7 +126,9 @@ let
     flag=$(mktemp -u "''${XDG_RUNTIME_DIR:-/tmp}/entropy-greeter.XXXXXX")
     export ENTROPY_GREETER_FLAG="$flag"
     ${lib.optionalString cfg.graphical ''
-      ${pkgs.dbus}/bin/dbus-run-session ${lib.getExe pkgs.niri} --config ${niriConfig}
+      # Logs go to the journal, not over the login screen.
+      ${pkgs.systemd}/bin/systemd-cat -t entropy-greeter \
+        ${pkgs.dbus}/bin/dbus-run-session ${lib.getExe pkgs.niri} --config ${niriConfig}
       if [ -e "$flag" ]; then
           rm -f "$flag"
           exit 0

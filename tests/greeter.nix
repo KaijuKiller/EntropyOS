@@ -44,6 +44,7 @@ pkgs.testers.runNixOSTest {
             "su greeter -s /bin/sh -c '"
             "export XDG_RUNTIME_DIR=/run/user/$(id -u); "
             "export WAYLAND_DISPLAY=$(cd $XDG_RUNTIME_DIR && ls wayland-? | head -n1); "
+            "export NIRI_SOCKET=$(ls $XDG_RUNTIME_DIR/niri.*.sock | head -n1); "
             f"{cmd}'"
         )
 
@@ -61,8 +62,9 @@ pkgs.testers.runNixOSTest {
             raise
         graphical = machine.execute("pgrep -u greeter -x niri")[0] == 0
         print(f"graphical greeter: {graphical}")
-        if not graphical:
-            dump_logs()
+        if graphical:
+            print(machine.execute(as_greeter("niri msg outputs; niri msg windows; niri msg layers"))[1])
+        print(machine.execute("ls -la /dev/dri; loginctl list-sessions; journalctl -b --no-pager -o cat -t entropy-greeter | tail -n 80")[1])
         machine.sleep(15)
         machine.screenshot("greeter")
 
