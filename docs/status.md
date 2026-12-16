@@ -5,7 +5,7 @@ waiting on a decision. Tick items as they land and move them up. The longer
 list of apps to write or borrow is [software-checklist.md](software-checklist.md);
 how things should look is [style-guide.md](style-guide.md).
 
-*Last updated: 14 December 2026, on the `nixos-port` branch.*
+*Last updated: 16 December 2026, on the `nixos-port` branch.*
 
 ## Waiting on a decision
 
@@ -65,7 +65,7 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] Ladybird default browser, Firefox alongside, per-user choice in Settings
 
 ### Settings (`entropy-settings`)
-- [x] Appearance: theme, apps that follow it, wallpaper, fit, motion, mark
+- [x] Appearance: theme, Bright switch, apps that follow it, wallpaper, fit, motion, mark
 - [x] Dock, Step menu, Workspaces, Default apps, Keyboard, About
 
 ## In progress
