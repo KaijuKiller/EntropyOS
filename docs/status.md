@@ -9,8 +9,6 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Waiting on a decision
 
-- [ ] **Default wallpaper.** Seven built-ins ship (three of them live), but none
-      is set by default, so a new desktop is plain black. Pick one, or keep black.
 - [ ] **Mark picker layout.** Settings offers the 14 marks as a `◂ name ▸` choice;
       the mock-up showed a two-column list. Keep the choice row, or build the list?
 - [ ] **Live wallpaper cost.** Spiral and Descent use about a quarter of one core
@@ -46,7 +44,8 @@ how things should look is [style-guide.md](style-guide.md).
 ### Desktop
 - [x] `entropy-desktop`: wallpaper images (PNG, JPEG, WebP, SVG; five fit modes),
       right-click on empty desktop opens the step menu
-- [x] Seven built-in wallpapers (`theme/wallpapers`)
+- [x] Seven built-in wallpapers (`theme/wallpapers`); the default stays plain
+      black (decided 16 December)
 - [x] Live wallpapers: Spiral turns, Descent falls, Signal scans; holds still on
       battery and when locked; Motion switch in Settings › Appearance
 - [x] Step menu: status lines, favorites, applications, settings, session,
