@@ -1,6 +1,9 @@
 # The Entropy icon theme (theme/icons): apps, places and file types drawn in
-# the style of the Entropy app icons, in the OS palette. Anything it does not
-# draw falls back to Papirus-Dark, Adwaita and hicolor.
+# the style of the Entropy app icons. "Entropy" is red; Entropy-Cobalt,
+# -Emerald, -Amber, -Amethyst and -Mono are the same icons in the other
+# themes' colours, which Settings switches to by linking the user's
+# ~/.local/share/icons/Entropy. Anything not drawn falls back to Papirus-Dark,
+# Adwaita and hicolor.
 #
 # It shares share/icons/Entropy with the cursor theme (cursor-theme.nix) and
 # owns that folder's index.theme.
@@ -25,7 +28,7 @@ stdenvNoCC.mkDerivation {
 
   installPhase = ''
     runHook preInstall
-    python3 generate.py $out/share/icons/Entropy
+    python3 generate.py $out/share/icons
     runHook postInstall
   '';
 

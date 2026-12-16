@@ -367,7 +367,12 @@ impl App {
         if now != self.stamp {
             self.stamp = now;
             let cfg = ShellConfig::load();
-            self.pal = Palette::load();
+            let pal = Palette::load();
+            if pal != self.pal {
+                // A new theme can mean a new icon colour (style guide OS10).
+                self.icons = Icons::default();
+            }
+            self.pal = pal;
             let layout_changed = cfg.dock != self.cfg.dock || cfg.apps != self.cfg.apps;
             self.cfg = cfg;
             if layout_changed {

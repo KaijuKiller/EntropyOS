@@ -10,32 +10,32 @@ ignore-empty-password
 show-failed-attempts
 indicator-caps-lock
 
-inside-color=0e0002ff
-inside-clear-color=0e0002ff
-inside-caps-lock-color=0e0002ff
-inside-ver-color=0e0002ff
-inside-wrong-color=3a0006ff
+inside-color=110e0fff
+inside-clear-color=110e0fff
+inside-caps-lock-color=110e0fff
+inside-ver-color=110e0fff
+inside-wrong-color=3b0a10ff
 
-ring-color=5a141eff
-ring-clear-color=877070ff
-ring-caps-lock-color=f0aa3cff
-ring-ver-color=e11622ff
-ring-wrong-color=ff4e4eff
+ring-color=8a1420ff
+ring-clear-color=857b7dff
+ring-caps-lock-color=d9a441ff
+ring-ver-color=d41f2fff
+ring-wrong-color=ff3d4fff
 
-key-hl-color=e11622ff
-bs-hl-color=877070ff
-caps-lock-key-hl-color=f0aa3cff
-caps-lock-bs-hl-color=877070ff
+key-hl-color=d41f2fff
+bs-hl-color=857b7dff
+caps-lock-key-hl-color=d9a441ff
+caps-lock-bs-hl-color=857b7dff
 
 line-uses-inside
 separator-color=00000000
 
-text-color=ece2e2ff
-text-clear-color=c0acacff
-text-caps-lock-color=f0aa3cff
-text-ver-color=ece2e2ff
-text-wrong-color=ff4e4eff
+text-color=d8d0d0ff
+text-clear-color=aa9fa1ff
+text-caps-lock-color=d9a441ff
+text-ver-color=d8d0d0ff
+text-wrong-color=ff3d4fff
 
 layout-bg-color=00000000
 layout-border-color=00000000
-layout-text-color=c0acacff
+layout-text-color=aa9fa1ff

@@ -15,7 +15,8 @@ rustPlatform.buildRustPackage {
   pname = "entropy-shell";
   version = "0.1.0";
 
-  # The palette test reads theme/palette.toml by relative path; keep that layout.
+  # The palette tests read theme/palette.toml and theme/icons/generate.py by
+  # relative path; keep that layout.
   src = lib.fileset.toSource {
     root = ../..;
     fileset = lib.fileset.unions [
@@ -27,6 +28,7 @@ rustPlatform.buildRustPackage {
       ../../apps/shell/settings
       ../../apps/shell/desktop
       ../../theme/palette.toml
+      ../../theme/icons/generate.py
     ];
   };
   cargoRoot = "apps/shell";

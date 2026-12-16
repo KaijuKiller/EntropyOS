@@ -25,6 +25,9 @@ how things should look is [style-guide.md](style-guide.md).
       virtual-pointer patches); niri as the fallback session
 - [x] Palette (`theme/palette.toml`) and the generator for every app config
 - [x] Six themes plus System; the default theme is called Entropy
+- [x] Calm Entropy (chat_killer's colours) is the default; each theme has a
+      Bright version behind one switch in Settings (red bars, badge titles,
+      heavy focus borders); art (icons, cursors, marks, boot) stays bright
 - [x] VM tests: desktop session, login screen, boot splash
 
 ### Brand
@@ -54,7 +57,8 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] Cursor theme "Entropy": square black-and-red pointers, the Hourglass as the
       busy cursor (runs, then flips)
 - [x] Icon theme "Entropy": apps, places and file types in the style of the
-      Entropy app icons, Papirus-Dark behind it for the rest
+      Entropy app icons, Papirus-Dark behind it for the rest; one copy per
+      theme, and the icons follow the theme chosen in Settings
 - [x] On-screen keyboard (`entropy-keyboard`); on the desktop its corner button
       is off by default (Settings › Keyboard turns it on), always on at login
 - [x] Named workspaces (count and names, applied at login), dock switcher
@@ -67,7 +71,8 @@ how things should look is [style-guide.md](style-guide.md).
 ## In progress
 
 - [ ] **Style guide** grows into the reference for the OS and the apps
-      (OS and application sections now exist; keep adding as things are built)
+      (OS and application sections now exist; keep adding as things are built;
+      the Pane layout from file_killer is the third layout family)
 - [ ] **Theme everywhere:** done for the shell and Settings; still to reach
       window borders, GTK and Qt apps and the login screen's colours
 

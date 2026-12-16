@@ -29,7 +29,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::{Block, BorderType, Borders, Clear, Paragraph},
 };
 
 fn c(rgb: Rgb) -> Color {
@@ -150,13 +150,19 @@ impl App {
             self.msg = format!("Could not save: {e}");
             return;
         }
-        if self.cfg.appearance.theme != self.saved.appearance.theme || !palette::user_path().exists() {
-            if let Some(t) = palette::theme(&self.cfg.appearance.theme) {
-                if let Err(e) = entropy_shell::config::write_atomic(&palette::user_path(), &t.palette.to_toml(t.name)) {
-                    notes.push(format!("theme not written: {e}"));
-                }
-                self.pal = t.palette;
+        let a = &self.cfg.appearance;
+        let theme_changed = a.theme != self.saved.appearance.theme;
+        if (theme_changed || a.bright != self.saved.appearance.bright || !palette::user_path().exists())
+            && let Some(t) = palette::theme(&a.theme)
+        {
+            let pal = t.palette(a.bright);
+            if let Err(e) = entropy_shell::config::write_atomic(&palette::user_path(), &pal.to_toml(&t.label(a.bright))) {
+                notes.push(format!("theme not written: {e}"));
             }
+            self.pal = pal;
+        }
+        if theme_changed && let Err(e) = entropy_shell::icons::follow_theme(&a.theme) {
+            notes.push(format!("icons not switched: {e}"));
         }
         // Recolor running apps that follow the desktop theme (style guide §5).
         for app in &self.cfg.appearance.apply_to {
@@ -442,7 +448,7 @@ impl App {
         );
 
         // Sidebar.
-        let mut lines = vec![Line::from(Span::styled(" SETTINGS", Style::default().fg(c(p.accent)).add_modifier(Modifier::BOLD)))];
+        let mut lines = vec![Line::from(heading(p, "SETTINGS"))];
         for (i, (_, label, built)) in SETTINGS_PAGES.iter().enumerate() {
             let n = if i < 9 { format!(" {} ", i + 1) } else { "   ".into() };
             let active = i == self.page;
@@ -477,7 +483,10 @@ impl App {
         // Status line: [fields].
         let fields = [
             page_label.to_string(),
-            format!("theme {}", palette::theme(&self.cfg.appearance.theme).map(|t| t.name).unwrap_or("?")),
+            format!(
+                "theme {}",
+                palette::theme(&self.cfg.appearance.theme).map(|t| t.label(self.cfg.appearance.bright)).unwrap_or("?".into())
+            ),
             if self.dirty() { "unsaved".into() } else { "saved".into() },
         ];
         let mut spans = vec![Span::raw(" ")];
@@ -571,6 +580,7 @@ impl App {
     fn popup<'a>(&self, title: &'a str) -> Block<'a> {
         Block::default()
             .borders(Borders::ALL)
+            .border_type(if self.pal.is_bright { BorderType::Thick } else { BorderType::Plain })
             .border_style(Style::default().fg(c(self.pal.accent)))
             .title(Span::styled(title, Style::default().fg(c(self.pal.bright)).add_modifier(Modifier::BOLD)))
             .style(Style::default().bg(c(self.pal.surface)))
@@ -619,7 +629,7 @@ impl App {
         let line = match r {
             Row::Blank => Line::raw(""),
             Row::Head(t, hint) => Line::from(vec![
-                Span::styled(format!(" {t}"), st(p.accent).add_modifier(Modifier::BOLD)),
+                heading(p, t),
                 Span::styled(if hint.is_empty() { String::new() } else { format!("   {hint}") }, st(p.muted)),
             ]),
             Row::Note(t) => Line::from(Span::styled(format!("   {t}"), st(p.muted))),
@@ -652,7 +662,7 @@ impl App {
                 let t = &THEMES[*idx];
                 Line::from(vec![
                     marker(),
-                    Span::styled("  ", Style::default().bg(c(t.palette.accent))),
+                    Span::styled("  ", Style::default().bg(c(t.palette(self.cfg.appearance.bright).accent))),
                     Span::styled(format!(" {:<12}", t.name), st(p.text)),
                     Span::styled(t.blurb, st(p.muted)),
                     Span::styled(if *current { "   ✓ chosen" } else { "" }, st(p.accent)),
@@ -664,6 +674,17 @@ impl App {
             ]),
         };
         if sel { line.style(Style::default().bg(c(p.deep))) } else { line }
+    }
+}
+
+/// A section heading: `accent` capitals, or in a Bright theme a badge,
+/// white on the bar colour (style guide F2).
+fn heading(p: &Palette, t: &str) -> Span<'static> {
+    let bold = Style::default().add_modifier(Modifier::BOLD);
+    if p.is_bright {
+        Span::styled(format!(" {t} "), bold.fg(Color::Rgb(255, 255, 255)).bg(c(p.dim)))
+    } else {
+        Span::styled(format!(" {t}"), bold.fg(c(p.accent)))
     }
 }
 

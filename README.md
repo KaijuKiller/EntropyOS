@@ -186,7 +186,9 @@ whose shape says what it is (a screen, folder, page, bin or speech bubble) and a
 bright red glyph inside, the style of the Entropy app icons. It covers the
 common apps, places and file types, plus app_killer, play_killer and
 chat_killer; anything else falls back to Papirus-Dark. `generate.py` writes the
-SVGs and the alias names.
+SVGs and the alias names, once per theme (`Entropy`, `Entropy-Cobalt`, …).
+Icons follow the theme: Settings links `~/.local/share/icons/Entropy` to the
+chosen theme's copy, so everything that asks for "Entropy" changes colour.
 
 ## Testing
 
@@ -241,7 +243,7 @@ and the dock reloads when it changes.
   callbacks. Spiral and Descent run at 20 fps and cost about a quarter of one
   core at 1080p in software; Signal runs at 30 fps for well under a tenth.
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
-  Entropy first, which apps follow them, and the wallpaper), Dock, Step menu (main steps, Settings categories,
+  Entropy first, a Bright switch for the louder version of each, which apps follow them, and the wallpaper), Dock, Step menu (main steps, Settings categories,
   favorites), Workspaces (count and names; Pinnacle reads them at login),
   Default apps (browser, terminal), Keyboard & mouse (the on-screen keyboard's
   corner button) and About. Displays, Sound, Network, Bluetooth, Power,

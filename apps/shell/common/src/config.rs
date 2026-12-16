@@ -343,6 +343,9 @@ impl Default for Workspaces {
 pub struct Appearance {
     /// One of the theme ids in [`crate::palette::THEMES`].
     pub theme: String,
+    /// The theme's Bright version: louder colours and the Bright details
+    /// (style guide F2). Off by default.
+    pub bright: bool,
     /// Apps that follow the desktop theme (written to `themed-apps`).
     pub apply_to: Vec<String>,
     /// The mark on the dock's corner block and the step menu, one of
@@ -352,7 +355,7 @@ pub struct Appearance {
 
 impl Default for Appearance {
     fn default() -> Self {
-        Self { theme: "entropy".into(), apply_to: Vec::new(), mark: OFFICIAL_MARK.into() }
+        Self { theme: "entropy".into(), bright: false, apply_to: Vec::new(), mark: OFFICIAL_MARK.into() }
     }
 }
 

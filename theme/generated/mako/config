@@ -2,10 +2,10 @@
 # Installed as /etc/entropy/theme/mako/config; ~/.config/mako/config overrides it.
 
 font=IBM Plex Sans 11
-background-color=#0e0002f2
-text-color=#ece2e2
-border-color=#e11622
-progress-color=over #7d0c12
+background-color=#110e0ff2
+text-color=#d8d0d0
+border-color=#d41f2f
+progress-color=over #3b0a10
 border-size=2
 border-radius=0
 padding=10,14
@@ -21,10 +21,10 @@ max-visible=5
 format=<b>%s</b>\n%b
 
 [urgency=low]
-border-color=#5a141e
-text-color=#c0acac
+border-color=#8a1420
+text-color=#aa9fa1
 
 [urgency=critical]
-border-color=#ff4e4e
-background-color=#3a0006f2
+border-color=#ff3d4f
+background-color=#3b0a10f2
 default-timeout=0

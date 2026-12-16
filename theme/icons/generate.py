@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Draws the Entropy icon theme as SVG.
+"""Draws the Entropy icon theme as SVG, once per desktop theme.
 
     python3 generate.py OUT_DIR
 
-writes OUT_DIR/index.theme and OUT_DIR/scalable/<context>/<name>.svg, with
-symlinks for the other names each icon answers to. nix/packages/icon-theme.nix
-installs the result as share/icons/Entropy; anything not drawn here falls
-back to Papirus-Dark, then Adwaita and hicolor.
+writes OUT_DIR/Entropy (red) and OUT_DIR/Entropy-Cobalt, -Emerald, -Amber,
+-Amethyst and -Mono, each with an index.theme and
+scalable/<context>/<name>.svg, plus symlinks for the other names each icon
+answers to. nix/packages/icon-theme.nix installs them in share/icons;
+anything not drawn here falls back to Papirus-Dark, then Adwaita and hicolor.
+
+Icons are art, so they use each theme's Bright colours whether or not
+Bright is on. Every app asks for "Entropy"; Settings links the user's
+~/.local/share/icons/Entropy to the copy for the chosen theme
+(apps/shell/common/src/icons.rs).
 
 The style (docs/style-guide.md, OS10) follows the Entropy app icons
 (app_killer, play_killer, chat_killer) in the OS palette:
@@ -20,11 +26,31 @@ The style (docs/style-guide.md, OS10) follows the Entropy app icons
 import os
 import sys
 
-BASE = '#080404'   # bg.base
-RED = '#e11622'    # red.primary
-BRIGHT = '#ff4e4e' # red.bright
-LIGHT = '#ece2e2'  # fg.primary
+# The icons are drawn in these (Entropy Bright: bg.base, red.primary,
+# red.bright, fg.primary) and recoloured for the other themes.
+BASE = '#080404'
+RED = '#e11622'
+BRIGHT = '#ff4e4e'
+LIGHT = '#ece2e2'
 EDGE = 14
+
+# Each theme's Bright base, accent, bright and text colours, as in
+# apps/shell/common/src/palette.rs (a test there checks they agree).
+THEMES = {
+    'Entropy': (BASE, RED, BRIGHT, LIGHT),
+    'Entropy-Cobalt': ('#04060a', '#2f6fe0', '#5aa0ff', '#e2e6ec'),
+    'Entropy-Emerald': ('#040804', '#16b85a', '#4ee08a', '#e2ece4'),
+    'Entropy-Amber': ('#080604', '#e8891a', '#ffb04e', '#ece6e2'),
+    'Entropy-Amethyst': ('#060408', '#9a3ee6', '#c07cff', '#e8e2ec'),
+    'Entropy-Mono': ('#050505', '#c8c8c8', '#ffffff', '#e6e6e6'),
+}
+
+
+def recolour(svg, theme):
+    """An icon drawn in Entropy's colours, in another theme's."""
+    for old, new in zip(THEMES['Entropy'], THEMES[theme]):
+        svg = svg.replace(old, '\0' + new)
+    return svg.replace('\0', '')
 
 # Outlines (stroke centre lines).
 SCREEN = 'M31 57h194v142h-194z'
@@ -190,15 +216,20 @@ ICONS = {
 CONTEXTS = {'apps': 'Applications', 'places': 'Places', 'mimetypes': 'MimeTypes'}
 
 INDEX = '''[Icon Theme]
-Name=Entropy
-Comment=Entropy_OS icons and cursors
-Inherits=Papirus-Dark,Adwaita,hicolor
+Name={name}
+Comment=Entropy_OS icons{extra}
+Inherits={inherits}Papirus-Dark,Adwaita,hicolor
 Example=folder
 Directories={dirs}
 '''
 
 
-def main(out):
+def main(root):
+    for theme in THEMES:
+        write(os.path.join(root, theme), theme)
+
+
+def write(out, theme):
     seen = set()
     for (ctx, name), (svg, aliases) in ICONS.items():
         for n in [name, *aliases]:
@@ -207,14 +238,16 @@ def main(out):
         d = os.path.join(out, 'scalable', ctx)
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, name + '.svg'), 'w') as f:
-            f.write(svg)
+            f.write(recolour(svg, theme))
         for a in aliases:
             link = os.path.join(d, a + '.svg')
             if os.path.lexists(link):
                 os.remove(link)
             os.symlink(name + '.svg', link)
     dirs = [f'scalable/{c}' for c in CONTEXTS]
-    text = INDEX.format(dirs=','.join(dirs))
+    red = theme == 'Entropy'
+    text = INDEX.format(name=theme.replace('-', ' '), extra=' and cursors' if red else f' ({theme[8:]})',
+                        inherits='', dirs=','.join(dirs))
     for c, label in CONTEXTS.items():
         text += f'\n[scalable/{c}]\nContext={label}\nSize=48\nMinSize=8\nMaxSize=512\nType=Scalable\n'
     with open(os.path.join(out, 'index.theme'), 'w') as f:

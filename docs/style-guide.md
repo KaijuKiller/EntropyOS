@@ -25,28 +25,34 @@ with specimens and the animations as GIFs, is the website in
 ## F1. Colour
 
 Everything is coloured by **role**, never by literal colour. These are the roles
-and their Entropy values (`theme/palette.toml`):
+and their values in **Entropy**, the default theme (`theme/palette.toml`), and in
+**Entropy Bright**, its louder version (F2):
 
-| Role | Palette key | Entropy | Used for |
-|---|---|---|---|
-| `void` | `bg.void` | `#000000` | the desktop behind the wallpaper, app backgrounds that meet the wallpaper |
-| `bg` | `bg.base` | `#080404` | window background, the login screen |
-| `surface` | `bg.surface` | `#0e0002` | panels, inputs, popups, the step menu, dock blocks |
-| `raised` | `bg.raised` | `#241214` | neutral buttons, hover, selected-but-unfocused rows |
-| `border` | `bg.line` | `#5a141e` | unfocused borders, separators |
-| `fg` | `fg.primary` | `#ece2e2` | main text |
-| `dim` | `fg.secondary` | `#c0acac` | descriptions, labels |
-| `muted` | `fg.muted` | `#877070` | hints, disabled, timestamps |
-| `accent` | `red.primary` | `#e11622` | focus, badges, headers, active tab, the mark |
-| `bright` | `red.bright` | `#ff4e4e` | highlights, unsaved, errors, the mark on dark red |
-| `mid` | `red.mid` | `#a8101b` | brackets, numbers, secondary accent |
-| `bar` | `red.dim` | `#7d0c12` | top bar and status bar background |
-| `select` | `red.deep` | `#3a0006` | selected row or card, the dock's corner block |
-| `ok` / `warn` / `error` / `info` | `status.*` | `#78c878` / `#f0aa3c` / `#ff4e4e` / `#8a9bb3` | results, progress, alerts |
+| Role | Palette key | Entropy | Entropy Bright | Used for |
+|---|---|---|---|---|
+| `void` | `bg.void` | `#000000` | `#000000` | the desktop behind the wallpaper, app backgrounds that meet the wallpaper |
+| `bg` | `bg.base` | `#0b0a0a` | `#080404` | window background, the login screen |
+| `surface` | `bg.surface` | `#110e0f` | `#0e0002` | panels, inputs, popups, the step menu, dock blocks |
+| `raised` | `bg.raised` | `#1c1819` | `#241214` | neutral buttons, hover |
+| `border` | `bg.line` | `#8a1420` | `#5a141e` | unfocused borders, separators |
+| `fg` | `fg.primary` | `#d8d0d0` | `#ece2e2` | main text |
+| `dim` | `fg.secondary` | `#aa9fa1` | `#c0acac` | descriptions, labels, text on bars |
+| `muted` | `fg.muted` | `#857b7d` | `#877070` | hints, disabled, timestamps |
+| `accent` | `red.primary` | `#d41f2f` | `#e11622` | focus, badges, headers, active tab, the Options button |
+| `bright` | `red.bright` | `#ff3d4f` | `#ff4e4e` | highlights, unsaved, unread |
+| `mid` | `red.mid` | `#8a1420` | `#a8101b` | brackets, numbers, secondary accent |
+| `bar` | `red.dim` | `#3b0a10` | `#7d0c12` | top bar and status bar background, badge fills |
+| `select` | `red.deep` | `#3b0a10` | `#5a0a12` | selected row or card without focus, the dock's corner block |
+| `ok` / `warn` / `error` / `info` | `status.*` | `#7fa36b` / `#d9a441` / `#d27891` / `#8a9bb3` | `#78c878` / `#f0aa3c` / `#ff4e4e` / `#8a9bb3` | results, progress, alerts |
 
-- Near-blacks and greys carry a slight red tint. Borders are dark red, not grey.
+- **Entropy is calm**: dark maroon bars that don't glow, near-neutral greys,
+  body text at 13:1 rather than 16:1. Bars and unfocused selections share one
+  maroon; borders use the `mid` red. Errors are pink, so red stays the brand's.
 - Red is the only strong colour on screen. Status colours stay soft so it
   stays dominant.
+- `accent` on black is under 4.5:1 in both: use it for borders, fills and bold
+  titles, never for small body text. `muted` is the faintest text that must be
+  read (4.8:1 in Entropy).
 - Use truecolor. Set every background explicitly; never rely on a terminal's
   default black.
 
@@ -54,21 +60,44 @@ and their Entropy values (`theme/palette.toml`):
 
 Six themes, under these names and in this order, plus **System**, which follows
 the desktop (A4). Entropy is the default; on Entropy_OS, apps default to System.
+Each comes calm (the default) and **Bright**, which Settings › Appearance turns
+on with one switch. Apps that list themes by name use `<name>` and
+`<name> bright` ("cobalt bright").
 
-| Name | Accent |
-|---|---|
-| **Entropy** | red |
-| **Cobalt** | blue |
-| **Emerald** | green |
-| **Amber** | orange |
-| **Amethyst** | purple |
-| **Mono** | grey |
+| Name | Accent (calm) | Accent (Bright) |
+|---|---|---|
+| **Entropy** | `#d41f2f` red | `#e11622` |
+| **Cobalt** | `#2f6fd4` blue | `#2f6fe0` |
+| **Emerald** | `#3f9e4a` green | `#16b85a` |
+| **Amber** | `#e0a43a` orange | `#e8891a` |
+| **Amethyst** | `#9a4fd4` purple | `#9a3ee6` |
+| **Mono** | `#b5abac` grey | `#c8c8c8` |
 
-- A theme swaps the values, never the roles. Design in roles and every theme
-  works.
-- Art in a fixed red (the marks, the boot splash, wallpapers) is drawn in
-  `accent` red. Where it sits in the live shell, recolour `#e11622` to the
-  theme's `bright` (the dock and step menu do this for the marks).
+The values live in `apps/shell/common/src/palette.rs`; the calm ones are
+chat_killer's. A theme swaps the values, never the roles: design in roles and
+every theme works.
+
+**Bright is more than brighter values.** In a Bright theme
+(`[meta] bright = true` in palette.toml) apps also add these details:
+
+| Detail | Calm | Bright |
+|---|---|---|
+| Titles and section headers | `accent` capitals, in the border or on the line | badges: white on `bar`; the focused pane's on `accent` |
+| Focused pane or popup | plain border in `accent` | heavy border (`┏━┓`, ratatui `BorderType::Thick`) in `accent` |
+| Selected card or tile | `select` behind it | `select` behind it and a `mid` edge |
+| Key hints, the current place in a path | `accent` | `bright` |
+| Options button | flat `accent` | `accent` with a `bright` edge |
+
+**Art is bright; chrome follows the theme.**
+
+- **Always bright:** the icons (OS10), cursors (OS9), marks, boot splash and
+  wallpapers use the Bright values whether or not Bright is on. They are small
+  shapes on black and need to stand out.
+- **Recoloured:** art that sits in the live shell takes the theme's colour.
+  The icon theme has a copy per theme, and the dock and step menu recolour
+  the marks' `#e11622` to the theme's `bright`.
+- **Follows the theme:** bars, panes, menus, selections, borders, text and the
+  Options button.
 - Old names (Crimson, Ocean, Forest, Violet) are read as aliases.
 
 ## F3. Shape
@@ -315,12 +344,20 @@ fuzzel, mako and the dock and step menu. It shares `share/icons/Entropy` with
 the cursors. What it doesn't draw comes from Papirus-Dark, then Adwaita and
 hicolor.
 
+**Icons follow the theme.** The system also installs `Entropy-Cobalt`,
+`Entropy-Emerald`, `Entropy-Amber`, `Entropy-Amethyst` and `Entropy-Mono`, the
+same icons in each theme's Bright colours. Choosing a theme in Settings links
+`~/.local/share/icons/Entropy` to that copy (Entropy removes the link), so every
+app asking for "Entropy" gets the theme's colours without being told. A real
+folder of that name is left alone. Icons are art, so they use the Bright values
+whether or not Bright is on (F2).
+
 | Token | Value |
 |---|---|
 | Grid | 256 units, one scalable SVG per icon |
-| Tile | `base`, edge to edge, square |
-| Outline | `accent`, 14 units, miter joins, filled `base`; its shape names the kind of thing (screen, folder, page, bin, speech bubble, box, drive) |
-| Glyph | one, in `bright`: solid blocks and 10–16-unit strokes, inside the outline |
+| Tile | the Bright theme's `bg`, edge to edge, square |
+| Outline | the Bright theme's `accent`, 14 units, miter joins, filled `base`; its shape names the kind of thing (screen, folder, page, bin, speech bubble, box, drive) |
+| Glyph | one, in the Bright theme's `bright`: solid blocks and 10–16-unit strokes, inside the outline |
 | Detail | at most two small marks in `fg.primary` (a bar, a cursor, a button) |
 | Never | gradients, shadows, round corners, a second red, text |
 
@@ -337,7 +374,8 @@ hicolor.
   left to the app.
 - An app's own icon (A8) follows this table: if the app ships one in this
   style, the theme's copy and the app's look the same.
-- Add an icon by adding an entry to `ICONS` in `theme/icons/generate.py`.
+- Add an icon by adding an entry to `ICONS` in `theme/icons/generate.py`; a
+  theme's colours are in `THEMES` there and must match its Bright palette.
 
 ---
 
@@ -351,7 +389,7 @@ TUIs, so this part is written for ratatui; native apps follow Part 1.
 
 ## A1. Layout families
 
-There are two families. Use one; don't mix them in the same screen.
+There are three families. Use one; don't mix them in the same screen.
 
 ### IRC layout: for things you read and type into
 
@@ -405,8 +443,9 @@ Used by app_killer and play_killer. It suits libraries, stores and launchers.
 
 - **Header**: a bordered box holding `◆ app_name` in bold, then a summary in
   normal text (`9 applications · drop a .flatpak to install`).
-- **Buttons** sit to the header's right. Neutral buttons use `raised`; the
-  Options button is always red, whatever the theme.
+- **Buttons** sit to the header's right. Neutral buttons use `raised`. The
+  Options button is filled with `accent`, so it follows the theme; in Bright it
+  also gets a `bright` edge.
 - **Filter tabs** are numbered (`1 ALL (9)`). The active tab is filled with
   `accent`; the others are plain text.
 - **Cards** have square borders in `border`. The selected card gets an `accent`
@@ -415,11 +454,49 @@ Used by app_killer and play_killer. It suits libraries, stores and launchers.
   of `dim` description.
 - **Footer**: one line of key hints, in `muted`.
 
+### Pane layout: for things you move around, inspect and act on
+
+Taken from file_killer. It suits file managers, disk and process views, package
+managers: anything with a tree or list, details beside it, and actions on the
+selection.
+
+```
+┌─ ◆ app_name ──────────────────────────────────────────────┐ ┌Options┐   top box
+│ ◂ ▸ ▴  ~/Projects/entropy/docs             ≡ list  ▦ grid │
+└───────────────────────────────────────────────────────────┘
+┌─ PLACES ───────┐┌─ DOCS ──────────────────── 12 ┐┌─ PREVIEW ───────┐
+│ 1 ~ home       ││ ▸ style-guide/                ││      ▣          │
+│ 2 Documents    ││   style-guide.md        46 K  ││  style-guide.md │    panes
+│ 3 Downloads    ││   status.md             12 K  ││ size     46 K   │
+│                ││   build-style-guide.py   9 K  ││ modified today  │
+└────────────────┘└───────────────────────────────┘└─────────────────┘
+ 12 items · 1 selected · 46 K                                             status bar
+ Tab pane · Enter open · Space select · / filter · . hidden · ? help      key hints
+```
+
+- **Top box**: a bordered box with `◆ app_name` in its top border. Inside: the
+  navigation keys `◂ ▸ ▴`, then the path in `dim` with the current place in
+  `accent` (`bright` in Bright), then view toggles on the right.
+- **Options** sits outside the top box, to its right, as in the Card layout.
+- **Panes** are boxed and titled in their top border in `accent` capitals
+  (badges in Bright, F2), with a count in `muted` on the right of the border.
+- **Focus**: only the focused pane has an `accent` border (heavy in Bright) and
+  an `accent` selection. The others use `border` borders and a `select`
+  selection, so you can tell at a glance where keys go. `Tab` moves focus.
+- **Sidebar**: places numbered `1`…`9` in `muted`; the number is the shortcut.
+- **Preview pane**: a large icon and a one-line summary, then fields: labels in
+  `muted`, values in `fg`.
+- **Status bar**: one line on `bar`: counts, selection, free space.
+- **Key hints**: the key in `accent` bold, its label in `muted`.
+- **Narrow screens**: the preview hides first, then the sidebar; the path
+  shortens to `…/last`.
+
 ## A2. Borders in ratatui
 
 - `Block::bordered()` with the default `BorderType::Plain`. Never `Rounded`
   (F3). *play_killer uses `Rounded` today; change it.*
-- Unfocused `border`, focused `accent`.
+- Unfocused `border`, focused `accent`. In Bright, the focused pane or popup
+  uses `BorderType::Thick` (F2).
 
 ## A3. Colour roles in the reference apps
 
@@ -450,9 +527,11 @@ When an app's theme is **System**, it reads the desktop palette:
 
 1. `$XDG_CONFIG_HOME/entropy/palette.toml` (the user's, written by Settings)
 2. otherwise `/etc/entropy/theme/palette.toml` (the system default)
-3. otherwise the built-in Entropy
+3. otherwise the built-in Entropy (calm)
 
-It maps the palette keys onto the roles in F1. Unknown keys are ignored and
+It maps the palette keys onto the roles in F1. If `[meta] bright = true`, it
+also applies the Bright details in F2 (badge titles, heavy focus borders, edged
+selections). Unknown keys are ignored and
 missing ones fall back to Entropy. The app reloads the palette on `SIGUSR1`, so
 Settings can recolour running apps; Settings signals every process listed in
 `$XDG_CONFIG_HOME/entropy/themed-apps` (one name per line). A small shared crate
@@ -531,7 +610,9 @@ Same keys, same meaning, in every app:
 - [ ] Square borders, `accent` when focused (F3, A2)
 - [ ] Colours only through roles; truecolor with an indexed fallback; explicit
       background (F1, A3)
-- [ ] The six standard themes plus System, under the standard names (F2)
+- [ ] The six standard themes, each calm and Bright, plus System, under the
+      standard names (F2)
+- [ ] In Bright: badge titles, heavy focus borders, edged selections (F2)
 - [ ] Reads the desktop palette and reloads on `SIGUSR1` (A4)
 - [ ] Symbols, separators, brackets and messages as in F5
 - [ ] The standard keys, shown on every screen (A5)
@@ -543,10 +624,11 @@ Same keys, same meaning, in every app:
 
 | App | To change |
 |---|---|
-| chat_killer | Truecolor roles in place of 256-colour indexes; explicit background; theme names (cobalt is already right); System theme |
+| chat_killer | Truecolor roles in place of 256-colour indexes; explicit background; theme names (cobalt is already right); System falls back to calm Entropy, not Entropy Bright |
 | text_killer | `Color::Black` → palette `bg`; truecolor; System theme |
 | app_killer | Rename Ocean → Cobalt, Forest → Emerald, Violet → Amethyst; System theme |
 | play_killer | `BorderType::Rounded` → plain; rename Ocean → Cobalt; add `bright`/`bar` roles; System theme |
+| file_killer | The Pane layout's reference (A1); theme names; System theme |
 
 ---
 

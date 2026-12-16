@@ -191,15 +191,25 @@ def palette_specimen():
 
 
 def themes_specimen():
+    """Each theme twice: calm (the default) and Bright, as palette.rs has them."""
     src = read('apps', 'shell', 'common', 'src', 'palette.rs')
+    hexes = lambda t: [c.strip().replace('0x', '#') for c in t.split(',')]
     out = []
-    for m in re.finditer(r'id: "(\w+)",\s*name: "([^"]+)",\s*blurb: "([^"]+)",\s*palette: pal\(\s*\[([^\]]+)\],\s*\[[^\]]+\],\s*\[([^\]]+)\]', src):
-        bgs = [c.strip().replace('0x', '#') for c in m.group(4).split(',')]
-        reds = [c.strip().replace('0x', '#') for c in m.group(5).split(',')]
-        stripe = ''.join(f'<span style="background:{c}"></span>' for c in reds)
-        out.append(f'<div class="theme" style="background:{bgs[2]};border-color:{reds[1]}">'
-                   f'<div class="stripe">{stripe}</div><b style="color:{reds[0]}">{html.escape(m.group(2))}</b>'
-                   f'<small>{html.escape(m.group(3))}</small></div>')
+    pat = (r'id: "(\w+)",\s*name: "([^"]+)",\s*blurb: "([^"]+)",\s*calm: calm\(([^)]+)\),'
+           r'\s*bright: pal\(\s*\[([^\]]+)\],\s*\[[^\]]+\],\s*\[([^\]]+)\]')
+    for m in re.finditer(pat, src):
+        accent, bright, bar, mid = hexes(m.group(4))
+        bgs, reds = hexes(m.group(5)), hexes(m.group(6))
+        name, blurb = html.escape(m.group(2)), html.escape(m.group(3))
+        calm_stripe = ''.join(f'<span style="background:{c}"></span>' for c in (bright, accent, mid, bar))
+        bright_stripe = ''.join(f'<span style="background:{c}"></span>' for c in reds)
+        out.append(f'<div class="theme" style="background:#110e0f;border-color:{mid}">'
+                   f'<div class="stripe">{calm_stripe}</div><b style="color:{accent}">{name}</b>'
+                   f'<small>{blurb}</small></div>'
+                   f'<div class="theme" style="background:{bgs[2]};border-color:{reds[1]}">'
+                   f'<div class="stripe">{bright_stripe}</div><b style="color:{reds[0]}">{name} Bright</b>'
+                   f'<small>louder: badges, heavy focus</small></div>')
+    assert len(out) == 6, 'themes_specimen: palette.rs no longer matches'
     return '<div class="specimen themes">' + ''.join(out) + '</div>'
 
 
@@ -270,7 +280,7 @@ def icons_specimen():
             for (c, name), (_, aliases) in icons.ICONS.items():
                 if c != ctx:
                     continue
-                svg = open(os.path.join(d, 'scalable', c, name + '.svg')).read()
+                svg = open(os.path.join(d, 'Entropy', 'scalable', c, name + '.svg')).read()
                 sized = lambda px, extra: svg.strip().replace(
                     'width="256" height="256"', f'width="{px}" height="{px}" {extra}', 1)
                 big = sized(96, f'role="img" aria-label="{name}"')
@@ -279,6 +289,13 @@ def icons_specimen():
                 cells.append(f'<figure class="ico" title="also: {title}">{big}<div class="sizes">{small}</div>'
                              f'<figcaption>{html.escape(name)}</figcaption></figure>')
             out.append(f'<p class="ico-group">{label}</p><div class="specimen icons">{"".join(cells)}</div>')
+        cells = []
+        for theme in icons.THEMES:
+            pair = ''.join(open(os.path.join(d, theme, 'scalable', c, name + '.svg')).read().strip().replace(
+                'width="256" height="256"', 'width="64" height="64" aria-hidden="true"', 1)
+                for c, name in (('places', 'folder'), ('apps', 'utilities-terminal')))
+            cells.append(f'<figure class="ico">{pair}<figcaption>{html.escape(theme)}</figcaption></figure>')
+        out.append(f'<p class="ico-group">Following the theme</p><div class="specimen icons">{"".join(cells)}</div>')
     return ''.join(out)
 
 
@@ -311,7 +328,7 @@ CSS = r'''
    COLOUR void black ground, surface panels, accent red rules, bright red marks
    TYPE IBM Plex Mono SemiBold tracked for the name and rule ids, IBM Plex Sans for text
    LAYOUT laptop: sticky step-menu-like index left, content right; phone: index folds under the header */
-:root{color-scheme:dark;--void:#000;--bg:#080404;--surface:#0e0002;--raised:#241214;--line:#5a141e;--fg:#ece2e2;--dim:#c0acac;--muted:#877070;--bright:#ff4e4e;--accent:#e11622;--mid:#a8101b;--bar:#7d0c12;--deep:#3a0006}
+:root{color-scheme:dark;--void:#000;--bg:#0b0a0a;--surface:#110e0f;--raised:#1c1819;--line:#8a1420;--fg:#d8d0d0;--dim:#aa9fa1;--muted:#857b7d;--bright:#ff3d4f;--accent:#d41f2f;--mid:#8a1420;--bar:#3b0a10;--deep:#3b0a10}
 *{box-sizing:border-box;min-width:0;border-radius:0}
 html{scroll-padding-top:16px}
 @font-face{font-family:"IBM Plex Sans";font-weight:400;src:url(fonts/IBMPlexSans-Regular.ttf) format("truetype");font-display:swap}
@@ -362,6 +379,7 @@ li.check{list-style:none;display:flex;gap:10px;margin-left:-1.2em}
 .box{flex:none;width:14px;height:14px;border:2px solid var(--line);margin-top:5px}
 .box.on{background:var(--accent);border-color:var(--accent)}
 table{border-collapse:collapse;width:100%;font-size:14px}
+td code{white-space:nowrap}
 th{text-align:left;font:600 13px/1.3 "IBM Plex Mono",monospace;color:var(--bright);border-bottom:2px solid var(--accent);padding:8px 10px}
 td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top}
 tbody tr:hover{background:var(--surface)}

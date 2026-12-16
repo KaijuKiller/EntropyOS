@@ -4,70 +4,73 @@
 # Every config under theme/generated/ is rebuilt from it.
 #
 # Design notes:
-#   - This is the "Entropy" house palette the Entropy apps already share
-#     (tv_killer and video_killer use these exact values; file_killer,
-#     app_killer, play_killer, bot_killer and the rest are close variants).
-#     Keep the desktop and the apps in step: change it here and in the apps.
-#   - Near-black backgrounds and greys carry a slight red tint, and borders
-#     and separators are dark red rather than grey.
+#   - This is Entropy, the default theme: chat_killer's calm Entropy colours
+#     (dark maroon bars, near-neutral greys, soft text, pink errors). Its
+#     louder twin, Entropy Bright, lives with the other themes in
+#     apps/shell/common/src/palette.rs; Settings › Appearance › Bright picks it.
+#   - Art is always bright: the icons, cursors, marks, boot splash and
+#     wallpapers keep their own brighter reds whatever this file says.
+#   - Borders and separators are red rather than grey.
 #   - Square corners (radius 0) and thin solid borders: NeXTSTEP, not glassmorphism.
 
 [meta]
 name = "Entropy"
 variant = "dark"
+# true in the Bright themes: apps add the Bright details (style guide F2).
+bright = false
 
 # Backgrounds, darkest → lightest.
 [bg]
-void = "#000000"     # true black: wallpaper, app backgrounds (tv/video_killer BG)
-base = "#080404"     # main window background
-surface = "#0e0002"  # panels, menus, step menu body (tv/video_killer PANEL)
-raised = "#241214"   # hover, buttons, selected-but-unfocused rows
-line = "#5a141e"     # inactive borders, separators (the apps' border red)
+void = "#000000"     # true black: wallpaper, app backgrounds
+base = "#0b0a0a"     # main window background
+surface = "#110e0f"  # panels, menus, step menu body
+raised = "#1c1819"   # hover, buttons, selected-but-unfocused rows
+line = "#8a1420"     # inactive borders, separators
 
 [fg]
-primary = "#ece2e2"  # main text (tv/video_killer TEXT)
-secondary = "#c0acac" # labels, less important text
-muted = "#877070"    # disabled text, hints (tv/video_killer MUTED)
+primary = "#d8d0d0"  # main text
+secondary = "#aa9fa1" # labels, less important text
+muted = "#857b7d"    # disabled text, hints
 
-# The red family (tv/video_killer RED_HI, RED, RED_DIM, RED_DARK).
+# The red family. In the calm Entropy, bars (dim) and selections (deep) share one maroon.
 [red]
-bright = "#ff4e4e"   # highlights, urgent, errors, hover on accent
-primary = "#e11622"  # focus border, focused titlebar, accent
-mid = "#a8101b"      # secondary accent, active-but-unfocused items
-dim = "#7d0c12"      # pressed accent, bars
-deep = "#3a0006"     # tinted backgrounds (selected row, active step, footers)
+bright = "#ff3d4f"   # highlights, urgent, errors, hover on accent
+primary = "#d41f2f"  # focus border, focused titlebar, accent
+mid = "#8a1420"      # secondary accent, active-but-unfocused items
+dim = "#3b0a10"      # pressed accent, bars
+deep = "#3b0a10"     # tinted backgrounds (selected row, active step, footers)
 
 # Status colors, kept soft so red stays dominant.
 [status]
-ok = "#78c878"
-warn = "#f0aa3c"
-error = "#ff4e4e"
+ok = "#7fa36b"
+warn = "#d9a441"
+error = "#d27891"
 info = "#8a9bb3"
 
 # Terminal ANSI colors (alacritty, console, login screen).
 [ansi]
 black = "#1a0e10"
-red = "#e11622"
+red = "#d41f2f"
 green = "#78c878"
 yellow = "#f0aa3c"
 blue = "#6f86a8"
 magenta = "#c0567a"
 cyan = "#6a9e9a"
-white = "#c0acac"
+white = "#aa9fa1"
 bright_black = "#4a3436"
-bright_red = "#ff4e4e"
+bright_red = "#ff3d4f"
 bright_green = "#9cdc9c"
 bright_yellow = "#f5c56b"
 bright_blue = "#93a9c9"
 bright_magenta = "#e07e9e"
 bright_cyan = "#8cc2bd"
-bright_white = "#ece2e2"
+bright_white = "#d8d0d0"
 
 # The login screen and the text console (whose background is ANSI color 0).
 [login]
 # bg.base, the same black as the desktop's windows, so logging in doesn't
 # change the shade. The warmer ansi.black (#1a0e10) was the earlier choice.
-background = "#080404"
+background = "#0b0a0a"
 font = "Terminus"
 
 # Non-color design tokens shared by compositor, menu and toolkit themes.

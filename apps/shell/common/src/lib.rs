@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod desktop;
+pub mod icons;
 pub mod palette;
 pub mod render;
 pub mod status;

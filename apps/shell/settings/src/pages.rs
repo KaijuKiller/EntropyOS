@@ -25,6 +25,7 @@ pub enum Field {
     Wallpaper,
     WallpaperFit,
     WallpaperMotion,
+    Bright,
     Mark,
     MenuItem(usize),
     SettingsCat(&'static str),
@@ -181,6 +182,10 @@ pub fn appearance(ctx: &Ctx) -> Vec<Row> {
     for (i, t) in THEMES.iter().enumerate() {
         rows.push(Row::Theme { idx: i, current: t.id == a.theme });
     }
+    rows.push(Row::Blank);
+    rows.push(Row::Check { label: "Bright".into(), on: a.bright, field: Field::Bright });
+    rows.push(Row::Note("Louder colours: red bars, badge titles, heavy focus borders.".into()));
+    rows.push(Row::Note("Icons, cursors and the boot splash are bright either way.".into()));
     rows.push(Row::Blank);
     rows.push(Row::Head("APPLY TO".into(), "apps set to their System theme follow these colors".into()));
     for app in config::THEMEABLE_APPS {
@@ -413,6 +418,7 @@ pub fn toggle(cfg: &mut ShellConfig, field: &Field) {
         Field::MenuRightClick => cfg.menu.right_click = !cfg.menu.right_click,
         Field::KeyboardButton => cfg.keyboard.button = !cfg.keyboard.button,
         Field::WallpaperMotion => cfg.desktop.motion = !cfg.desktop.motion,
+        Field::Bright => cfg.appearance.bright = !cfg.appearance.bright,
         Field::SettingsCat(id) => {
             let s = &mut cfg.menu.settings;
             if s.iter().any(|x| x == id) {
