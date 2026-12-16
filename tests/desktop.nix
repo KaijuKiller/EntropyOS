@@ -23,6 +23,7 @@ let
   hoverMenu = pkgs.writeText "hover-menu" "move 60 118\nsleep 800\nmove 290 118\nsleep 800\n";
   # The dock's corner block, bottom-left (56 px blocks, 6 px margin).
   dockCorner = pkgs.writeText "dock-corner" "tap 34 766\nsleep 500\n";
+  tapEnter = testLib.taps "tap-enter" [ "Enter" ];
   # Empty desktop, away from the dock: a right-click there opens the menu.
   desktopRightClick = pkgs.writeText "desktop-right-click" "move 600 300\nsleep 300\nrtap 600 300\nsleep 500\n";
   # A built-in wallpaper: checks the package is installed where Settings looks,
@@ -72,6 +73,19 @@ pkgs.testers.runNixOSTest {
           systemctl --user set-environment WAYLAND_DISPLAY="$sock"
         '';
       };
+
+      # Settings' system changes: a stand-in for the installed /etc/nixos flake,
+      # no real rebuild, and alice may run the helper without a password
+      # (there is no one to type it).
+      environment.etc."nixos/flake.nix".text = "# test system: reads ./entropy.json\n";
+      entropy.system.rebuildCommand = "echo 'rebuild skipped in the test'";
+      security.polkit.extraConfig = ''
+        polkit.addRule(function (action, subject) {
+          if (action.id == "org.entropyos.system" && subject.user == "alice") {
+            return polkit.Result.YES;
+          }
+        });
+      '';
 
       environment.systemPackages = [
         pkgs.foot
@@ -153,6 +167,27 @@ pkgs.testers.runNixOSTest {
         machine.screenshot("settings")
         machine.succeed("pkill -u alice -x entropy-setting")
 
+    with subtest("Settings' system pages"):
+        for page in ["sound", "network", "power", "display", "users", "updates"]:
+            spawn(f"foot entropy-settings --page {page}")
+            machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=60)
+            # The first read starts PipeWire, upower and so on, slowly here.
+            machine.sleep(15)
+            machine.screenshot(f"settings-{page}")
+            machine.succeed("pkill -u alice -x entropy-setting")
+            machine.sleep(2)
+
+    with subtest("the helper refuses what it shouldn't do"):
+        import shlex
+        def alice_sh(cmd):
+            return "su - alice -c " + shlex.quote(cmd)
+        helper = "$(readlink -f /run/current-system/sw/bin/entropy-system)"
+        machine.fail(alice_sh(f"/run/wrappers/bin/pkexec {helper} set notakey true"))
+        machine.fail(alice_sh(f"/run/wrappers/bin/pkexec {helper} set lid '\"rm -rf\"'"))
+        machine.fail(alice_sh(f"/run/wrappers/bin/pkexec {helper} userdel alice"))
+        machine.succeed(alice_sh(f"/run/wrappers/bin/pkexec {helper} set lid '\"lock\"'"))
+        machine.succeed("grep -q '\"lid\": \"lock\"' /etc/nixos/entropy.json")
+
     with subtest("windows open in the session"):
         spawn("alacritty -e demo-hello")
         machine.sleep(10)
@@ -225,6 +260,29 @@ pkgs.testers.runNixOSTest {
         spawn("entropy-keyboard --toggle")
         machine.sleep(5)
         machine.screenshot("keyboard-hidden")
+
+    with subtest("Bluetooth is left out, and Settings installs it"):
+        machine.fail("test -e /run/current-system/sw/bin/bluetoothctl")
+        spawn("foot entropy-settings --page bluetooth")
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=60)
+        machine.sleep(8)
+        machine.screenshot("settings-bluetooth")
+        # Enter on "Install Bluetooth…", then on the Install button, typed on
+        # the on-screen keyboard. (Keys from QEMU don't reach Pinnacle's
+        # windows in this nested setup, and wtype's own keymap isn't used, so
+        # its Return arrives as Escape.)
+        spawn("entropy-keyboard --toggle")
+        machine.sleep(5)
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${tapEnter}"))
+        machine.sleep(3)
+        machine.screenshot("settings-bluetooth-confirm")
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${tapEnter}"))
+        machine.wait_until_succeeds("grep -q '\"bluetooth\": true' /etc/nixos/entropy.json", timeout=120)
+        machine.sleep(4)
+        machine.screenshot("settings-bluetooth-installed")
+        machine.succeed("pkill -u alice -x entropy-setting")
+        spawn("entropy-keyboard --toggle")
+        machine.sleep(3)
 
     with subtest("the desktop shows a wallpaper"):
         machine.succeed("pkill -u alice -x foot || true")

@@ -55,7 +55,12 @@ pub struct Item {
 
 impl Item {
     fn new(icon: Icon, label: impl Into<String>, act: Act) -> Self {
-        Self { icon, label: label.into(), act, muted: false }
+        Self {
+            icon,
+            label: label.into(),
+            act,
+            muted: false,
+        }
     }
 
     fn muted(mut self) -> Self {
@@ -82,7 +87,11 @@ pub enum Row {
     Sep,
     Head(String),
     /// Status text; `first` is drawn brighter and with more space above.
-    Status { text: String, first: bool, last: bool },
+    Status {
+        text: String,
+        first: bool,
+        last: bool,
+    },
 }
 
 pub struct Catalog {
@@ -142,7 +151,10 @@ fn group(id: &str) -> u8 {
 
 impl Catalog {
     pub fn load() -> Self {
-        Self { cfg: ShellConfig::load(), apps: desktop::all_apps() }
+        Self {
+            cfg: ShellConfig::load(),
+            apps: desktop::all_apps(),
+        }
     }
 
     fn resolve(&self, id: &str) -> Option<App> {
@@ -154,8 +166,13 @@ impl Catalog {
         if status && self.cfg.menu.status {
             let (time, date) = entropy_shell::status::clock();
             let mut lines = vec![format!("{time} · {date}")];
-            let second: Vec<String> =
-                [entropy_shell::status::network(), entropy_shell::status::battery()].into_iter().flatten().collect();
+            let second: Vec<String> = [
+                entropy_shell::status::network(),
+                entropy_shell::status::battery(),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
             if !second.is_empty() {
                 lines.push(second.join(" · "));
             }
@@ -164,13 +181,18 @@ impl Catalog {
             }
             let n = lines.len();
             for (i, text) in lines.into_iter().enumerate() {
-                rows.push(Row::Status { text, first: i == 0, last: i + 1 == n });
+                rows.push(Row::Status {
+                    text,
+                    first: i == 0,
+                    last: i + 1 == n,
+                });
             }
             rows.push(Row::Sep);
         }
         let mut last_group = None;
         for id in &self.cfg.menu.items {
-            let item = if let Some((_, label)) = config::BUILTIN_STEPS.iter().find(|(b, _)| b == id) {
+            let item = if let Some((_, label)) = config::BUILTIN_STEPS.iter().find(|(b, _)| b == id)
+            {
                 let act = match id.as_str() {
                     "favorites" => Act::Sub(Sub::Favorites),
                     "applications" => Act::Sub(Sub::Applications),
@@ -213,7 +235,12 @@ impl Catalog {
                 }
                 rows.push(Row::Sep);
                 rows.push(Row::Item(
-                    Item::new(Icon::Glyph('+'), "Edit favorites…", Act::Settings("menu".into())).muted(),
+                    Item::new(
+                        Icon::Glyph('+'),
+                        "Edit favorites…",
+                        Act::Settings("menu".into()),
+                    )
+                    .muted(),
                 ));
                 rows
             }
@@ -226,12 +253,21 @@ impl Catalog {
                     }
                 }
                 let order = |g: &str| {
-                    desktop::GROUPS.iter().position(|(t, _)| *t == g).unwrap_or(desktop::GROUPS.len())
+                    desktop::GROUPS
+                        .iter()
+                        .position(|(t, _)| *t == g)
+                        .unwrap_or(desktop::GROUPS.len())
                 };
                 groups.sort_by_key(|g| order(g));
                 groups
                     .into_iter()
-                    .map(|g| Row::Item(Item::new(Icon::None, g, Act::Sub(Sub::Group(g.to_string())))))
+                    .map(|g| {
+                        Row::Item(Item::new(
+                            Icon::None,
+                            g,
+                            Act::Sub(Sub::Group(g.to_string())),
+                        ))
+                    })
                     .collect()
             }
             Sub::Group(g) => {
@@ -243,7 +279,8 @@ impl Catalog {
                 let mut rows = vec![Row::Head("Settings".into())];
                 let mut last_built = None;
                 for id in &self.cfg.menu.settings {
-                    let Some((_, label, built)) = config::SETTINGS_PAGES.iter().find(|p| p.0 == id) else {
+                    let Some((_, label, built)) = config::SETTINGS_PAGES.iter().find(|p| p.0 == id)
+                    else {
                         continue;
                     };
                     if last_built.is_some_and(|b| b != *built) {
@@ -258,16 +295,29 @@ impl Catalog {
                 }
                 rows.push(Row::Sep);
                 rows.push(Row::Item(
-                    Item::new(Icon::Glyph('+'), "Customize this menu…", Act::Settings("menu".into())).muted(),
+                    Item::new(
+                        Icon::Glyph('+'),
+                        "Customize this menu…",
+                        Act::Settings("menu".into()),
+                    )
+                    .muted(),
                 ));
                 rows
             }
             Sub::Session => vec![
                 Row::Item(Item::new(Icon::None, "Lock", Act::Lock)),
-                Row::Item(Item::new(Icon::None, "Log out", Act::Sub(Sub::Confirm("Log out", Box::new(Act::LogOut))))),
+                Row::Item(Item::new(
+                    Icon::None,
+                    "Log out",
+                    Act::Sub(Sub::Confirm("Log out", Box::new(Act::LogOut))),
+                )),
                 Row::Item(Item::new(Icon::None, "Suspend", Act::Suspend)),
                 Row::Sep,
-                Row::Item(Item::new(Icon::None, "Reboot", Act::Sub(Sub::Confirm("Reboot", Box::new(Act::Reboot))))),
+                Row::Item(Item::new(
+                    Icon::None,
+                    "Reboot",
+                    Act::Sub(Sub::Confirm("Reboot", Box::new(Act::Reboot))),
+                )),
                 Row::Item(Item::new(
                     Icon::None,
                     "Power off",
@@ -277,7 +327,11 @@ impl Catalog {
             Sub::Confirm(what, act) => vec![
                 Row::Head(format!("{what}?")),
                 Row::Item(Item::new(Icon::None, "No", Act::Back)),
-                Row::Item(Item::new(Icon::None, format!("Yes, {}", what.to_lowercase()), (**act).clone())),
+                Row::Item(Item::new(
+                    Icon::None,
+                    format!("Yes, {}", what.to_lowercase()),
+                    (**act).clone(),
+                )),
             ],
         }
     }
@@ -294,17 +348,29 @@ impl Catalog {
             Row::Sep,
             Row::Item(Item::new(
                 Icon::Glyph('♦'),
-                if fav { "Remove from Favorites" } else { "Add to Favorites" },
+                if fav {
+                    "Remove from Favorites"
+                } else {
+                    "Add to Favorites"
+                },
                 Act::ToggleFavorite(id.clone()),
             )),
             Row::Item(Item::new(
                 Icon::Glyph('■'),
-                if dock { "Remove from the Dock" } else { "Add a block to the Dock" },
+                if dock {
+                    "Remove from the Dock"
+                } else {
+                    "Add a block to the Dock"
+                },
                 Act::ToggleDock(id.clone()),
             )),
             Row::Item(Item::new(
                 Icon::Glyph('+'),
-                if main { "Remove from the main menu" } else { "Add to the main menu" },
+                if main {
+                    "Remove from the main menu"
+                } else {
+                    "Add to the main menu"
+                },
                 Act::ToggleMainMenu(id.clone()),
             )),
         ]

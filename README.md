@@ -246,8 +246,33 @@ and the dock reloads when it changes.
   Entropy first, a Bright switch for the louder version of each, which apps follow them, and the wallpaper), Dock, Step menu (main steps, Settings categories,
   favorites), Workspaces (count and names; Pinnacle reads them at login),
   Default apps (browser, terminal), Keyboard & mouse (the on-screen keyboard's
-  corner button) and About. Displays, Sound, Network, Bluetooth, Power,
-  Backups & updates and Users are listed but not built yet. ^S applies.
+  corner button) and About. ^S applies.
+  The system pages read and change the running computer:
+  - **Displays:** an arrangement diagram, then resolution, refresh rate,
+    scale, rotation and position per output (wlr-randr). Changes apply at
+    once, then a popup asks to keep them and goes back after 15 s.
+    Night light (wlsunset) is here too.
+  - **Sound:** output and input devices, volume and mute, per-app volume
+    (PipeWire).
+  - **Network:** Wi-Fi, hidden networks, wired, WireGuard files, metered and
+    auto-connect (NetworkManager).
+  - **Bluetooth** is **off and not installed** by default. The page says so
+    and offers "Install Bluetooth…", which asks for the admin password and
+    rebuilds the system with BlueZ. Once installed, it pairs, trusts and
+    connects devices, and "Remove Bluetooth…" takes it out again.
+  - **Power:** battery, power mode, screen-off, lock and sleep times
+    (swayidle), and the lid and power button (logind).
+  - **Users:** add and remove users, admin or standard, full name, password,
+    automatic login, and whether the login screen lists users.
+  - **Backups & updates:** update now, the list of system versions (switch
+    now or from the next start), and removing old versions. Backups wait
+    for the installer's btrfs layout.
+
+  Changes to the whole computer go into `/etc/nixos/entropy.json`, which the
+  installed system's flake reads (see `templates/system`). The `entropy-system`
+  helper writes it and rebuilds, through pkexec, so the admin password comes
+  up in the usual polkit dialog. The helper only accepts a fixed list of keys
+  and values.
 
 The dock and menu use wlr-foreign-toplevel-management (running apps) and
 ext-workspace-v1 (workspaces) when the compositor has them, and work without.
@@ -335,7 +360,7 @@ Where everything stands is [docs/status.md](docs/status.md); apps still to write
 - [ ] **VR:** Pinnacle DRM-lease patch (written, untested on a headset), virtual-pointer patch, output chooser
 - [x] **Login screen:** tuigreet in Ghostty under a niri kiosk, with the keyboard; Terminus on the console
 - [x] **Phase 3, shell:** step menu (status step, submenus, right-click actions), dock, Settings, named workspaces
-- [ ] **Phase 3b:** tear-off menus, Settings pages for displays/sound/network/Bluetooth/power, theme for borders, GTK and the login screen
+- [ ] **Phase 3b:** tear-off menus, ~~Settings system pages~~ (done), theme for borders, GTK and the login screen
 - [ ] **Phase 4, distribution:** branding, Calamares (systemd-boot, btrfs, edition choice, offline install), release pipeline and binary cache
 - [ ] **Phase 5, polish:** ~~Plymouth~~ (done), greeter theme, installer slideshow, ~~wallpapers~~ (done), ~~live wallpapers~~ (done), ~~cursors~~ (done)
 - [ ] **Phase 6, bundled apps:** flakes for the Entropy apps, added to their editions

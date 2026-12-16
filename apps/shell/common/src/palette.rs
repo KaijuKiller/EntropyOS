@@ -74,7 +74,11 @@ impl Theme {
 
     /// The name as apps list it: "Cobalt" or "Cobalt Bright".
     pub fn label(&self, bright: bool) -> String {
-        if bright { format!("{} Bright", self.name) } else { self.name.to_string() }
+        if bright {
+            format!("{} Bright", self.name)
+        } else {
+            self.name.to_string()
+        }
     }
 }
 
@@ -203,7 +207,11 @@ pub const THEMES: &[Theme] = &[
 
 pub fn theme(id: &str) -> Option<&'static Theme> {
     // "crimson" was the default theme's name before it became Entropy.
-    let id = if id.eq_ignore_ascii_case("crimson") { "entropy" } else { id };
+    let id = if id.eq_ignore_ascii_case("crimson") {
+        "entropy"
+    } else {
+        id
+    };
     THEMES.iter().find(|t| t.id.eq_ignore_ascii_case(id))
 }
 
@@ -219,7 +227,10 @@ pub fn user_path() -> PathBuf {
 
 impl Palette {
     pub fn load() -> Self {
-        for p in [user_path(), PathBuf::from("/etc/entropy/theme/palette.toml")] {
+        for p in [
+            user_path(),
+            PathBuf::from("/etc/entropy/theme/palette.toml"),
+        ] {
             if let Ok(text) = std::fs::read_to_string(&p) {
                 match text.parse::<toml::Table>() {
                     Ok(t) => return Self::from_table(&t),
@@ -231,11 +242,20 @@ impl Palette {
     }
 
     fn from_table(t: &toml::Table) -> Self {
-        let bright = t.get("meta").and_then(|m| m.get("bright")).and_then(|v| v.as_bool()).unwrap_or(false);
+        let bright = t
+            .get("meta")
+            .and_then(|m| m.get("bright"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
         // Missing keys fall back to Entropy, calm or Bright to match.
         let mut p = THEMES[0].palette(bright);
         let get = |sec: &str, key: &str, slot: &mut Rgb| {
-            if let Some(c) = t.get(sec).and_then(|s| s.get(key)).and_then(|v| v.as_str()).and_then(Rgb::parse) {
+            if let Some(c) = t
+                .get(sec)
+                .and_then(|s| s.get(key))
+                .and_then(|v| v.as_str())
+                .and_then(Rgb::parse)
+            {
                 *slot = c;
             }
         };
@@ -326,13 +346,31 @@ mod tests {
         let src = include_str!("../../../../theme/icons/generate.py");
         for t in THEMES {
             let b = t.bright;
-            let name = if t.id == "entropy" { "Entropy".to_string() } else { format!("Entropy-{}", t.name) };
-            let want = format!("'{name}': ('{}', '{}', '{}', '{}')", b.base.hex(), b.accent.hex(), b.bright.hex(), b.text.hex());
+            let name = if t.id == "entropy" {
+                "Entropy".to_string()
+            } else {
+                format!("Entropy-{}", t.name)
+            };
+            let want = format!(
+                "'{name}': ('{}', '{}', '{}', '{}')",
+                b.base.hex(),
+                b.accent.hex(),
+                b.bright.hex(),
+                b.text.hex()
+            );
             let red = format!("'{name}': (BASE, RED, BRIGHT, LIGHT)");
-            assert!(src.contains(&want) || (t.id == "entropy" && src.contains(&red)), "{want}");
+            assert!(
+                src.contains(&want) || (t.id == "entropy" && src.contains(&red)),
+                "{want}"
+            );
         }
         let e = THEMES[0].bright;
-        for (k, v) in [("BASE", e.base), ("RED", e.accent), ("BRIGHT", e.bright), ("LIGHT", e.text)] {
+        for (k, v) in [
+            ("BASE", e.base),
+            ("RED", e.accent),
+            ("BRIGHT", e.bright),
+            ("LIGHT", e.text),
+        ] {
             assert!(src.contains(&format!("{k} = '{}'", v.hex())), "{k}");
         }
     }

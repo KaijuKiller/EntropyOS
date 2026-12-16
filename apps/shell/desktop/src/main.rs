@@ -24,7 +24,6 @@ use std::{
 use anyhow::Context as _;
 use entropy_shell::{Palette, ShellConfig, desktop};
 use live::Live;
-use wallpaper::Wallpaper;
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
     delegate_registry,
@@ -44,10 +43,14 @@ use smithay_client_toolkit::{
     },
     shell::{
         WaylandSurface,
-        wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure},
+        wlr_layer::{
+            Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
+            LayerSurfaceConfigure,
+        },
     },
     shm::{Shm, ShmHandler, slot::SlotPool},
 };
+use wallpaper::Wallpaper;
 use wayland_client::{
     Connection, QueueHandle,
     globals::registry_queue_init,
@@ -114,10 +117,14 @@ fn main() -> anyhow::Result<()> {
 
 /// Modification times of the files we follow.
 fn stamp() -> Vec<Option<std::time::SystemTime>> {
-    [entropy_shell::config::path(), entropy_shell::palette::user_path(), PathBuf::from("/etc/entropy/shell.toml")]
-        .iter()
-        .map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
-        .collect()
+    [
+        entropy_shell::config::path(),
+        entropy_shell::palette::user_path(),
+        PathBuf::from("/etc/entropy/shell.toml"),
+    ]
+    .iter()
+    .map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+    .collect()
 }
 
 struct Background {
@@ -144,7 +151,10 @@ struct Clock {
 
 impl Clock {
     fn new() -> Self {
-        Self { run: Duration::ZERO, since: None }
+        Self {
+            run: Duration::ZERO,
+            since: None,
+        }
     }
     fn set_running(&mut self, on: bool) {
         match (on, self.since) {
@@ -191,7 +201,13 @@ impl App {
             return;
         }
         let surface = self.compositor.create_surface(qh);
-        let layer = self.layer_shell.create_layer_surface(qh, surface, Layer::Background, Some(NAMESPACE), Some(&output));
+        let layer = self.layer_shell.create_layer_surface(
+            qh,
+            surface,
+            Layer::Background,
+            Some(NAMESPACE),
+            Some(&output),
+        );
         layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
         layer.set_size(0, 0);
         // Fill the whole output, under panels and the dock too.
@@ -214,7 +230,9 @@ impl App {
     /// Returns whether anything changed.
     fn load_wallpaper(&mut self) -> bool {
         let want = self.cfg.desktop.wallpaper_path();
-        let modified = want.as_ref().and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+        let modified = want
+            .as_ref()
+            .and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
         if let (Some(w), Some(p)) = (&self.wallpaper, &want)
             && &w.path == p
             && w.modified == modified
@@ -288,20 +306,24 @@ impl App {
             return;
         }
         let gap = Duration::from_secs_f64(1.0 / live.motion_fps() as f64);
-        let wait = b.last_frame.map_or(Duration::ZERO, |t| gap.saturating_sub(t.elapsed()));
+        let wait = b
+            .last_frame
+            .map_or(Duration::ZERO, |t| gap.saturating_sub(t.elapsed()));
         if wait.is_zero() {
             self.present(i);
             return;
         }
         b.pending = true;
         let layer = b.layer.clone();
-        let _ = self.handle.insert_source(Timer::from_duration(wait), move |_, _, app: &mut App| {
-            if let Some(i) = app.backgrounds.iter().position(|b| b.layer == layer) {
-                app.backgrounds[i].pending = false;
-                app.animate(i);
-            }
-            TimeoutAction::Drop
-        });
+        let _ =
+            self.handle
+                .insert_source(Timer::from_duration(wait), move |_, _, app: &mut App| {
+                    if let Some(i) = app.backgrounds.iter().position(|b| b.layer == layer) {
+                        app.backgrounds[i].pending = false;
+                        app.animate(i);
+                    }
+                    TimeoutAction::Drop
+                });
     }
 
     /// Draws the live frame for now and asks for a frame callback.
@@ -310,7 +332,9 @@ impl App {
         let b = &self.backgrounds[i];
         let Some(live) = &b.live else { return };
         let (w, h) = live.size();
-        let Ok((buffer, data)) = self.pool.create_buffer(w as i32, h as i32, w as i32 * 4, wl_shm::Format::Xrgb8888)
+        let Ok((buffer, data)) =
+            self.pool
+                .create_buffer(w as i32, h as i32, w as i32 * 4, wl_shm::Format::Xrgb8888)
         else {
             return;
         };
@@ -320,7 +344,10 @@ impl App {
         surface.damage_buffer(0, 0, w as i32, h as i32);
         buffer.attach_to(surface).ok();
         if !self.hold {
-            surface.frame(&self.qh, smithay_client_toolkit::compositor::FrameCallbackData(surface.clone()));
+            surface.frame(
+                &self.qh,
+                smithay_client_toolkit::compositor::FrameCallbackData(surface.clone()),
+            );
         }
         surface.commit();
         let b = &mut self.backgrounds[i];
@@ -337,7 +364,11 @@ impl App {
         let (w, h) = (bg.size.0 as i32 * s, bg.size.1 as i32 * s);
         let c = self.pal.void;
         // A live wallpaper: (re)build it for this size, then draw a frame.
-        let motion = self.wallpaper.as_ref().and_then(|wp| wp.motion).filter(|_| self.cfg.desktop.motion);
+        let motion = self
+            .wallpaper
+            .as_ref()
+            .and_then(|wp| wp.motion)
+            .filter(|_| self.cfg.desktop.motion);
         if let (Some(m), Some(wp)) = (motion, &self.wallpaper) {
             self.backgrounds[i].live = Some(Live::new(wp, m, w as u32, h as u32, c));
             // A frame callback may already be waiting; it will draw the
@@ -349,8 +380,16 @@ impl App {
             return;
         }
         self.backgrounds[i].live = None;
-        let pixels = self.wallpaper.as_ref().map(|wp| wp.compose(w as u32, h as u32, self.cfg.desktop.fit, c));
-        let Ok((buffer, data)) = self.pool.create_buffer(w, h, w * 4, wl_shm::Format::Xrgb8888) else { return };
+        let pixels = self
+            .wallpaper
+            .as_ref()
+            .map(|wp| wp.compose(w as u32, h as u32, self.cfg.desktop.fit, c));
+        let Ok((buffer, data)) = self
+            .pool
+            .create_buffer(w, h, w * 4, wl_shm::Format::Xrgb8888)
+        else {
+            return;
+        };
         match pixels {
             Some(p) => data.copy_from_slice(&p),
             // Little-endian XRGB: blue, green, red, unused.
@@ -371,21 +410,62 @@ impl App {
 // --- sctk handlers -----------------------------------------------------------
 
 impl CompositorHandler for App {
-    fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: &wl_surface::WlSurface, factor: i32) {
-        if let Some(i) = self.backgrounds.iter().position(|b| b.layer.wl_surface() == surface) {
+    fn scale_factor_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        surface: &wl_surface::WlSurface,
+        factor: i32,
+    ) {
+        if let Some(i) = self
+            .backgrounds
+            .iter()
+            .position(|b| b.layer.wl_surface() == surface)
+        {
             self.backgrounds[i].scale = factor.max(1);
             self.draw(i);
         }
     }
-    fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: wl_output::Transform) {}
-    fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: &wl_surface::WlSurface, _: u32) {
-        if let Some(i) = self.backgrounds.iter().position(|b| b.layer.wl_surface() == surface) {
+    fn transform_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: wl_output::Transform,
+    ) {
+    }
+    fn frame(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        surface: &wl_surface::WlSurface,
+        _: u32,
+    ) {
+        if let Some(i) = self
+            .backgrounds
+            .iter()
+            .position(|b| b.layer.wl_surface() == surface)
+        {
             self.backgrounds[i].pending = false;
             self.animate(i);
         }
     }
-    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
-    fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
+    fn surface_enter(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: &wl_output::WlOutput,
+    ) {
+    }
+    fn surface_leave(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: &wl_output::WlOutput,
+    ) {
+    }
 }
 
 impl OutputHandler for App {
@@ -396,7 +476,12 @@ impl OutputHandler for App {
         self.add(qh, output);
     }
     fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, output: wl_output::WlOutput) {
+    fn output_destroyed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        output: wl_output::WlOutput,
+    ) {
         self.backgrounds.retain(|b| b.output != output);
     }
 }
@@ -406,8 +491,17 @@ impl LayerShellHandler for App {
         self.backgrounds.retain(|b| &b.layer != layer);
     }
 
-    fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface, cfg: LayerSurfaceConfigure, _: u32) {
-        let Some(i) = self.backgrounds.iter().position(|b| &b.layer == layer) else { return };
+    fn configure(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        layer: &LayerSurface,
+        cfg: LayerSurfaceConfigure,
+        _: u32,
+    ) {
+        let Some(i) = self.backgrounds.iter().position(|b| &b.layer == layer) else {
+            return;
+        };
         let b = &mut self.backgrounds[i];
         if cfg.new_size.0 > 0 && cfg.new_size.1 > 0 {
             b.size = cfg.new_size;
@@ -423,12 +517,24 @@ impl SeatHandler for App {
         &mut self.seat_state
     }
     fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
-    fn new_capability(&mut self, _: &Connection, qh: &QueueHandle<Self>, seat: wl_seat::WlSeat, cap: Capability) {
+    fn new_capability(
+        &mut self,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+        seat: wl_seat::WlSeat,
+        cap: Capability,
+    ) {
         if cap == Capability::Pointer && self.pointer.is_none() {
             self.pointer = self.seat_state.get_pointer(qh, &seat).ok();
         }
     }
-    fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat, cap: Capability) {
+    fn remove_capability(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: wl_seat::WlSeat,
+        cap: Capability,
+    ) {
         if cap == Capability::Pointer
             && let Some(p) = self.pointer.take()
         {
@@ -439,12 +545,24 @@ impl SeatHandler for App {
 }
 
 impl PointerHandler for App {
-    fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_pointer::WlPointer, events: &[PointerEvent]) {
+    fn pointer_frame(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_pointer::WlPointer,
+        events: &[PointerEvent],
+    ) {
         for e in events {
-            if !self.backgrounds.iter().any(|b| b.layer.wl_surface() == &e.surface) {
+            if !self
+                .backgrounds
+                .iter()
+                .any(|b| b.layer.wl_surface() == &e.surface)
+            {
                 continue;
             }
-            if let PointerEventKind::Press { button: BTN_RIGHT, .. } = e.kind
+            if let PointerEventKind::Press {
+                button: BTN_RIGHT, ..
+            } = e.kind
                 && self.cfg.menu.right_click
             {
                 // The background fills its output, so this is output-local.

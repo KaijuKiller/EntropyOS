@@ -37,11 +37,16 @@ use smithay_client_toolkit::{
     registry_handlers,
     seat::{
         Capability, SeatHandler, SeatState,
-        pointer::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, PointerEvent, PointerEventKind, PointerHandler},
+        pointer::{
+            BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, PointerEvent, PointerEventKind, PointerHandler,
+        },
     },
     shell::{
         WaylandSurface,
-        wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure},
+        wlr_layer::{
+            Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
+            LayerSurfaceConfigure,
+        },
     },
     shm::{Shm, ShmHandler, slot::SlotPool},
 };
@@ -66,7 +71,9 @@ const GAP: i32 = 4;
 
 fn main() -> anyhow::Result<()> {
     if let Some(a) = std::env::args().nth(1) {
-        eprintln!("usage: entropy-dock\nSettings live in ~/.config/entropy/shell.toml [dock]. ({a}?)");
+        eprintln!(
+            "usage: entropy-dock\nSettings live in ~/.config/entropy/shell.toml [dock]. ({a}?)"
+        );
         std::process::exit(2);
     }
     let conn = Connection::connect_to_env().context("no Wayland display")?;
@@ -75,8 +82,12 @@ fn main() -> anyhow::Result<()> {
     let compositor = CompositorState::bind(&globals, &qh).context("wl_compositor missing")?;
     let layer_shell = LayerShell::bind(&globals, &qh).context("wlr-layer-shell missing")?;
     let shm = Shm::bind(&globals, &qh).context("wl_shm missing")?;
-    let toplevel_mgr = globals.bind::<ZwlrForeignToplevelManagerV1, _, _>(&qh, 1..=3, TlData).ok();
-    let ws_mgr = globals.bind::<ExtWorkspaceManagerV1, _, _>(&qh, 1..=1, WsData).ok();
+    let toplevel_mgr = globals
+        .bind::<ZwlrForeignToplevelManagerV1, _, _>(&qh, 1..=3, TlData)
+        .ok();
+    let ws_mgr = globals
+        .bind::<ExtWorkspaceManagerV1, _, _>(&qh, 1..=1, WsData)
+        .ok();
     let pool = SlotPool::new(64 * 64 * 4 * 16, &shm)?;
 
     let mut app = App {
@@ -127,10 +138,14 @@ fn main() -> anyhow::Result<()> {
 
 /// Modification times of the files the dock follows.
 fn stamp() -> Vec<Option<std::time::SystemTime>> {
-    [entropy_shell::config::path(), entropy_shell::palette::user_path(), PathBuf::from("/etc/entropy/shell.toml")]
-        .iter()
-        .map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
-        .collect()
+    [
+        entropy_shell::config::path(),
+        entropy_shell::palette::user_path(),
+        PathBuf::from("/etc/entropy/shell.toml"),
+    ]
+    .iter()
+    .map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+    .collect()
 }
 
 #[derive(Clone, Debug)]
@@ -139,7 +154,10 @@ enum Kind {
     Clock,
     Workspaces,
     /// An app, or a built-in (terminal/browser/files) resolved to one when possible.
-    App { app: Option<DesktopApp>, builtin: Option<String> },
+    App {
+        app: Option<DesktopApp>,
+        builtin: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -168,7 +186,11 @@ impl Arm {
             return None;
         }
         let i = i as usize;
-        Some(if self.reversed { self.blocks.len() - 1 - i } else { i })
+        Some(if self.reversed {
+            self.blocks.len() - 1 - i
+        } else {
+            i
+        })
     }
 }
 
@@ -231,9 +253,19 @@ fn block_for(id: &str, cfg: &ShellConfig) -> Option<Block> {
                 "browser" => desktop::default_for("x-scheme-handler/https"),
                 "files" => desktop::default_for("inode/directory"),
                 _ => {
-                    let term = cfg.apps.terminal.split_whitespace().next().unwrap_or("").to_string();
+                    let term = cfg
+                        .apps
+                        .terminal
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or("")
+                        .to_string();
                     desktop::all_apps().into_values().find(|a| {
-                        a.exec.split_whitespace().next().and_then(|e| e.rsplit('/').next()) == Some(term.as_str())
+                        a.exec
+                            .split_whitespace()
+                            .next()
+                            .and_then(|e| e.rsplit('/').next())
+                            == Some(term.as_str())
                     })
                 }
             };
@@ -243,12 +275,24 @@ fn block_for(id: &str, cfg: &ShellConfig) -> Option<Block> {
                 _ => "Files",
             }
             .to_string();
-            (Kind::App { app, builtin: Some(id.to_string()) }, label)
+            (
+                Kind::App {
+                    app,
+                    builtin: Some(id.to_string()),
+                },
+                label,
+            )
         }
         other => {
             let app = desktop::find(other)?;
             let label = app.name.clone();
-            (Kind::App { app: Some(app), builtin: None }, label)
+            (
+                Kind::App {
+                    app: Some(app),
+                    builtin: None,
+                },
+                label,
+            )
         }
     };
     Some(Block { kind, label })
@@ -267,8 +311,16 @@ impl App {
         if !d.enabled {
             return;
         }
-        let side: Vec<Block> = d.side.iter().filter_map(|id| block_for(id, &self.cfg)).collect();
-        let long: Vec<Block> = d.blocks.iter().filter_map(|id| block_for(id, &self.cfg)).collect();
+        let side: Vec<Block> = d
+            .side
+            .iter()
+            .filter_map(|id| block_for(id, &self.cfg))
+            .collect();
+        let long: Vec<Block> = d
+            .blocks
+            .iter()
+            .filter_map(|id| block_for(id, &self.cfg))
+            .collect();
         let menu = block_for("menu", &self.cfg).unwrap();
         let (b, m) = (d.block as i32, d.margin as i32);
         let layer = match d.layer {
@@ -321,9 +373,15 @@ impl App {
     ) {
         let n = blocks.len() as i32;
         let long = n * b + (n - 1).max(0) * GAP;
-        let size = if vertical { (b as u32, long as u32) } else { (long as u32, b as u32) };
+        let size = if vertical {
+            (b as u32, long as u32)
+        } else {
+            (long as u32, b as u32)
+        };
         let surface = self.compositor.create_surface(&self.qh);
-        let ls = self.layer_shell.create_layer_surface(&self.qh, surface, layer, Some(NAMESPACE), None);
+        let ls =
+            self.layer_shell
+                .create_layer_surface(&self.qh, surface, layer, Some(NAMESPACE), None);
         ls.set_anchor(anchor);
         ls.set_size(size.0, size.1);
         ls.set_exclusive_zone(0);
@@ -342,9 +400,19 @@ impl App {
                 *r = v
             }
         };
-        let vert_edge = if anchor.contains(Anchor::TOP) { Anchor::TOP } else { Anchor::BOTTOM };
-        let horiz_edge = if anchor.contains(Anchor::LEFT) { Anchor::LEFT } else { Anchor::RIGHT };
-        let corner = anchor.contains(vert_edge) && anchor.contains(horiz_edge) && anchor.bits().count_ones() == 2;
+        let vert_edge = if anchor.contains(Anchor::TOP) {
+            Anchor::TOP
+        } else {
+            Anchor::BOTTOM
+        };
+        let horiz_edge = if anchor.contains(Anchor::LEFT) {
+            Anchor::LEFT
+        } else {
+            Anchor::RIGHT
+        };
+        let corner = anchor.contains(vert_edge)
+            && anchor.contains(horiz_edge)
+            && anchor.bits().count_ones() == 2;
         if corner {
             if vertical {
                 // Side arm: `along` is its offset along the side edge (past the corner block).
@@ -359,7 +427,15 @@ impl App {
         }
         ls.set_margin(t, r, bo, l);
         ls.commit();
-        self.arms.push(Arm { layer: ls, blocks, vertical, reversed, size, scale: 1, configured: false });
+        self.arms.push(Arm {
+            layer: ls,
+            blocks,
+            vertical,
+            reversed,
+            size,
+            scale: 1,
+            configured: false,
+        });
     }
 
     fn tick(&mut self) {
@@ -390,7 +466,10 @@ impl App {
 
     fn running(&self, app: &Option<DesktopApp>) -> Vec<&Toplevel> {
         let Some(app) = app else { return Vec::new() };
-        self.toplevels.values().filter(|t| app.matches_app_id(&t.app_id)).collect()
+        self.toplevels
+            .values()
+            .filter(|t| app.matches_app_id(&t.app_id))
+            .collect()
     }
 
     /// Workspaces of the first group, in order.
@@ -402,14 +481,18 @@ impl App {
             .filter(|w| ids.is_none_or(|ids| ids.contains(&w.handle.id())))
             .collect();
         list.sort_by(|a, b| {
-            a.coords.cmp(&b.coords).then_with(|| natural(&a.name).cmp(&natural(&b.name)))
+            a.coords
+                .cmp(&b.coords)
+                .then_with(|| natural(&a.name).cmp(&natural(&b.name)))
         });
         list
     }
 
     fn click(&mut self, arm: usize, button: u32, pos: (f64, f64)) {
         let b = self.dock().block as i32;
-        let Some(i) = self.arms[arm].hit(b, pos.0, pos.1) else { return };
+        let Some(i) = self.arms[arm].hit(b, pos.0, pos.1) else {
+            return;
+        };
         let block = self.arms[arm].blocks[i].clone();
         match (&block.kind, button) {
             (Kind::Menu, _) => desktop::spawn("entropy-stepmenu --from-dock"),
@@ -435,7 +518,11 @@ impl App {
                     && let (Some(t), Some(seat)) = (running.first(), &self.seat)
                 {
                     // Raise it; if it already has focus, cycle to its next window.
-                    let next = running.iter().position(|t| t.activated).map(|p| (p + 1) % running.len()).unwrap_or(0);
+                    let next = running
+                        .iter()
+                        .position(|t| t.activated)
+                        .map(|p| (p + 1) % running.len())
+                        .unwrap_or(0);
                     let _ = t;
                     running[next].handle.activate(seat);
                     return;
@@ -455,7 +542,11 @@ impl App {
     fn block_origin(&self, arm: usize, i: usize) -> (i32, i32) {
         let a = &self.arms[arm];
         let b = self.dock().block as i32;
-        let slot = if a.reversed { a.blocks.len() - 1 - i } else { i } as i32;
+        let slot = if a.reversed {
+            a.blocks.len() - 1 - i
+        } else {
+            i
+        } as i32;
         let off = slot * (b + GAP);
         if a.vertical { (0, off) } else { (off, 0) }
     }
@@ -475,7 +566,11 @@ impl App {
         let (w, h) = (arm.size.0 as i32 * s, arm.size.1 as i32 * s);
         // Draw into our own buffer first: drawing needs `self`, the pool borrows it.
         let mut pixels = vec![0u8; (w * h * 4) as usize];
-        let mut cv = Canvas { buf: &mut pixels, width: w, height: h };
+        let mut cv = Canvas {
+            buf: &mut pixels,
+            width: w,
+            height: h,
+        };
         let b = self.cfg.dock.block as i32;
         let blocks = arm.blocks.clone();
         let reversed = arm.reversed;
@@ -487,7 +582,12 @@ impl App {
             let hover = self.hover == Some((ai, i));
             self.draw_block(&mut cv, block, x, y, b * s, s, hover);
         }
-        let Ok((buffer, data)) = self.pool.create_buffer(w, h, w * 4, wl_shm::Format::Argb8888) else { return };
+        let Ok((buffer, data)) = self
+            .pool
+            .create_buffer(w, h, w * 4, wl_shm::Format::Argb8888)
+        else {
+            return;
+        };
         data.copy_from_slice(&pixels);
         let surface = self.arms[ai].layer.wl_surface();
         surface.set_buffer_scale(s);
@@ -519,7 +619,16 @@ impl App {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_block(&mut self, cv: &mut Canvas, block: &Block, x: i32, y: i32, size: i32, s: i32, hover: bool) {
+    fn draw_block(
+        &mut self,
+        cv: &mut Canvas,
+        block: &Block,
+        x: i32,
+        y: i32,
+        size: i32,
+        s: i32,
+        hover: bool,
+    ) {
         let p = self.pal;
         let label_px = (12 * s) as u32;
         let corner = matches!(block.kind, Kind::Menu);
@@ -534,10 +643,13 @@ impl App {
         let inner = size - 2 * t;
         let label = |this: &mut Self, cv: &mut Canvas, text: &str, c: Rgb| {
             let fitted = this.text.fit(text, label_px, inner - 4 * s);
-            this.text.draw_centered(cv, &fitted, x, y + size - 21 * s, size, 14 * s, label_px, c);
+            this.text
+                .draw_centered(cv, &fitted, x, y + size - 21 * s, size, 14 * s, label_px, c);
         };
         match &block.kind {
-            Kind::Menu if self.draw_chosen_mark(cv, x, y, size, s) => label(self, cv, &block.label, p.muted),
+            Kind::Menu if self.draw_chosen_mark(cv, x, y, size, s) => {
+                label(self, cv, &block.label, p.muted)
+            }
             Kind::Menu => {
                 // The Origin mark (theme/brand/origin.svg): a diamond outline
                 // with a dot at its centre, drawn row by row so it stays crisp
@@ -568,12 +680,21 @@ impl App {
             Kind::Clock => {
                 let (time, date) = entropy_shell::status::clock();
                 let big = (16 * s) as u32;
-                self.text.draw_centered(cv, &time, x, y + 6 * s, size, size / 2, big, p.text);
-                let day: String = date.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
+                self.text
+                    .draw_centered(cv, &time, x, y + 6 * s, size, size / 2, big, p.text);
+                let day: String = date
+                    .split_whitespace()
+                    .take(2)
+                    .collect::<Vec<_>>()
+                    .join(" ");
                 label(self, cv, &day, p.muted);
             }
             Kind::Workspaces => {
-                let ws: Vec<(bool, bool)> = self.visible_workspaces().iter().map(|w| (w.active, w.urgent)).collect();
+                let ws: Vec<(bool, bool)> = self
+                    .visible_workspaces()
+                    .iter()
+                    .map(|w| (w.active, w.urgent))
+                    .collect();
                 let n = ws.len().max(1);
                 let cells = grid_rects(size / s, n);
                 for (k, (cx, cy, cw)) in cells.iter().enumerate() {
@@ -602,7 +723,13 @@ impl App {
                     Some(name) => match self.icons.get(&name, icon_px) {
                         Some(img) => {
                             let img = img.to_vec();
-                            cv.image(x + (size - icon_px as i32) / 2, y + 6 * s, icon_px as i32, icon_px as i32, &img);
+                            cv.image(
+                                x + (size - icon_px as i32) / 2,
+                                y + 6 * s,
+                                icon_px as i32,
+                                icon_px as i32,
+                                &img,
+                            );
                             true
                         }
                         None => false,
@@ -611,7 +738,16 @@ impl App {
                 };
                 if !drawn {
                     let initials: String = block.label.chars().take(2).collect();
-                    self.text.draw_centered(cv, &initials, x, y + 6 * s, size, icon_px as i32, (16 * s) as u32, p.text);
+                    self.text.draw_centered(
+                        cv,
+                        &initials,
+                        x,
+                        y + 6 * s,
+                        size,
+                        icon_px as i32,
+                        (16 * s) as u32,
+                        p.text,
+                    );
                 }
                 label(self, cv, &block.label, p.muted);
                 let n = self.running(app).len().min(3) as i32;
@@ -620,7 +756,13 @@ impl App {
                     let (d, gap) = (4 * s, 3 * s);
                     let total = n * d + (n - 1) * gap;
                     for k in 0..n {
-                        cv.fill(x + (size - total) / 2 + k * (d + gap), y + size - t - d - s, d, d, p.accent);
+                        cv.fill(
+                            x + (size - total) / 2 + k * (d + gap),
+                            y + size - t - d - s,
+                            d,
+                            d,
+                            p.accent,
+                        );
                     }
                 }
             }
@@ -648,7 +790,9 @@ fn grid_rects(b: i32, n: usize) -> Vec<(i32, i32, i32)> {
 }
 
 fn grid_cell(b: i32, n: usize, x: i32, y: i32) -> Option<usize> {
-    grid_rects(b, n.max(1)).iter().position(|(cx, cy, c)| x >= *cx - 1 && x <= cx + c && y >= *cy - 1 && y <= cy + c)
+    grid_rects(b, n.max(1))
+        .iter()
+        .position(|(cx, cy, c)| x >= *cx - 1 && x <= cx + c && y >= *cy - 1 && y <= cy + c)
 }
 
 /// Sort key that puts "2" before "10".
@@ -661,20 +805,47 @@ fn natural(s: &str) -> (u64, String) {
 struct TlData;
 
 impl Dispatch2<ZwlrForeignToplevelManagerV1, App> for TlData {
-    fn event(&self, app: &mut App, _: &ZwlrForeignToplevelManagerV1, event: zwlr_foreign_toplevel_manager_v1::Event, _: &Connection, _: &QueueHandle<App>) {
+    fn event(
+        &self,
+        app: &mut App,
+        _: &ZwlrForeignToplevelManagerV1,
+        event: zwlr_foreign_toplevel_manager_v1::Event,
+        _: &Connection,
+        _: &QueueHandle<App>,
+    ) {
         if let zwlr_foreign_toplevel_manager_v1::Event::Toplevel { toplevel } = event {
-            app.toplevels.insert(toplevel.id(), Toplevel { handle: toplevel, app_id: String::new(), activated: false });
+            app.toplevels.insert(
+                toplevel.id(),
+                Toplevel {
+                    handle: toplevel,
+                    app_id: String::new(),
+                    activated: false,
+                },
+            );
         }
     }
 
-    fn event_created_child(opcode: u16, qh: &QueueHandle<App>) -> std::sync::Arc<dyn wayland_client::backend::ObjectData> {
-        assert_eq!(opcode, zwlr_foreign_toplevel_manager_v1::EVT_TOPLEVEL_OPCODE);
+    fn event_created_child(
+        opcode: u16,
+        qh: &QueueHandle<App>,
+    ) -> std::sync::Arc<dyn wayland_client::backend::ObjectData> {
+        assert_eq!(
+            opcode,
+            zwlr_foreign_toplevel_manager_v1::EVT_TOPLEVEL_OPCODE
+        );
         qh.make_data::<ZwlrForeignToplevelHandleV1, _>(TlData)
     }
 }
 
 impl Dispatch2<ZwlrForeignToplevelHandleV1, App> for TlData {
-    fn event(&self, app: &mut App, handle: &ZwlrForeignToplevelHandleV1, event: zwlr_foreign_toplevel_handle_v1::Event, _: &Connection, _: &QueueHandle<App>) {
+    fn event(
+        &self,
+        app: &mut App,
+        handle: &ZwlrForeignToplevelHandleV1,
+        event: zwlr_foreign_toplevel_handle_v1::Event,
+        _: &Connection,
+        _: &QueueHandle<App>,
+    ) {
         use zwlr_foreign_toplevel_handle_v1::Event;
         let id = handle.id();
         match event {
@@ -684,9 +855,10 @@ impl Dispatch2<ZwlrForeignToplevelHandleV1, App> for TlData {
                 }
             }
             Event::State { state } => {
-                let activated = state
-                    .chunks_exact(4)
-                    .any(|c| u32::from_ne_bytes([c[0], c[1], c[2], c[3]]) == zwlr_foreign_toplevel_handle_v1::State::Activated as u32);
+                let activated = state.chunks_exact(4).any(|c| {
+                    u32::from_ne_bytes([c[0], c[1], c[2], c[3]])
+                        == zwlr_foreign_toplevel_handle_v1::State::Activated as u32
+                });
                 if let Some(t) = app.toplevels.get_mut(&id) {
                     t.activated = activated;
                 }
@@ -708,10 +880,19 @@ impl Dispatch2<ZwlrForeignToplevelHandleV1, App> for TlData {
 struct WsData;
 
 impl Dispatch2<ExtWorkspaceManagerV1, App> for WsData {
-    fn event(&self, app: &mut App, _: &ExtWorkspaceManagerV1, event: ext_workspace_manager_v1::Event, _: &Connection, _: &QueueHandle<App>) {
+    fn event(
+        &self,
+        app: &mut App,
+        _: &ExtWorkspaceManagerV1,
+        event: ext_workspace_manager_v1::Event,
+        _: &Connection,
+        _: &QueueHandle<App>,
+    ) {
         use ext_workspace_manager_v1::Event;
         match event {
-            Event::WorkspaceGroup { workspace_group } => app.groups.push((workspace_group, Vec::new())),
+            Event::WorkspaceGroup { workspace_group } => {
+                app.groups.push((workspace_group, Vec::new()))
+            }
             Event::Workspace { workspace } => app.workspaces.push(Workspace {
                 handle: workspace,
                 name: String::new(),
@@ -725,19 +906,35 @@ impl Dispatch2<ExtWorkspaceManagerV1, App> for WsData {
         }
     }
 
-    fn event_created_child(opcode: u16, qh: &QueueHandle<App>) -> std::sync::Arc<dyn wayland_client::backend::ObjectData> {
+    fn event_created_child(
+        opcode: u16,
+        qh: &QueueHandle<App>,
+    ) -> std::sync::Arc<dyn wayland_client::backend::ObjectData> {
         match opcode {
-            ext_workspace_manager_v1::EVT_WORKSPACE_GROUP_OPCODE => qh.make_data::<ExtWorkspaceGroupHandleV1, _>(WsData),
-            ext_workspace_manager_v1::EVT_WORKSPACE_OPCODE => qh.make_data::<ExtWorkspaceHandleV1, _>(WsData),
+            ext_workspace_manager_v1::EVT_WORKSPACE_GROUP_OPCODE => {
+                qh.make_data::<ExtWorkspaceGroupHandleV1, _>(WsData)
+            }
+            ext_workspace_manager_v1::EVT_WORKSPACE_OPCODE => {
+                qh.make_data::<ExtWorkspaceHandleV1, _>(WsData)
+            }
             _ => panic!("ext-workspace: unexpected child opcode {opcode}"),
         }
     }
 }
 
 impl Dispatch2<ExtWorkspaceGroupHandleV1, App> for WsData {
-    fn event(&self, app: &mut App, group: &ExtWorkspaceGroupHandleV1, event: ext_workspace_group_handle_v1::Event, _: &Connection, _: &QueueHandle<App>) {
+    fn event(
+        &self,
+        app: &mut App,
+        group: &ExtWorkspaceGroupHandleV1,
+        event: ext_workspace_group_handle_v1::Event,
+        _: &Connection,
+        _: &QueueHandle<App>,
+    ) {
         use ext_workspace_group_handle_v1::Event;
-        let Some(g) = app.groups.iter_mut().find(|g| &g.0 == group) else { return };
+        let Some(g) = app.groups.iter_mut().find(|g| &g.0 == group) else {
+            return;
+        };
         match event {
             Event::WorkspaceEnter { workspace } => g.1.push(workspace.id()),
             Event::WorkspaceLeave { workspace } => g.1.retain(|w| *w != workspace.id()),
@@ -751,13 +948,25 @@ impl Dispatch2<ExtWorkspaceGroupHandleV1, App> for WsData {
 }
 
 impl Dispatch2<ExtWorkspaceHandleV1, App> for WsData {
-    fn event(&self, app: &mut App, handle: &ExtWorkspaceHandleV1, event: ext_workspace_handle_v1::Event, _: &Connection, _: &QueueHandle<App>) {
+    fn event(
+        &self,
+        app: &mut App,
+        handle: &ExtWorkspaceHandleV1,
+        event: ext_workspace_handle_v1::Event,
+        _: &Connection,
+        _: &QueueHandle<App>,
+    ) {
         use ext_workspace_handle_v1::Event;
-        let Some(w) = app.workspaces.iter_mut().find(|w| &w.handle == handle) else { return };
+        let Some(w) = app.workspaces.iter_mut().find(|w| &w.handle == handle) else {
+            return;
+        };
         match event {
             Event::Name { name } => w.name = name,
             Event::Coordinates { coordinates } => {
-                w.coords = coordinates.chunks_exact(4).map(|c| u32::from_ne_bytes([c[0], c[1], c[2], c[3]])).collect()
+                w.coords = coordinates
+                    .chunks_exact(4)
+                    .map(|c| u32::from_ne_bytes([c[0], c[1], c[2], c[3]]))
+                    .collect()
             }
             Event::State { state } => {
                 let bits = match state {
@@ -779,16 +988,47 @@ impl Dispatch2<ExtWorkspaceHandleV1, App> for WsData {
 // --- sctk handlers -----------------------------------------------------------
 
 impl CompositorHandler for App {
-    fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: &wl_surface::WlSurface, factor: i32) {
-        if let Some(i) = self.arms.iter().position(|a| a.layer.wl_surface() == surface) {
+    fn scale_factor_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        surface: &wl_surface::WlSurface,
+        factor: i32,
+    ) {
+        if let Some(i) = self
+            .arms
+            .iter()
+            .position(|a| a.layer.wl_surface() == surface)
+        {
             self.arms[i].scale = factor.max(1);
             self.draw(i);
         }
     }
-    fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: wl_output::Transform) {}
+    fn transform_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: wl_output::Transform,
+    ) {
+    }
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
-    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
-    fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
+    fn surface_enter(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: &wl_output::WlOutput,
+    ) {
+    }
+    fn surface_leave(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: &wl_output::WlOutput,
+    ) {
+    }
 }
 
 impl OutputHandler for App {
@@ -817,8 +1057,17 @@ impl LayerShellHandler for App {
         }
     }
 
-    fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface, cfg: LayerSurfaceConfigure, _: u32) {
-        let Some(i) = self.arms.iter().position(|a| &a.layer == layer) else { return };
+    fn configure(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        layer: &LayerSurface,
+        cfg: LayerSurfaceConfigure,
+        _: u32,
+    ) {
+        let Some(i) = self.arms.iter().position(|a| &a.layer == layer) else {
+            return;
+        };
         let a = &mut self.arms[i];
         if cfg.new_size.0 > 0 && cfg.new_size.1 > 0 {
             a.size = cfg.new_size;
@@ -836,13 +1085,25 @@ impl SeatHandler for App {
     fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, seat: wl_seat::WlSeat) {
         self.seat.get_or_insert(seat);
     }
-    fn new_capability(&mut self, _: &Connection, qh: &QueueHandle<Self>, seat: wl_seat::WlSeat, cap: Capability) {
+    fn new_capability(
+        &mut self,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+        seat: wl_seat::WlSeat,
+        cap: Capability,
+    ) {
         self.seat.get_or_insert(seat.clone());
         if cap == Capability::Pointer && self.pointer.is_none() {
             self.pointer = self.seat_state.get_pointer(qh, &seat).ok();
         }
     }
-    fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat, cap: Capability) {
+    fn remove_capability(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: wl_seat::WlSeat,
+        cap: Capability,
+    ) {
         if cap == Capability::Pointer
             && let Some(p) = self.pointer.take()
         {
@@ -853,13 +1114,27 @@ impl SeatHandler for App {
 }
 
 impl PointerHandler for App {
-    fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_pointer::WlPointer, events: &[PointerEvent]) {
+    fn pointer_frame(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_pointer::WlPointer,
+        events: &[PointerEvent],
+    ) {
         for e in events {
-            let Some(ai) = self.arms.iter().position(|a| a.layer.wl_surface() == &e.surface) else { continue };
+            let Some(ai) = self
+                .arms
+                .iter()
+                .position(|a| a.layer.wl_surface() == &e.surface)
+            else {
+                continue;
+            };
             let b = self.dock().block as i32;
             match e.kind {
                 PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
-                    let h = self.arms[ai].hit(b, e.position.0, e.position.1).map(|i| (ai, i));
+                    let h = self.arms[ai]
+                        .hit(b, e.position.0, e.position.1)
+                        .map(|i| (ai, i));
                     if h != self.hover {
                         let old = self.hover.map(|h| h.0);
                         self.hover = h;

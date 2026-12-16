@@ -34,7 +34,7 @@ rustPlatform.buildRustPackage {
   cargoRoot = "apps/shell";
   buildAndTestSubdir = "apps/shell";
 
-  cargoHash = "sha256-fx/0nM4WoO7KyWGAFITrhsM5wmFD72kyoluYjaEhae8=";
+  cargoHash = "sha256-2RB43rGHeDqMCzrAUzbBI8CWxcY2v1GmN7D8Xi+zsTM=";
 
   env.ENTROPY_SHELL_FONT = "${terminus_font_ttf}/share/fonts/truetype/TerminusTTF.ttf";
 

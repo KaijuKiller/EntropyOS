@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct ShellConfig {
     pub menu: MenuConfig,
@@ -18,21 +18,8 @@ pub struct ShellConfig {
     pub apps: Apps,
     pub desktop: DesktopConfig,
     pub keyboard: KeyboardConfig,
-}
-
-impl Default for ShellConfig {
-    fn default() -> Self {
-        Self {
-            menu: MenuConfig::default(),
-            favorites: Favorites::default(),
-            dock: DockConfig::default(),
-            workspaces: Workspaces::default(),
-            appearance: Appearance::default(),
-            apps: Apps::default(),
-            desktop: DesktopConfig::default(),
-            keyboard: KeyboardConfig::default(),
-        }
-    }
+    pub power: PowerConfig,
+    pub night: NightLight,
 }
 
 /// The main step menu, top to bottom. Each entry is one of the built-in
@@ -53,9 +40,17 @@ pub struct MenuConfig {
 impl Default for MenuConfig {
     fn default() -> Self {
         Self {
-            items: ["favorites", "applications", "terminal", "browser", "files", "settings", "session"]
-                .map(String::from)
-                .to_vec(),
+            items: [
+                "favorites",
+                "applications",
+                "terminal",
+                "browser",
+                "files",
+                "settings",
+                "session",
+            ]
+            .map(String::from)
+            .to_vec(),
             settings: SETTINGS_PAGES.iter().map(|p| p.0.to_string()).collect(),
             status: true,
             right_click: true,
@@ -74,6 +69,113 @@ pub struct KeyboardConfig {
     pub button: bool,
 }
 
+/// Idle and sleep (Settings › Power); entropy-idle turns these into swayidle
+/// timeouts. Minutes; 0 means never.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct PowerConfig {
+    pub screen_off: u32,
+    /// Lock this many minutes after going idle.
+    pub lock: u32,
+    pub lock_before_sleep: bool,
+    pub sleep_battery: u32,
+    pub sleep_plugged: u32,
+}
+
+impl Default for PowerConfig {
+    fn default() -> Self {
+        Self {
+            screen_off: 10,
+            lock: 10,
+            lock_before_sleep: true,
+            sleep_battery: 30,
+            sleep_plugged: 0,
+        }
+    }
+}
+
+impl PowerConfig {
+    /// swayidle's arguments, for `entropy-settings --idle-args`. Each is
+    /// shell-quoted, so the service can `eval` them.
+    pub fn swayidle_args(&self) -> String {
+        let mut out = Vec::new();
+        if self.lock > 0 {
+            out.push(format!("timeout {} 'swaylock -f'", self.lock * 60));
+        }
+        if self.screen_off > 0 {
+            out.push(format!(
+                "timeout {} 'wlopm --off \"*\"' resume 'wlopm --on \"*\"'",
+                self.screen_off * 60
+            ));
+        }
+        // Sleep only on battery, or only when plugged in, as chosen.
+        let on_ac = "grep -qx 1 /sys/class/power_supply/*/online 2>/dev/null";
+        match (self.sleep_battery, self.sleep_plugged) {
+            (0, 0) => {}
+            (b, p) if b == p => out.push(format!("timeout {} 'systemctl suspend'", b * 60)),
+            (b, p) => {
+                if b > 0 {
+                    out.push(format!("timeout {} '{on_ac} || systemctl suspend'", b * 60));
+                }
+                if p > 0 {
+                    out.push(format!("timeout {} '{on_ac} && systemctl suspend'", p * 60));
+                }
+            }
+        }
+        if self.lock_before_sleep {
+            out.push("before-sleep 'swaylock -f'".into());
+        }
+        out.join(" ")
+    }
+}
+
+/// Warmer colours in the evening (Settings › Displays), through wlsunset.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct NightLight {
+    pub enabled: bool,
+    /// "HH:MM"
+    pub from: String,
+    pub until: String,
+    /// Kelvin at night.
+    pub warmth: u32,
+}
+
+impl Default for NightLight {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            from: "20:00".into(),
+            until: "07:00".into(),
+            warmth: 4000,
+        }
+    }
+}
+
+impl NightLight {
+    /// wlsunset's arguments, or None when night light is off.
+    pub fn wlsunset_args(&self) -> Option<Vec<String>> {
+        let ok = |t: &str| {
+            t.len() == 5
+                && t.as_bytes()[2] == b':'
+                && t.chars().filter(|c| c.is_ascii_digit()).count() == 4
+        };
+        if !self.enabled || !ok(&self.from) || !ok(&self.until) {
+            return None;
+        }
+        Some(vec![
+            "-s".into(),
+            self.from.clone(),
+            "-S".into(),
+            self.until.clone(),
+            "-t".into(),
+            self.warmth.clamp(1900, 6000).to_string(),
+            "-T".into(),
+            "6500".into(),
+        ])
+    }
+}
+
 /// The desktop background (entropy-desktop).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -89,7 +191,11 @@ pub struct DesktopConfig {
 
 impl Default for DesktopConfig {
     fn default() -> Self {
-        Self { wallpaper: String::new(), fit: Fit::default(), motion: true }
+        Self {
+            wallpaper: String::new(),
+            fit: Fit::default(),
+            motion: true,
+        }
     }
 }
 
@@ -147,8 +253,13 @@ pub const WALLPAPER_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "svg"]
 /// under each of $XDG_DATA_DIRS.
 pub fn wallpaper_dirs() -> Vec<PathBuf> {
     let h = home();
-    let mut dirs = vec![h.join("Pictures/Wallpapers"), h.join("Pictures"), h.join(".local/share/backgrounds")];
-    let data = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
+    let mut dirs = vec![
+        h.join("Pictures/Wallpapers"),
+        h.join("Pictures"),
+        h.join(".local/share/backgrounds"),
+    ];
+    let data =
+        std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
     for d in data.split(':').filter(|d| !d.is_empty()) {
         dirs.push(PathBuf::from(d).join("backgrounds"));
         dirs.push(PathBuf::from(d).join("wallpapers"));
@@ -164,12 +275,18 @@ pub fn find_wallpapers() -> Vec<PathBuf> {
             .is_some_and(|e| WALLPAPER_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
     }
     fn scan(dir: &std::path::Path, depth: u32, out: &mut Vec<PathBuf>) {
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
         let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
         entries.sort();
         for p in entries {
             if p.is_dir() {
-                if depth > 0 && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')) {
+                if depth > 0
+                    && !p
+                        .file_name()
+                        .is_some_and(|n| n.to_string_lossy().starts_with('.'))
+                {
                     scan(&p, depth - 1, out);
                 }
             } else if is_image(&p) {
@@ -187,7 +304,9 @@ pub fn find_wallpapers() -> Vec<PathBuf> {
 }
 
 fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// Built-in main-menu steps: (id, label).
@@ -211,14 +330,14 @@ pub const SETTINGS_PAGES: &[(&str, &str, bool)] = &[
     ("menu", "Step menu", true),
     ("workspaces", "Workspaces", true),
     ("default-apps", "Default apps", true),
-    ("display", "Displays", false),
-    ("sound", "Sound", false),
-    ("network", "Network", false),
-    ("bluetooth", "Bluetooth", false),
+    ("display", "Displays", true),
+    ("sound", "Sound", true),
+    ("network", "Network", true),
+    ("bluetooth", "Bluetooth", true),
     ("keyboard", "Keyboard & mouse", true),
-    ("power", "Power", false),
-    ("updates", "Backups & updates", false),
-    ("users", "Users", false),
+    ("power", "Power", true),
+    ("updates", "Backups & updates", true),
+    ("users", "Users", true),
     ("about", "About", true),
 ];
 
@@ -259,7 +378,10 @@ impl Placement {
     ];
 
     pub fn is_corner(self) -> bool {
-        matches!(self, Self::TopLeft | Self::TopRight | Self::BottomLeft | Self::BottomRight)
+        matches!(
+            self,
+            Self::TopLeft | Self::TopRight | Self::BottomLeft | Self::BottomRight
+        )
     }
 
     pub fn label(self) -> &'static str {
@@ -334,7 +456,9 @@ pub struct Workspaces {
 
 impl Default for Workspaces {
     fn default() -> Self {
-        Self { names: (1..=9).map(|n| n.to_string()).collect() }
+        Self {
+            names: (1..=9).map(|n| n.to_string()).collect(),
+        }
     }
 }
 
@@ -355,7 +479,12 @@ pub struct Appearance {
 
 impl Default for Appearance {
     fn default() -> Self {
-        Self { theme: "entropy".into(), bright: false, apply_to: Vec::new(), mark: OFFICIAL_MARK.into() }
+        Self {
+            theme: "entropy".into(),
+            bright: false,
+            apply_to: Vec::new(),
+            mark: OFFICIAL_MARK.into(),
+        }
     }
 }
 
@@ -386,7 +515,8 @@ pub fn mark_path(id: &str) -> Option<PathBuf> {
     if !MARKS.iter().any(|(m, _)| *m == id) {
         return None;
     }
-    let sys = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
+    let sys =
+        std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
     std::iter::once(home().join(".local/share"))
         .chain(sys.split(':').filter(|d| !d.is_empty()).map(PathBuf::from))
         .map(|d| d.join("entropy/marks").join(format!("{id}.svg")))
@@ -394,8 +524,14 @@ pub fn mark_path(id: &str) -> Option<PathBuf> {
 }
 
 /// Apps known to read the desktop palette (style guide, section 5).
-pub const THEMEABLE_APPS: &[&str] =
-    &["chat_killer", "text_killer", "app_killer", "play_killer", "video_killer", "entropy-settings"];
+pub const THEMEABLE_APPS: &[&str] = &[
+    "chat_killer",
+    "text_killer",
+    "app_killer",
+    "play_killer",
+    "video_killer",
+    "entropy-settings",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -406,7 +542,9 @@ pub struct Apps {
 
 impl Default for Apps {
     fn default() -> Self {
-        Self { terminal: "alacritty".into() }
+        Self {
+            terminal: "alacritty".into(),
+        }
     }
 }
 
@@ -414,7 +552,9 @@ pub fn config_dir() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| "/".into())).join(".config"))
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| "/".into())).join(".config")
+        })
         .join("entropy")
 }
 
@@ -454,8 +594,14 @@ impl ShellConfig {
             toml::to_string_pretty(self)?
         );
         write_atomic(&dir.join("shell.toml"), &text)?;
-        write_atomic(&dir.join("workspaces"), &(self.workspaces.names.join("\n") + "\n"))?;
-        write_atomic(&dir.join("themed-apps"), &(self.appearance.apply_to.join("\n") + "\n"))?;
+        write_atomic(
+            &dir.join("workspaces"),
+            &(self.workspaces.names.join("\n") + "\n"),
+        )?;
+        write_atomic(
+            &dir.join("themed-apps"),
+            &(self.appearance.apply_to.join("\n") + "\n"),
+        )?;
         Ok(())
     }
 
@@ -472,7 +618,11 @@ impl ShellConfig {
     }
 
     pub fn in_dock(&self, id: &str) -> bool {
-        self.dock.blocks.iter().chain(&self.dock.side).any(|b| b == id)
+        self.dock
+            .blocks
+            .iter()
+            .chain(&self.dock.side)
+            .any(|b| b == id)
     }
 
     pub fn toggle_menu_item(&mut self, id: &str) {
@@ -480,7 +630,12 @@ impl ShellConfig {
             self.menu.items.retain(|b| b != id);
         } else {
             // Above Session, which stays last.
-            let at = self.menu.items.iter().position(|b| b == "session").unwrap_or(self.menu.items.len());
+            let at = self
+                .menu
+                .items
+                .iter()
+                .position(|b| b == "session")
+                .unwrap_or(self.menu.items.len());
             self.menu.items.insert(at, id.to_string());
         }
     }

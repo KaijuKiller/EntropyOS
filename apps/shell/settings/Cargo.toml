@@ -10,3 +10,6 @@ entropy-shell.workspace = true
 anyhow.workspace = true
 ratatui = "0.30"
 crossterm = "0.29"
+serde.workspace = true
+serde_json = "1"
+toml.workspace = true

@@ -64,6 +64,13 @@
         nixpkgs.overlays = [ self.overlays.default ];
       };
 
+      # An installed system's /etc/nixos:  nix flake init -t <this flake>#system
+      templates.system = {
+        path = ./templates/system;
+        description = "An installed Entropy_OS system, with entropy.json for the choices made in Settings";
+      };
+      templates.default = self.templates.system;
+
       nixosConfigurations = {
         live = liveSystem [ ];
         live-gaming = liveSystem [ { entropy.profiles.gaming.enable = true; } ];

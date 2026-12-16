@@ -82,9 +82,26 @@ impl Live {
                 (d, wp.compose_on(d, d, w, h, Fit::Fill, bg))
             }
         };
-        let src = bytes.chunks_exact(4).map(|p| u32::from_le_bytes([p[0], p[1], p[2], p[3]])).collect();
-        let shade = if motion == Motion::Spiral { vignette(w, h) } else { Vec::new() };
-        Self { motion, w, h, src, side, scale, centre, shade, bg }
+        let src = bytes
+            .chunks_exact(4)
+            .map(|p| u32::from_le_bytes([p[0], p[1], p[2], p[3]]))
+            .collect();
+        let shade = if motion == Motion::Spiral {
+            vignette(w, h)
+        } else {
+            Vec::new()
+        };
+        Self {
+            motion,
+            w,
+            h,
+            src,
+            side,
+            scale,
+            centre,
+            shade,
+            bg,
+        }
     }
 
     pub fn size(&self) -> (u32, u32) {
@@ -215,12 +232,19 @@ impl Live {
             let k = 1.0 + 6.0 * ease_out(p);
             let (half, edge) = (9.0 * s * k, 2.0 * s * k);
             let a = 0.9 * (1.0 - ease_out(p));
-            self.each_in(dx - half, dy - half, dx + half, dy + half, out, |x, y, o| {
-                let inner = (x - dx).abs().max((y - dy).abs()) <= half - edge;
-                if !inner {
-                    blend(o, Rgb(255, 78, 78), (a * 255.0) as u32);
-                }
-            });
+            self.each_in(
+                dx - half,
+                dy - half,
+                dx + half,
+                dy + half,
+                out,
+                |x, y, o| {
+                    let inner = (x - dx).abs().max((y - dy).abs()) <= half - edge;
+                    if !inner {
+                        blend(o, Rgb(255, 78, 78), (a * 255.0) as u32);
+                    }
+                },
+            );
         }
         // The dot itself dims to 0.45 and back.
         let a = 1.0 - 0.55 * ease_in_out(tri(t / 2.4));
@@ -238,7 +262,15 @@ impl Live {
 
     /// Calls `f(x, y, pixel)` for each pixel centre in the given box, clipped
     /// to the screen.
-    fn each_in(&self, x0: f64, y0: f64, x1: f64, y1: f64, out: &mut [u8], mut f: impl FnMut(f64, f64, &mut [u8])) {
+    fn each_in(
+        &self,
+        x0: f64,
+        y0: f64,
+        x1: f64,
+        y1: f64,
+        out: &mut [u8],
+        mut f: impl FnMut(f64, f64, &mut [u8]),
+    ) {
         let clamp = |v: f64, hi: u32| v.floor().clamp(0.0, hi as f64) as u32;
         let (xa, xb) = (clamp(x0, self.w), clamp(x1 + 1.0, self.w));
         let (ya, yb) = (clamp(y0, self.h), clamp(y1 + 1.0, self.h));
@@ -308,7 +340,9 @@ fn ease_out(t: f64) -> f64 {
 /// Whether the machine is running on battery: there is a battery and no
 /// mains supply is online.
 pub fn on_battery() -> bool {
-    let Ok(dir) = std::fs::read_dir("/sys/class/power_supply") else { return false };
+    let Ok(dir) = std::fs::read_dir("/sys/class/power_supply") else {
+        return false;
+    };
     let (mut battery, mut mains) = (false, false);
     for e in dir.flatten() {
         let read = |f: &str| std::fs::read_to_string(e.path().join(f)).unwrap_or_default();
@@ -324,10 +358,16 @@ pub fn on_battery() -> bool {
 /// Whether the screen is locked: a swaylock of ours is running.
 pub fn locked() -> bool {
     use std::os::unix::fs::MetadataExt;
-    let uid = std::fs::metadata("/proc/self").map(|m| m.uid()).unwrap_or(u32::MAX);
-    let Ok(dir) = std::fs::read_dir("/proc") else { return false };
+    let uid = std::fs::metadata("/proc/self")
+        .map(|m| m.uid())
+        .unwrap_or(u32::MAX);
+    let Ok(dir) = std::fs::read_dir("/proc") else {
+        return false;
+    };
     dir.flatten().any(|e| {
-        e.file_name().to_str().is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
+        e.file_name()
+            .to_str()
+            .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
             && e.metadata().is_ok_and(|m| m.uid() == uid)
             && std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| c.trim() == "swaylock")
     })
@@ -341,8 +381,14 @@ mod tests {
     fn reads_the_declared_motion() {
         let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" data-entropy-motion="descent" width="1"><rect/></svg>"#;
         assert_eq!(Motion::declared(svg), Some(Motion::Descent));
-        assert_eq!(Motion::declared(br#"<svg width="1"><g data-entropy-motion="spiral"/></svg>"#), None);
-        assert_eq!(Motion::declared(br#"<svg data-entropy-motion="wobble">"#), None);
+        assert_eq!(
+            Motion::declared(br#"<svg width="1"><g data-entropy-motion="spiral"/></svg>"#),
+            None
+        );
+        assert_eq!(
+            Motion::declared(br#"<svg data-entropy-motion="wobble">"#),
+            None
+        );
     }
 
     #[test]
@@ -369,7 +415,9 @@ mod frames {
     #[test]
     #[ignore]
     fn frames() {
-        let out = std::path::PathBuf::from(std::env::var("ENTROPY_LIVE_OUT").expect("set ENTROPY_LIVE_OUT"));
+        let out = std::path::PathBuf::from(
+            std::env::var("ENTROPY_LIVE_OUT").expect("set ENTROPY_LIVE_OUT"),
+        );
         std::fs::create_dir_all(&out).unwrap();
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../theme/wallpapers");
         let (w, h) = (1920, 1080);
@@ -389,7 +437,10 @@ mod frames {
             for n in 0..30 {
                 live.draw(n as f64 / 30.0, &mut buf);
             }
-            eprintln!("{name}: {:.1} ms a frame", start.elapsed().as_secs_f64() * 1000.0 / 30.0);
+            eprintln!(
+                "{name}: {:.1} ms a frame",
+                start.elapsed().as_secs_f64() * 1000.0 / 30.0
+            );
         }
     }
 }
@@ -411,13 +462,22 @@ mod sequence {
     fn sequence() {
         let spec = std::env::var("ENTROPY_LIVE_SEQ").expect("set ENTROPY_LIVE_SEQ");
         let a: Vec<&str> = spec.split_whitespace().collect();
-        let [svg, out, w, h, fps, secs, speed] = a[..] else { panic!("ENTROPY_LIVE_SEQ needs 7 fields") };
-        let (w, h, fps): (u32, u32, f64) = (w.parse().unwrap(), h.parse().unwrap(), fps.parse().unwrap());
+        let [svg, out, w, h, fps, secs, speed] = a[..] else {
+            panic!("ENTROPY_LIVE_SEQ needs 7 fields")
+        };
+        let (w, h, fps): (u32, u32, f64) =
+            (w.parse().unwrap(), h.parse().unwrap(), fps.parse().unwrap());
         let (secs, speed): (f64, f64) = (secs.parse().unwrap(), speed.parse().unwrap());
         let out = std::path::PathBuf::from(out);
         std::fs::create_dir_all(&out).unwrap();
         let wp = Wallpaper::load(std::path::Path::new(svg)).unwrap();
-        let live = Live::new(&wp, wp.motion.expect("not a live wallpaper"), w, h, Rgb(0, 0, 0));
+        let live = Live::new(
+            &wp,
+            wp.motion.expect("not a live wallpaper"),
+            w,
+            h,
+            Rgb(0, 0, 0),
+        );
         let mut buf = vec![0u8; (w * h * 4) as usize];
         let n = (secs * fps).round() as usize;
         for i in 0..n {

@@ -25,6 +25,8 @@ let
     "--greeting 'E N T R O P Y _ O S'"
     "--remember --remember-user-session"
     "--asterisks"
+    # Settings › Users › Show the user list (entropy.system.settings.userMenu).
+    (lib.optionalString (config.entropy.system.settings.userMenu or false) "--user-menu")
     "--sessions ${e.session}/share/wayland-sessions"
     "--window-padding 2 --container-padding 2 --width 60"
     "--theme 'border=red;title=lightred;greet=lightred;prompt=red;input=white;text=gray;time=red;action=red;button=lightred;container=black'"

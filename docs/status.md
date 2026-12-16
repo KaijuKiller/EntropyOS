@@ -66,6 +66,18 @@ how things should look is [style-guide.md](style-guide.md).
 ### Settings (`entropy-settings`)
 - [x] Appearance: theme, Bright switch, apps that follow it, wallpaper, fit, motion, mark
 - [x] Dock, Step menu, Workspaces, Default apps, Keyboard, About
+- [x] Displays (arrangement, mode, scale, rotation, position, keep-or-go-back
+      after 15 s, night light), Sound, Network (Wi-Fi, wired, WireGuard)
+- [x] Bluetooth: off and not installed by default; the page says so and
+      installs it after the admin password (pairing, trust, remove)
+- [x] Power (battery, mode, screen/lock/sleep times, lid and power button),
+      Users (add, remove, admin, autologin, user list at login)
+- [x] Backups & updates: update now, system versions, remove old versions
+- [x] `/etc/nixos/entropy.json` for whole-computer choices, read by the
+      installed flake (`templates/system`); `entropy-system` helper via pkexec
+- [ ] Left for later: backups with btrbk (needs the installer's btrfs layout),
+      daily update check and channel (needs the release pipeline), user
+      pictures, guest session
 
 ## In progress
 
@@ -77,8 +89,6 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Next up
 
-- [ ] Settings pages: Displays, Sound, Network, Bluetooth, Power,
-      Backups & updates, Users
 - [ ] Tear-off menus (step menu columns that stay open)
 - [ ] Workspaces: per-monitor, layouts, per-workspace wallpaper, niri names
 - [ ] System monitor (first new app; see the software checklist)

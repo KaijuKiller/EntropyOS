@@ -88,6 +88,10 @@ in
       swaylock
       wl-clipboard
       xdg-utils
+      # Settings › Displays (layout, screen off, night light).
+      wlr-randr
+      wlopm
+      wlsunset
     ];
 
     environment.sessionVariables = {
@@ -164,13 +168,33 @@ in
         '';
       };
 
+      # Lock, screen off and sleep after the times set in Settings › Power
+      # (entropy-settings --idle-args; ^S there restarts this).
       entropy-idle = sessionService {
-        description = "Entropy_OS idle handling (lock after 10 minutes and before sleep)";
-        serviceConfig.ExecStart = lib.concatStringsSep " " [
-          "${lib.getExe pkgs.swayidle} -w"
-          "timeout 600 '${lib.getExe pkgs.swaylock} -f'"
-          "before-sleep '${lib.getExe pkgs.swaylock} -f'"
-        ];
+        description = "Entropy_OS idle handling (lock, screen off, sleep)";
+        path = userPath ++ [ pkgs.swayidle pkgs.swaylock pkgs.wlopm ];
+        script = ''
+          args=$(${lib.getExe' e.shell "entropy-settings"} --idle-args)
+          eval "exec swayidle -w $args"
+        '';
+      };
+
+      # Settings › Displays › Night light; exits at once when it's off.
+      entropy-night-light = sessionService {
+        description = "Entropy_OS night light (wlsunset)";
+        path = [ pkgs.wlsunset ];
+        serviceConfig.ExecStart = "${lib.getExe' e.shell "entropy-settings"} --night-light";
+      };
+
+      # The display layout kept in Settings › Displays, at each login.
+      entropy-displays = sessionService {
+        description = "Entropy_OS display layout";
+        path = [ pkgs.wlr-randr ];
+        serviceConfig = {
+          Type = "oneshot";
+          Restart = lib.mkForce "no";
+          ExecStart = "${lib.getExe' e.shell "entropy-settings"} --apply-displays";
+        };
       };
 
       entropy-polkit = sessionService {

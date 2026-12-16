@@ -25,7 +25,8 @@ impl Canvas<'_> {
         } else {
             // Premultiplied "over".
             let a = alpha as u32;
-            let over = |dst: u8, src: u8| (src as u32 * a / 255 + dst as u32 * (255 - a) / 255) as u8;
+            let over =
+                |dst: u8, src: u8| (src as u32 * a / 255 + dst as u32 * (255 - a) / 255) as u8;
             px[0] = over(px[0], c.2);
             px[1] = over(px[1], c.1);
             px[2] = over(px[2], c.0);
@@ -105,7 +106,10 @@ impl Text {
     pub fn new(bytes: &[u8]) -> anyhow::Result<Self> {
         let font = fontdue::Font::from_bytes(bytes, fontdue::FontSettings::default())
             .map_err(|e| anyhow::anyhow!("font: {e}"))?;
-        Ok(Self { font, cache: HashMap::new() })
+        Ok(Self {
+            font,
+            cache: HashMap::new(),
+        })
     }
 
     /// Loads Terminus: `$ENTROPY_SHELL_FONT`, the path compiled in, then the usual places.
@@ -134,11 +138,15 @@ impl Text {
     }
 
     fn glyph(&mut self, c: char, px: u32) -> &(fontdue::Metrics, Vec<u8>) {
-        self.cache.entry((c, px)).or_insert_with(|| self.font.rasterize(c, px as f32))
+        self.cache
+            .entry((c, px))
+            .or_insert_with(|| self.font.rasterize(c, px as f32))
     }
 
     pub fn width(&mut self, s: &str, px: u32) -> i32 {
-        s.chars().map(|c| self.glyph(c, px).0.advance_width.round() as i32).sum()
+        s.chars()
+            .map(|c| self.glyph(c, px).0.advance_width.round() as i32)
+            .sum()
     }
 
     /// `s`, cut with "…" to fit `max` pixels.
@@ -158,7 +166,9 @@ impl Text {
     #[allow(clippy::too_many_arguments)]
     pub fn draw(&mut self, cv: &mut Canvas, s: &str, x: i32, by: i32, bh: i32, px: u32, c: Rgb) {
         let lm = self.font.horizontal_line_metrics(px as f32);
-        let (ascent, descent) = lm.map_or((px as f32 * 0.8, -(px as f32) * 0.2), |m| (m.ascent, m.descent));
+        let (ascent, descent) = lm.map_or((px as f32 * 0.8, -(px as f32) * 0.2), |m| {
+            (m.ascent, m.descent)
+        });
         let text_h = (ascent - descent).round() as i32;
         let baseline = by + (bh - text_h) / 2 + ascent.round() as i32;
         let mut x = x;
@@ -168,7 +178,12 @@ impl Text {
             let gy = baseline - m.height as i32 - m.ymin;
             for row in 0..m.height {
                 for col in 0..m.width {
-                    cv.put(gx + col as i32, gy + row as i32, c, bitmap[row * m.width + col]);
+                    cv.put(
+                        gx + col as i32,
+                        gy + row as i32,
+                        c,
+                        bitmap[row * m.width + col],
+                    );
                 }
             }
             x += m.advance_width.round() as i32;
@@ -176,12 +191,31 @@ impl Text {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_centered(&mut self, cv: &mut Canvas, s: &str, bx: i32, by: i32, bw: i32, bh: i32, px: u32, c: Rgb) {
+    pub fn draw_centered(
+        &mut self,
+        cv: &mut Canvas,
+        s: &str,
+        bx: i32,
+        by: i32,
+        bw: i32,
+        bh: i32,
+        px: u32,
+        c: Rgb,
+    ) {
         let x = bx + (bw - self.width(s, px)) / 2;
         self.draw(cv, s, x, by, bh, px, c);
     }
 
-    pub fn draw_right(&mut self, cv: &mut Canvas, s: &str, right: i32, by: i32, bh: i32, px: u32, c: Rgb) {
+    pub fn draw_right(
+        &mut self,
+        cv: &mut Canvas,
+        s: &str,
+        right: i32,
+        by: i32,
+        bh: i32,
+        px: u32,
+        c: Rgb,
+    ) {
         let x = right - self.width(s, px);
         self.draw(cv, s, x, by, bh, px, c);
     }
@@ -210,10 +244,17 @@ fn lookup(name: &str) -> Option<PathBuf> {
     if p.is_absolute() {
         return p.is_file().then_some(p);
     }
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
     let mut bases = vec![home.join(".local/share/icons"), home.join(".icons")];
-    let sys = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
-    let sys: Vec<PathBuf> = sys.split(':').filter(|s| !s.is_empty()).map(PathBuf::from).collect();
+    let sys =
+        std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
+    let sys: Vec<PathBuf> = sys
+        .split(':')
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .collect();
     bases.extend(sys.iter().map(|d| d.join("icons")));
     for theme in ICON_THEMES {
         for base in &bases {
@@ -256,11 +297,20 @@ pub fn render_mark(id: &str, size: u32, colour: Rgb) -> Option<Vec<u8>> {
     let data = std::fs::read_to_string(path).ok()?;
     let hex = format!("#{:02x}{:02x}{:02x}", colour.0, colour.1, colour.2);
     let data = data.replace("#e11622", &hex);
-    let tree = usvg::Tree::from_data(data.as_bytes(), &usvg::Options::default(), &usvg::Resolvers::default()).ok()?;
+    let tree = usvg::Tree::from_data(
+        data.as_bytes(),
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )
+    .ok()?;
     let mut pixmap = tiny_skia::Pixmap::new(size, size)?;
     let ts = tree.size();
     let s = size as f32 / ts.width().max(ts.height());
-    resvg::render(&tree, tiny_skia::Transform::from_scale(s, s), &mut pixmap.as_mut());
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(s, s),
+        &mut pixmap.as_mut(),
+    );
     Some(pixmap.take())
 }
 
@@ -274,16 +324,28 @@ fn render_icon(path: &std::path::Path, size: u32) -> Option<Vec<u8>> {
             0,
             0,
             img.as_ref(),
-            &tiny_skia::PixmapPaint { quality: tiny_skia::FilterQuality::Bicubic, ..Default::default() },
+            &tiny_skia::PixmapPaint {
+                quality: tiny_skia::FilterQuality::Bicubic,
+                ..Default::default()
+            },
             tiny_skia::Transform::from_scale(s, s),
             None,
         );
     } else {
         let data = std::fs::read(path).ok()?;
-        let tree = usvg::Tree::from_data(&data, &usvg::Options::default(), &usvg::Resolvers::default()).ok()?;
+        let tree = usvg::Tree::from_data(
+            &data,
+            &usvg::Options::default(),
+            &usvg::Resolvers::default(),
+        )
+        .ok()?;
         let ts = tree.size();
         let s = size as f32 / ts.width().max(ts.height());
-        resvg::render(&tree, tiny_skia::Transform::from_scale(s, s), &mut pixmap.as_mut());
+        resvg::render(
+            &tree,
+            tiny_skia::Transform::from_scale(s, s),
+            &mut pixmap.as_mut(),
+        );
     }
     Some(pixmap.take())
 }

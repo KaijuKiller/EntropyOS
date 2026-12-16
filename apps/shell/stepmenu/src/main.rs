@@ -40,7 +40,8 @@ use smithay_client_toolkit::{
     shell::{
         WaylandSurface,
         wlr_layer::{
-            Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
+            Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
+            LayerSurfaceConfigure,
         },
     },
     shm::{Shm, ShmHandler, slot::SlotPool},
@@ -67,7 +68,11 @@ fn row_height(r: &Row) -> i32 {
         Row::Item(_) => ROW,
         Row::Sep => SEP,
         Row::Head(_) => HEAD,
-        Row::Status { first: true, last: true, .. } => 32,
+        Row::Status {
+            first: true,
+            last: true,
+            ..
+        } => 32,
         Row::Status { first: true, .. } | Row::Status { last: true, .. } => 24,
         Row::Status { .. } => 16,
     }
@@ -110,7 +115,12 @@ impl Column {
     }
 
     fn items(&self) -> Vec<usize> {
-        self.rows.iter().enumerate().filter(|(_, r)| matches!(r, Row::Item(_))).map(|(i, _)| i).collect()
+        self.rows
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| matches!(r, Row::Item(_)))
+            .map(|(i, _)| i)
+            .collect()
     }
 
     fn item(&self, i: usize) -> Option<&menu::Item> {
@@ -133,10 +143,15 @@ fn main() -> anyhow::Result<()> {
             "--at" => {
                 let v = args.next().unwrap_or_default();
                 let (x, y) = v.split_once(',').context("--at takes X,Y")?;
-                at = Some((x.trim().parse().context("--at X")?, y.trim().parse().context("--at Y")?));
+                at = Some((
+                    x.trim().parse().context("--at X")?,
+                    y.trim().parse().context("--at Y")?,
+                ));
             }
             "-h" | "--help" => {
-                eprintln!("usage: entropy-stepmenu [--at-pointer | --at X,Y | --from-dock]\nOpens the step menu, or closes it if it is open.\n--at X,Y opens it there (output coordinates).");
+                eprintln!(
+                    "usage: entropy-stepmenu [--at-pointer | --at X,Y | --from-dock]\nOpens the step menu, or closes it if it is open.\n--at X,Y opens it there (output coordinates)."
+                );
                 return Ok(());
             }
             _ => anyhow::bail!("unknown option {a}"),
@@ -156,14 +171,18 @@ fn main() -> anyhow::Result<()> {
 
 fn pidfile() -> PathBuf {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_else(|| "/tmp".into());
-    let display = std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-0".into()).replace('/', "_");
+    let display = std::env::var("WAYLAND_DISPLAY")
+        .unwrap_or_else(|_| "wayland-0".into())
+        .replace('/', "_");
     PathBuf::from(dir).join(format!("{NAMESPACE}-{display}.pid"))
 }
 
 fn running_instance(pidfile: &PathBuf) -> Option<rustix::process::Pid> {
     let raw: i32 = std::fs::read_to_string(pidfile).ok()?.trim().parse().ok()?;
     let comm = std::fs::read_to_string(format!("/proc/{raw}/comm")).ok()?;
-    if !comm.trim_start_matches('.').starts_with("entropy-stepmen") || raw == std::process::id() as i32 {
+    if !comm.trim_start_matches('.').starts_with("entropy-stepmen")
+        || raw == std::process::id() as i32
+    {
         return None;
     }
     rustix::process::Pid::from_raw(raw)
@@ -178,7 +197,8 @@ fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Res
     let shm = Shm::bind(&globals, &qh).context("wl_shm missing")?;
 
     let surface = compositor.create_surface(&qh);
-    let layer = layer_shell.create_layer_surface(&qh, surface, Layer::Overlay, Some(NAMESPACE), None);
+    let layer =
+        layer_shell.create_layer_surface(&qh, surface, Layer::Overlay, Some(NAMESPACE), None);
     layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
     layer.set_exclusive_zone(-1);
     layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
@@ -215,7 +235,14 @@ fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Res
     let main_rows = app.catalog.main(true);
     let w = app.width_for(&main_rows, 210);
     let (x, y) = at.unwrap_or((MARGIN, MARGIN));
-    app.columns.push(Column { rows: main_rows, sel: None, x, y, w, from: None });
+    app.columns.push(Column {
+        rows: main_rows,
+        sel: None,
+        x,
+        y,
+        w,
+        from: None,
+    });
 
     let mut event_loop: EventLoop<App> = EventLoop::try_new()?;
     WaylandSource::new(conn.clone(), event_queue)
@@ -225,13 +252,16 @@ fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Res
         // If the pointer never enters (keyboard-only), open at the corner.
         event_loop
             .handle()
-            .insert_source(Timer::from_duration(Duration::from_millis(150)), |_, _, app| {
-                if !app.positioned {
-                    app.positioned = true;
-                    app.draw();
-                }
-                TimeoutAction::Drop
-            })
+            .insert_source(
+                Timer::from_duration(Duration::from_millis(150)),
+                |_, _, app| {
+                    if !app.positioned {
+                        app.positioned = true;
+                        app.draw();
+                    }
+                    TimeoutAction::Drop
+                },
+            )
             .map_err(|e| anyhow::anyhow!("timer: {e}"))?;
     }
     let signals = smithay_client_toolkit::reexports::calloop::signals::Signals::new(&[
@@ -293,10 +323,14 @@ impl App {
         let mut w = min;
         for r in rows {
             let need = match r {
-                Row::Item(it) => 34 + self.text.width(&it.label, FONT) + if it.opens_step() { 28 } else { 12 },
+                Row::Item(it) => {
+                    34 + self.text.width(&it.label, FONT) + if it.opens_step() { 28 } else { 12 }
+                }
                 Row::Head(t) => 22 + self.text.width(&t.to_uppercase(), HEAD_FONT),
                 // The first line has the mark at its right.
-                Row::Status { text, first, .. } => 22 + self.text.width(text, FONT) + if *first { MARK + 12 } else { 0 },
+                Row::Status { text, first, .. } => {
+                    22 + self.text.width(text, FONT) + if *first { MARK + 12 } else { 0 }
+                }
                 Row::Sep => 0,
             };
             w = w.max(need);
@@ -312,9 +346,20 @@ impl App {
     fn place(&mut self, rows: Vec<Row>, parent: usize, row: usize) -> Column {
         let p = &self.columns[parent];
         let (px, pw, row_y) = (p.x, p.w, p.y + p.row_top(row));
-        let lead = rows.iter().take_while(|r| matches!(r, Row::Head(_))).map(row_height).sum::<i32>();
+        let lead = rows
+            .iter()
+            .take_while(|r| matches!(r, Row::Head(_)))
+            .map(row_height)
+            .sum::<i32>();
         let w = self.width_for(&rows, 180);
-        let mut col = Column { rows, sel: None, x: px + pw - BORDER, y: row_y - BORDER - lead, w, from: Some(row) };
+        let mut col = Column {
+            rows,
+            sel: None,
+            x: px + pw - BORDER,
+            y: row_y - BORDER - lead,
+            w,
+            from: Some(row),
+        };
         let (sw, sh) = self.screen();
         if col.x + col.w > sw - MARGIN {
             col.x = (px - col.w + BORDER).max(MARGIN);
@@ -324,7 +369,9 @@ impl App {
     }
 
     fn open_sub(&mut self, ci: usize, ri: usize) {
-        let Some(Act::Sub(sub)) = self.columns[ci].item(ri).map(|i| i.act.clone()) else { return };
+        let Some(Act::Sub(sub)) = self.columns[ci].item(ri).map(|i| i.act.clone()) else {
+            return;
+        };
         if self.columns.get(ci + 1).is_some_and(|c| c.from == Some(ri)) {
             return; // already open
         }
@@ -350,7 +397,14 @@ impl App {
     fn open_context(&mut self, app: desktop::App, at: (i32, i32)) {
         let rows = self.catalog.context(&app);
         let w = self.width_for(&rows, 220);
-        let mut col = Column { rows, sel: None, x: at.0, y: at.1, w, from: None };
+        let mut col = Column {
+            rows,
+            sel: None,
+            x: at.0,
+            y: at.1,
+            w,
+            from: None,
+        };
         let (sw, sh) = self.screen();
         col.x = col.x.min(sw - MARGIN - col.w).max(MARGIN);
         col.y = col.y.min(sh - MARGIN - col.h()).max(MARGIN);
@@ -431,7 +485,9 @@ impl App {
             return;
         }
         for ci in (0..self.columns.len()).rev() {
-            let Some(hit) = self.columns[ci].hit(x, y) else { continue };
+            let Some(hit) = self.columns[ci].hit(x, y) else {
+                continue;
+            };
             let Some(ri) = hit else { return };
             self.select(ci, Some(ri), true);
             let item = self.columns[ci].item(ri).cloned();
@@ -458,7 +514,11 @@ impl App {
             match sym {
                 Keysym::Escape | Keysym::Left | Keysym::h | Keysym::Menu => self.context = None,
                 Keysym::Up | Keysym::k | Keysym::Down | Keysym::j => {
-                    ctx.sel = Some(step(&items, ctx.sel, matches!(sym, Keysym::Down | Keysym::j)));
+                    ctx.sel = Some(step(
+                        &items,
+                        ctx.sel,
+                        matches!(sym, Keysym::Down | Keysym::j),
+                    ));
                 }
                 Keysym::Return | Keysym::KP_Enter | Keysym::space => {
                     if let Some(act) = ctx.sel.and_then(|s| ctx.item(s)).map(|i| i.act.clone()) {
@@ -489,7 +549,11 @@ impl App {
                 }
             }
             Keysym::Up | Keysym::k | Keysym::Down | Keysym::j => {
-                let next = step(&items, self.columns[ci].sel, matches!(sym, Keysym::Down | Keysym::j));
+                let next = step(
+                    &items,
+                    self.columns[ci].sel,
+                    matches!(sym, Keysym::Down | Keysym::j),
+                );
                 self.select(ci, Some(next), false);
             }
             Keysym::Right | Keysym::l | Keysym::Return | Keysym::KP_Enter | Keysym::space => {
@@ -500,10 +564,16 @@ impl App {
                     self.draw();
                     return;
                 };
-                let Some(item) = self.columns[ci].item(ri).cloned() else { return };
+                let Some(item) = self.columns[ci].item(ri).cloned() else {
+                    return;
+                };
                 if item.opens_step() {
                     self.open_sub(ci, ri);
-                    if let Some(first) = self.columns.get(ci + 1).and_then(|c| c.items().first().copied()) {
+                    if let Some(first) = self
+                        .columns
+                        .get(ci + 1)
+                        .and_then(|c| c.items().first().copied())
+                    {
                         self.focus = ci + 1;
                         self.columns[ci + 1].sel = Some(first);
                     }
@@ -537,23 +607,57 @@ impl App {
         if w <= 0 || h <= 0 {
             return;
         }
-        let Ok((buffer, data)) = self.pool.create_buffer(w, h, w * 4, wl_shm::Format::Argb8888) else { return };
-        let mut cv = Canvas { buf: data, width: w, height: h };
+        let Ok((buffer, data)) = self
+            .pool
+            .create_buffer(w, h, w * 4, wl_shm::Format::Argb8888)
+        else {
+            return;
+        };
+        let mut cv = Canvas {
+            buf: data,
+            width: w,
+            height: h,
+        };
         cv.clear_transparent();
         let pal = self.pal;
         let key = (self.catalog.cfg.appearance.mark.clone(), (MARK * s) as u32);
         if self.mark.as_ref().is_none_or(|(k, _)| *k != key) {
-            let img = entropy_shell::render::render_mark(&key.0, key.1, pal.bright)
-                .or_else(|| entropy_shell::render::render_mark(entropy_shell::config::OFFICIAL_MARK, key.1, pal.bright));
+            let img = entropy_shell::render::render_mark(&key.0, key.1, pal.bright).or_else(|| {
+                entropy_shell::render::render_mark(
+                    entropy_shell::config::OFFICIAL_MARK,
+                    key.1,
+                    pal.bright,
+                )
+            });
             self.mark = Some((key, img));
         }
         let mark = self.mark.as_ref().and_then(|(_, m)| m.as_deref());
         for (i, col) in self.columns.iter().enumerate() {
             let focused = i == self.focus && self.context.is_none();
-            draw_column(&mut cv, &mut self.text, &mut self.icons, &pal, col, s, focused, false, mark);
+            draw_column(
+                &mut cv,
+                &mut self.text,
+                &mut self.icons,
+                &pal,
+                col,
+                s,
+                focused,
+                false,
+                mark,
+            );
         }
         if let Some((ctx, _)) = &self.context {
-            draw_column(&mut cv, &mut self.text, &mut self.icons, &pal, ctx, s, true, true, None);
+            draw_column(
+                &mut cv,
+                &mut self.text,
+                &mut self.icons,
+                &pal,
+                ctx,
+                s,
+                true,
+                true,
+                None,
+            );
         }
         let surface = self.layer.wl_surface();
         surface.set_buffer_scale(s);
@@ -565,7 +669,11 @@ impl App {
 
 /// Where the main column goes when the dock's corner block opens it: next
 /// to that block, clear of both arms of the dock.
-fn beside_dock(d: &entropy_shell::config::DockConfig, (sw, sh): (i32, i32), (w, h): (i32, i32)) -> (i32, i32) {
+fn beside_dock(
+    d: &entropy_shell::config::DockConfig,
+    (sw, sh): (i32, i32),
+    (w, h): (i32, i32),
+) -> (i32, i32) {
     use entropy_shell::config::Placement::*;
     let near = (d.margin + d.block) as i32 + 4;
     let (left, right) = (near, sw - near - w);
@@ -624,23 +732,51 @@ fn draw_column(
                 let t = text.fit(&t.to_uppercase(), HEAD_FONT * s as u32, inner_w - 16 * s);
                 text.draw(cv, &t, x + 10 * s, top, rh, HEAD_FONT * s as u32, pal.muted);
             }
-            Row::Status { text: t, first, last } => {
+            Row::Status {
+                text: t,
+                first,
+                last,
+            } => {
                 // Extra room above the first line and below the last.
                 let (pad_top, pad_bot) = ((*first as i32) * 8 * s, (*last as i32) * 8 * s);
                 let c = if *first { pal.bright } else { pal.text2 };
-                text.draw(cv, t, x + 10 * s, top + pad_top, rh - pad_top - pad_bot, FONT * s as u32, c);
+                text.draw(
+                    cv,
+                    t,
+                    x + 10 * s,
+                    top + pad_top,
+                    rh - pad_top - pad_bot,
+                    FONT * s as u32,
+                    c,
+                );
                 if let (true, Some(img)) = (*first, mark) {
                     let m = MARK * s;
                     let band = rh - pad_top - pad_bot;
-                    cv.image(x + w - BORDER * s - 8 * s - m, top + pad_top + (band - m) / 2, m, m, img);
+                    cv.image(
+                        x + w - BORDER * s - 8 * s - m,
+                        top + pad_top + (band - m) / 2,
+                        m,
+                        m,
+                        img,
+                    );
                 }
             }
             Row::Item(it) => {
                 let sel = col.sel == Some(i);
                 let (bg, fg, tail_c, icon_c) = if sel && context {
-                    (Some(pal.accent), Rgb(255, 255, 255), Rgb(255, 255, 255), Rgb(255, 255, 255))
+                    (
+                        Some(pal.accent),
+                        Rgb(255, 255, 255),
+                        Rgb(255, 255, 255),
+                        Rgb(255, 255, 255),
+                    )
                 } else if sel {
-                    (Some(if focused { pal.deep } else { pal.raised }), pal.text, pal.bright, pal.bright)
+                    (
+                        Some(if focused { pal.deep } else { pal.raised }),
+                        pal.text,
+                        pal.bright,
+                        pal.bright,
+                    )
                 } else if it.muted {
                     (None, pal.text2, pal.muted, pal.mid)
                 } else {
@@ -651,15 +787,37 @@ fn draw_column(
                 }
                 let icon_x = x + 10 * s;
                 match &it.icon {
-                    Icon::Glyph(g) => {
-                        text.draw_centered(cv, &g.to_string(), icon_x, top, 16 * s, rh, FONT * s as u32, icon_c)
-                    }
+                    Icon::Glyph(g) => text.draw_centered(
+                        cv,
+                        &g.to_string(),
+                        icon_x,
+                        top,
+                        16 * s,
+                        rh,
+                        FONT * s as u32,
+                        icon_c,
+                    ),
                     Icon::App(name) => {
                         let px = (16 * s) as u32;
                         if let Some(img) = icons.get(name, px) {
-                            cv.image(icon_x, top + (rh - px as i32) / 2, px as i32, px as i32, img);
+                            cv.image(
+                                icon_x,
+                                top + (rh - px as i32) / 2,
+                                px as i32,
+                                px as i32,
+                                img,
+                            );
                         } else {
-                            text.draw_centered(cv, "•", icon_x, top, 16 * s, rh, FONT * s as u32, icon_c);
+                            text.draw_centered(
+                                cv,
+                                "•",
+                                icon_x,
+                                top,
+                                16 * s,
+                                rh,
+                                FONT * s as u32,
+                                icon_c,
+                            );
                         }
                     }
                     Icon::None => {}
@@ -680,16 +838,43 @@ fn draw_column(
 // --- sctk handlers -----------------------------------------------------------
 
 impl CompositorHandler for App {
-    fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, factor: i32) {
+    fn scale_factor_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        factor: i32,
+    ) {
         if factor != self.scale {
             self.scale = factor.max(1);
             self.draw();
         }
     }
-    fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: wl_output::Transform) {}
+    fn transform_changed(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: wl_output::Transform,
+    ) {
+    }
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {}
-    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
-    fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: &wl_output::WlOutput) {}
+    fn surface_enter(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: &wl_output::WlOutput,
+    ) {
+    }
+    fn surface_leave(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_surface::WlSurface,
+        _: &wl_output::WlOutput,
+    ) {
+    }
 }
 
 impl OutputHandler for App {
@@ -706,7 +891,14 @@ impl LayerShellHandler for App {
         self.exit = true;
     }
 
-    fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface, cfg: LayerSurfaceConfigure, _: u32) {
+    fn configure(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &LayerSurface,
+        cfg: LayerSurfaceConfigure,
+        _: u32,
+    ) {
         self.size = (cfg.new_size.0.max(1), cfg.new_size.1.max(1));
         self.configured = true;
         // Keep the main column on screen now that the size is known.
@@ -732,7 +924,13 @@ impl SeatHandler for App {
         &mut self.seat_state
     }
     fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
-    fn new_capability(&mut self, _: &Connection, qh: &QueueHandle<Self>, seat: wl_seat::WlSeat, cap: Capability) {
+    fn new_capability(
+        &mut self,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+        seat: wl_seat::WlSeat,
+        cap: Capability,
+    ) {
         if cap == Capability::Pointer && self.pointer.is_none() {
             self.pointer = self.seat_state.get_pointer(qh, &seat).ok();
         }
@@ -740,7 +938,13 @@ impl SeatHandler for App {
             self.keyboard = self.seat_state.get_keyboard(qh, &seat, None).ok();
         }
     }
-    fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat, cap: Capability) {
+    fn remove_capability(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: wl_seat::WlSeat,
+        cap: Capability,
+    ) {
         if cap == Capability::Pointer
             && let Some(p) = self.pointer.take()
         {
@@ -756,7 +960,13 @@ impl SeatHandler for App {
 }
 
 impl PointerHandler for App {
-    fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_pointer::WlPointer, events: &[PointerEvent]) {
+    fn pointer_frame(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_pointer::WlPointer,
+        events: &[PointerEvent],
+    ) {
         for e in events {
             if &e.surface != self.layer.wl_surface() {
                 continue;
@@ -778,7 +988,9 @@ impl PointerHandler for App {
                     }
                 }
                 PointerEventKind::Motion { .. } => self.motion(x, y),
-                PointerEventKind::Press { button, .. } if button == BTN_LEFT || button == BTN_RIGHT => {
+                PointerEventKind::Press { button, .. }
+                    if button == BTN_LEFT || button == BTN_RIGHT =>
+                {
                     self.click(button, x, y)
                 }
                 _ => {}
@@ -788,18 +1000,71 @@ impl PointerHandler for App {
 }
 
 impl KeyboardHandler for App {
-    fn enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: &wl_surface::WlSurface, _: u32, _: &[u32], _: &[Keysym]) {}
-    fn leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: &wl_surface::WlSurface, _: u32) {}
-    fn press_key(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: u32, event: KeyEvent) {
+    fn enter(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: &wl_surface::WlSurface,
+        _: u32,
+        _: &[u32],
+        _: &[Keysym],
+    ) {
+    }
+    fn leave(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: &wl_surface::WlSurface,
+        _: u32,
+    ) {
+    }
+    fn press_key(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: u32,
+        event: KeyEvent,
+    ) {
         self.key(event.keysym);
     }
-    fn repeat_key(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: u32, event: KeyEvent) {
-        if matches!(event.keysym, Keysym::Up | Keysym::Down | Keysym::j | Keysym::k) {
+    fn repeat_key(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: u32,
+        event: KeyEvent,
+    ) {
+        if matches!(
+            event.keysym,
+            Keysym::Up | Keysym::Down | Keysym::j | Keysym::k
+        ) {
             self.key(event.keysym);
         }
     }
-    fn release_key(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: u32, _: KeyEvent) {}
-    fn update_modifiers(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: u32, _: Modifiers, _: RawModifiers, _: u32) {}
+    fn release_key(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: u32,
+        _: KeyEvent,
+    ) {
+    }
+    fn update_modifiers(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wl_keyboard::WlKeyboard,
+        _: u32,
+        _: Modifiers,
+        _: RawModifiers,
+        _: u32,
+    ) {
+    }
 }
 
 impl ShmHandler for App {

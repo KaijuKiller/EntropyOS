@@ -6,10 +6,23 @@
 //! dock and the step menu pick the changes up by themselves.
 //!
 //!   entropy-settings [--page ID]     ID: appearance, dock, menu, workspaces, …
+//!   entropy-settings --idle-args     swayidle's arguments (the entropy-idle service)
+//!   entropy-settings --night-light   runs wlsunset as set in Displays, or exits
+//!   entropy-settings --apply-displays  the saved display layout (at login)
+//!
+//! The system pages (Sound, Network, …; see `sys`) read the computer in the
+//! background and act at once; slow or admin actions show a popup.
 
 mod pages;
+mod sys;
 
-use std::{collections::BTreeMap, io, time::Duration};
+use std::{
+    collections::BTreeMap,
+    io::{self, BufRead, Read, Write},
+    process::{ChildStdin, Command, Stdio},
+    sync::mpsc::{Receiver, Sender, channel},
+    time::{Duration, Instant},
+};
 
 use crossterm::{
     event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
@@ -45,11 +58,33 @@ enum Focus {
 enum Mode {
     Normal,
     /// Choosing something to add: candidates, filter text, selection, and where it goes.
-    Picker { items: Vec<(String, String)>, filter: String, sel: usize, target: Target },
+    Picker {
+        items: Vec<(String, String)>,
+        filter: String,
+        sel: usize,
+        target: Target,
+    },
     /// Typing a workspace name; `index` is the one being renamed, or None for a new one.
-    Rename { index: Option<usize>, buf: String },
+    Rename {
+        index: Option<usize>,
+        buf: String,
+    },
     ConfirmQuit,
     Help,
+    Form(sys::Form),
+    Confirm(sys::Confirm),
+    /// The popup of `App::job`.
+    Job,
+}
+
+/// Messages from background threads.
+enum Msg {
+    Probe(sys::Probe),
+    /// The system page read is done (even if it read nothing).
+    Probed,
+    JobLine(String),
+    JobDone(Result<(), String>),
+    RunDone(Option<String>),
 }
 
 #[derive(Clone, Copy)]
@@ -74,6 +109,16 @@ struct App {
     mode: Mode,
     msg: String,
     quit: bool,
+    sys: sys::Sys,
+    tx: Sender<Msg>,
+    rx: Receiver<Msg>,
+    probing: bool,
+    probe_now: bool,
+    last_probe: Instant,
+    job: Option<sys::Job>,
+    job_stdin: Option<ChildStdin>,
+    /// A command to run on the terminal itself (passwd), outside the screen.
+    term_cmd: Option<Vec<String>>,
 }
 
 fn current_browser() -> Option<String> {
@@ -83,7 +128,11 @@ fn current_browser() -> Option<String> {
         .output()
         .ok()?;
     let id = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if id.is_empty() { desktop::default_for("x-scheme-handler/https").map(|a| a.id) } else { Some(id) }
+    if id.is_empty() {
+        desktop::default_for("x-scheme-handler/https").map(|a| a.id)
+    } else {
+        Some(id)
+    }
 }
 
 impl App {
@@ -92,7 +141,11 @@ impl App {
     }
 
     fn rows(&self) -> Vec<Row> {
-        let ctx = Ctx { cfg: &self.cfg, apps: &self.apps, browser: self.browser.as_deref() };
+        let ctx = Ctx {
+            cfg: &self.cfg,
+            apps: &self.apps,
+            browser: self.browser.as_deref(),
+        };
         match self.page_id() {
             "dock" => pages::dock(&ctx),
             "menu" => pages::menu(&ctx),
@@ -101,16 +154,284 @@ impl App {
             "workspaces" => pages::workspaces(&ctx),
             "default-apps" => pages::default_apps(&ctx),
             "about" => pages::about(),
+            "sound" => sys::sound::rows(&self.sys.sound),
+            "network" => sys::network::rows(&self.sys.network),
+            "bluetooth" => sys::bluetooth::rows(&self.sys.bluetooth),
+            "power" => sys::power::rows(&self.sys.power, &self.cfg.power),
+            "display" => sys::display::rows(&self.sys.display, &self.cfg.night),
+            "users" => sys::users::rows(&self.sys.users),
+            "updates" => sys::updates::rows(&self.sys.updates),
             _ => pages::unbuilt(SETTINGS_PAGES[self.page].1),
         }
     }
 
     fn dirty(&self) -> bool {
-        self.cfg != self.saved || self.browser != self.browser_saved
+        self.cfg != self.saved
+            || self.browser != self.browser_saved
+            || self.sys.display.as_ref().is_some_and(|d| d.dirty())
+    }
+
+    fn is_sys_page(&self) -> bool {
+        sys::PAGES.contains(&self.page_id())
+    }
+
+    /// Background work: reads the system page now and then, collects what
+    /// threads send back, and runs out a timed popup.
+    fn tick(&mut self) {
+        while let Ok(m) = self.rx.try_recv() {
+            match m {
+                Msg::Probe(p) => {
+                    self.sys.store(p);
+                    // The rows changed under the cursor: keep it on one that can be chosen.
+                    let s = self.selectable();
+                    if !s.contains(&self.sel) {
+                        self.sel = s.first().copied().unwrap_or(0);
+                    }
+                }
+                Msg::Probed => self.probing = false,
+                Msg::JobLine(l) => self.job_line(l),
+                Msg::JobDone(r) => {
+                    self.job_stdin = None;
+                    if let Some(j) = &mut self.job {
+                        j.question = None;
+                        j.done = Some(r);
+                    }
+                    self.probe_now = true;
+                }
+                Msg::RunDone(err) => {
+                    if let Some(e) = err {
+                        self.msg = e;
+                    }
+                    self.probe_now = true;
+                }
+            }
+        }
+        if let Mode::Confirm(c) = &mut self.mode
+            && let Some((at, i)) = c.deadline
+            && Instant::now() >= at
+        {
+            let act = std::mem::replace(&mut c.buttons[i].1, sys::Act::None);
+            self.mode = Mode::Normal;
+            self.do_act(act);
+        }
+        let every = match self.page_id() {
+            "users" | "updates" => 10,
+            "display" => 5,
+            _ => 2,
+        };
+        if self.is_sys_page()
+            && !self.probing
+            && (self.probe_now || self.last_probe.elapsed() >= Duration::from_secs(every))
+        {
+            self.probing = true;
+            self.probe_now = false;
+            self.last_probe = Instant::now();
+            let tx = self.tx.clone();
+            let page = self.page_id();
+            std::thread::spawn(move || {
+                if let Some(p) = sys::probe(page) {
+                    let _ = tx.send(Msg::Probe(p));
+                }
+                let _ = tx.send(Msg::Probed);
+            });
+        }
+    }
+
+    fn do_act(&mut self, act: sys::Act) {
+        use sys::Act;
+        match act {
+            Act::None => {}
+            Act::Run(argv) => {
+                let tx = self.tx.clone();
+                std::thread::spawn(move || {
+                    let r = Command::new(&argv[0])
+                        .args(&argv[1..])
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::piped())
+                        .output();
+                    let err = match r {
+                        Ok(o) if o.status.success() => None,
+                        Ok(o) => Some(
+                            String::from_utf8_lossy(&o.stderr)
+                                .lines()
+                                .last()
+                                .unwrap_or("it failed")
+                                .trim()
+                                .to_string(),
+                        ),
+                        Err(e) => Some(format!("{}: {e}", argv[0])),
+                    };
+                    let _ = tx.send(Msg::RunDone(err));
+                });
+                self.probe_now = true;
+            }
+            Act::Job(job) => self.start_job(job),
+            Act::Form(f) => self.mode = Mode::Form(f),
+            Act::Confirm(c) => self.mode = Mode::Confirm(c),
+            Act::Terminal(argv) => self.term_cmd = Some(argv),
+            Act::Msg(m) => self.msg = m,
+            Act::DisplayKeep => {
+                if let Some(d) = &self.sys.display {
+                    self.msg = match sys::display::save(&d.live) {
+                        Ok(()) => "Displays kept.".into(),
+                        Err(e) => format!("Kept, but not saved for next login: {e}"),
+                    };
+                }
+            }
+            Act::DisplayRevert => {
+                if let Some(d) = &mut self.sys.display {
+                    let before = std::mem::take(&mut d.before);
+                    self.msg = match sys::display::apply(&before) {
+                        Ok(()) => "Displays put back.".into(),
+                        Err(e) => format!("Could not put the displays back: {e}"),
+                    };
+                    d.live = before.clone();
+                    d.edit = before;
+                }
+                self.probe_now = true;
+            }
+        }
+    }
+
+    fn start_job(&mut self, mut job: sys::Job) {
+        let interactive = matches!(job.kind, sys::JobKind::Pair(_));
+        let mut cmd = Command::new(&job.argv[0]);
+        cmd.args(&job.argv[1..])
+            .stdin(if job.stdin.is_some() || interactive {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                job.done = Some(Err(format!("{}: {e}", job.argv[0])));
+                self.job = Some(job);
+                self.mode = Mode::Job;
+                return;
+            }
+        };
+        let mut stdin = child.stdin.take();
+        if let (Some(w), Some(text)) = (&mut stdin, &job.stdin) {
+            let _ = w.write_all(text.as_bytes());
+            let _ = w.flush();
+        }
+        self.job_stdin = if interactive { stdin } else { None };
+        let tx = self.tx.clone();
+        if let Some(err) = child.stderr.take() {
+            let tx = tx.clone();
+            std::thread::spawn(move || {
+                for l in io::BufReader::new(err).lines().map_while(Result::ok) {
+                    let _ = tx.send(Msg::JobLine(l));
+                }
+            });
+        }
+        let stdout = child.stdout.take();
+        let kind = job.kind.clone();
+        std::thread::spawn(move || {
+            if let Some(mut o) = stdout {
+                // By chunks, so prompts without a newline ("(yes/no): ") arrive.
+                let (mut buf, mut pending) = ([0u8; 4096], String::new());
+                while let Ok(n) = o.read(&mut buf) {
+                    if n == 0 {
+                        break;
+                    }
+                    pending.push_str(&String::from_utf8_lossy(&buf[..n]));
+                    while let Some(i) = pending.find('\n') {
+                        let line: String = pending.drain(..=i).collect();
+                        let _ = tx.send(Msg::JobLine(line.trim_end().to_string()));
+                    }
+                    if pending.contains("(yes/no)") || pending.trim_end().ends_with(':') {
+                        let _ = tx.send(Msg::JobLine(std::mem::take(&mut pending)));
+                    }
+                }
+                if !pending.is_empty() {
+                    let _ = tx.send(Msg::JobLine(pending));
+                }
+            }
+            let r = match child.wait() {
+                Ok(s) if s.success() => Ok(()),
+                Ok(s) => Err(match (kind, s.code()) {
+                    (sys::JobKind::Admin, Some(126)) => {
+                        "No password was given, so nothing changed.".to_string()
+                    }
+                    (sys::JobKind::Admin, Some(127)) => {
+                        "Not allowed: only an administrator can change this.".to_string()
+                    }
+                    _ => String::new(),
+                }),
+                Err(e) => Err(e.to_string()),
+            };
+            let _ = tx.send(Msg::JobDone(r));
+        });
+        self.job = Some(job);
+        self.mode = Mode::Job;
+    }
+
+    fn job_line(&mut self, raw: String) {
+        let Some(job) = &mut self.job else { return };
+        let line = sys::strip_ansi(&raw);
+        let shown = line
+            .trim()
+            .trim_start_matches("[bluetooth]#")
+            .trim()
+            .to_string();
+        if let sys::JobKind::Pair(mac) = &job.kind {
+            let (send, question, _) = sys::bluetooth::pair_reply(mac, &line);
+            if let (Some(text), Some(w)) = (send, &mut self.job_stdin) {
+                let _ = w.write_all(text.as_bytes());
+                let _ = w.flush();
+            }
+            if question.is_some() {
+                job.question = question;
+            }
+        }
+        if !shown.is_empty()
+            && !shown.starts_with("[CHG]")
+            && !shown.starts_with("[NEW]")
+            && !shown.starts_with("[DEL]")
+        {
+            job.lines.push(shown);
+            if job.lines.len() > 200 {
+                job.lines.remove(0);
+            }
+        }
+    }
+
+    fn job_answer(&mut self, yes: bool) {
+        if let Some(j) = &mut self.job {
+            j.question = None;
+        }
+        if let Some(w) = &mut self.job_stdin {
+            let _ = w.write_all(if yes { b"yes\n" } else { b"no\n" });
+            let _ = w.flush();
+        }
+    }
+
+    fn sys_key(&mut self, field: &str, k: sys::Key) -> sys::Act {
+        use sys::*;
+        match self.page_id() {
+            "sound" => sound::key(field, k),
+            "network" => network::key(&self.sys.network, field, k),
+            "bluetooth" => bluetooth::key(&self.sys.bluetooth, field, k),
+            "power" => power::key(&self.sys.power, field, k),
+            "display" => display::key(&mut self.sys.display, field, k),
+            "users" => users::key(&self.sys.users, field, k),
+            "updates" => updates::key(&self.sys.updates, field, k),
+            _ => Act::None,
+        }
     }
 
     fn selectable(&self) -> Vec<usize> {
-        self.rows().iter().enumerate().filter(|(_, r)| r.selectable()).map(|(i, _)| i).collect()
+        self.rows()
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.selectable())
+            .map(|(i, _)| i)
+            .collect()
     }
 
     fn go_page(&mut self, p: usize) {
@@ -126,7 +447,11 @@ impl App {
             return;
         }
         let pos = s.iter().position(|&i| i == self.sel).unwrap_or(0);
-        let next = if down { (pos + 1).min(s.len() - 1) } else { pos.saturating_sub(1) };
+        let next = if down {
+            (pos + 1).min(s.len() - 1)
+        } else {
+            pos.saturating_sub(1)
+        };
         self.sel = s[next];
     }
 
@@ -136,7 +461,13 @@ impl App {
             self.sel = i;
         } else {
             let s = self.selectable();
-            self.sel = s.iter().copied().filter(|&i| i <= self.sel).last().or(s.first().copied()).unwrap_or(0);
+            self.sel = s
+                .iter()
+                .copied()
+                .filter(|&i| i <= self.sel)
+                .last()
+                .or(s.first().copied())
+                .unwrap_or(0);
         }
     }
 
@@ -152,11 +483,16 @@ impl App {
         }
         let a = &self.cfg.appearance;
         let theme_changed = a.theme != self.saved.appearance.theme;
-        if (theme_changed || a.bright != self.saved.appearance.bright || !palette::user_path().exists())
+        if (theme_changed
+            || a.bright != self.saved.appearance.bright
+            || !palette::user_path().exists())
             && let Some(t) = palette::theme(&a.theme)
         {
             let pal = t.palette(a.bright);
-            if let Err(e) = entropy_shell::config::write_atomic(&palette::user_path(), &pal.to_toml(&t.label(a.bright))) {
+            if let Err(e) = entropy_shell::config::write_atomic(
+                &palette::user_path(),
+                &pal.to_toml(&t.label(a.bright)),
+            ) {
                 notes.push(format!("theme not written: {e}"));
             }
             self.pal = pal;
@@ -180,11 +516,54 @@ impl App {
                 .status()
                 .is_ok_and(|s| s.success());
             if !ok {
-                for mime in ["x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml"] {
-                    let _ = std::process::Command::new("xdg-mime").args(["default", id, mime]).status();
+                for mime in [
+                    "x-scheme-handler/http",
+                    "x-scheme-handler/https",
+                    "text/html",
+                    "application/xhtml+xml",
+                ] {
+                    let _ = std::process::Command::new("xdg-mime")
+                        .args(["default", id, mime])
+                        .status();
                 }
             }
             self.browser_saved = self.browser.clone();
+        }
+        let restart = |unit: &str| {
+            let _ = Command::new("systemctl")
+                .args(["--user", "restart", unit])
+                .stderr(Stdio::null())
+                .spawn();
+        };
+        if self.cfg.power != self.saved.power {
+            restart("entropy-idle.service");
+        }
+        if self.cfg.night != self.saved.night {
+            restart("entropy-night-light.service");
+        }
+        if let Some(d) = &mut self.sys.display
+            && d.dirty()
+        {
+            match sys::display::apply(&d.edit) {
+                Ok(()) => {
+                    d.before = d.live.clone();
+                    d.live = d.edit.clone();
+                    let mut c = sys::Confirm::new(
+                        " Keep these display settings? ",
+                        &["  If the screen looks wrong, wait: it goes back by itself."],
+                        vec![
+                            ("Keep", sys::Act::DisplayKeep),
+                            ("Go back", sys::Act::DisplayRevert),
+                        ],
+                    );
+                    c.deadline = Some((Instant::now() + Duration::from_secs(15), 1));
+                    self.mode = Mode::Confirm(c);
+                }
+                Err(e) => {
+                    d.edit = d.live.clone();
+                    notes.push(format!("displays not changed: {e}"));
+                }
+            }
         }
         if self.cfg.keyboard != self.saved.keyboard {
             // Show or remove the keyboard button now (entropy-keyboard --sync).
@@ -194,7 +573,11 @@ impl App {
                 .spawn();
         }
         self.saved = self.cfg.clone();
-        self.msg = if notes.is_empty() { "Applied.".into() } else { format!("Applied; {}", notes.join("; ")) };
+        self.msg = if notes.is_empty() {
+            "Applied.".into()
+        } else {
+            format!("Applied; {}", notes.join("; "))
+        };
     }
 
     fn add(&mut self) {
@@ -209,28 +592,56 @@ impl App {
             ("appearance", Some(Field::Wallpaper)) => return self.choose_wallpaper(),
             ("workspaces", _) => {
                 if self.cfg.workspaces.names.len() < 9 {
-                    self.mode = Mode::Rename { index: None, buf: String::new() };
+                    self.mode = Mode::Rename {
+                        index: None,
+                        buf: String::new(),
+                    };
                 }
                 return;
             }
             _ => return,
         };
-        let ctx = Ctx { cfg: &self.cfg, apps: &self.apps, browser: None };
+        let ctx = Ctx {
+            cfg: &self.cfg,
+            apps: &self.apps,
+            browser: None,
+        };
         let items = pages::add_candidates(&ctx, page);
-        self.mode = Mode::Picker { items, filter: String::new(), sel: 0, target };
+        self.mode = Mode::Picker {
+            items,
+            filter: String::new(),
+            sel: 0,
+            target,
+        };
     }
 
     fn choose_wallpaper(&mut self) {
         let items = pages::wallpaper_candidates();
-        let sel = items.iter().position(|i| i.0 == self.cfg.desktop.wallpaper).unwrap_or(0);
-        self.mode = Mode::Picker { items, filter: String::new(), sel, target: Target::Wallpaper };
+        let sel = items
+            .iter()
+            .position(|i| i.0 == self.cfg.desktop.wallpaper)
+            .unwrap_or(0);
+        self.mode = Mode::Picker {
+            items,
+            filter: String::new(),
+            sel,
+            target: Target::Wallpaper,
+        };
     }
 
     fn picked(&mut self, id: String, target: Target) {
         match target {
             Target::Wallpaper => self.cfg.desktop.wallpaper = id,
-            Target::DockSide(at) => self.cfg.dock.side.insert(at.min(self.cfg.dock.side.len()), id),
-            Target::DockLong(at) => self.cfg.dock.blocks.insert(at.min(self.cfg.dock.blocks.len()), id),
+            Target::DockSide(at) => self
+                .cfg
+                .dock
+                .side
+                .insert(at.min(self.cfg.dock.side.len()), id),
+            Target::DockLong(at) => self
+                .cfg
+                .dock
+                .blocks
+                .insert(at.min(self.cfg.dock.blocks.len()), id),
             Target::MenuItems => self.cfg.toggle_menu_item(&id),
             Target::Favorites => self.cfg.favorites.apps.push(id),
         }
@@ -256,7 +667,12 @@ impl App {
                 }
                 return;
             }
-            Mode::Picker { items, filter, sel, target } => {
+            Mode::Picker {
+                items,
+                filter,
+                sel,
+                target,
+            } => {
                 let shown: Vec<(String, String)> = items
                     .iter()
                     .filter(|(id, l)| {
@@ -319,6 +735,92 @@ impl App {
                 }
                 return;
             }
+            Mode::Form(form) => {
+                let n = form.fields.len();
+                match k.code {
+                    KeyCode::Esc => self.mode = Mode::Normal,
+                    KeyCode::Tab | KeyCode::Down => form.sel = (form.sel + 1) % n,
+                    KeyCode::BackTab | KeyCode::Up => form.sel = (form.sel + n - 1) % n,
+                    KeyCode::Left | KeyCode::Right if !form.fields[form.sel].choices.is_empty() => {
+                        let f = &mut form.fields[form.sel];
+                        let i = f.choices.iter().position(|c| *c == f.value).unwrap_or(0);
+                        let m = f.choices.len();
+                        f.value = f.choices[if k.code == KeyCode::Left {
+                            (i + m - 1) % m
+                        } else {
+                            (i + 1) % m
+                        }]
+                        .clone();
+                    }
+                    KeyCode::Backspace => {
+                        form.fields[form.sel].value.pop();
+                    }
+                    KeyCode::Enter => {
+                        if form.sel + 1 < n && !form.fields[form.sel + 1].choices.is_empty()
+                            || form.sel + 1 < n && form.fields[form.sel + 1].value.is_empty()
+                        {
+                            form.sel += 1;
+                        } else {
+                            let act = form.done();
+                            self.mode = Mode::Normal;
+                            self.do_act(act);
+                        }
+                    }
+                    KeyCode::Char(ch)
+                        if !ctrl
+                            && form.fields[form.sel].choices.is_empty()
+                            && form.fields[form.sel].value.chars().count() < 200 =>
+                    {
+                        form.fields[form.sel].value.push(ch);
+                    }
+                    _ => {}
+                }
+                return;
+            }
+            Mode::Confirm(c) => {
+                let n = c.buttons.len();
+                match k.code {
+                    KeyCode::Left | KeyCode::Up | KeyCode::BackTab | KeyCode::Char('k') => {
+                        c.sel = (c.sel + n - 1) % n
+                    }
+                    KeyCode::Right | KeyCode::Down | KeyCode::Tab | KeyCode::Char('j') => {
+                        c.sel = (c.sel + 1) % n
+                    }
+                    KeyCode::Enter | KeyCode::Char(' ') | KeyCode::Esc => {
+                        // Esc takes the timed choice (go back), else cancels.
+                        let i = match (k.code, c.deadline) {
+                            (KeyCode::Esc, Some((_, i))) => i,
+                            (KeyCode::Esc, None) => {
+                                self.mode = Mode::Normal;
+                                return;
+                            }
+                            _ => c.sel,
+                        };
+                        let act = std::mem::replace(&mut c.buttons[i].1, sys::Act::None);
+                        self.mode = Mode::Normal;
+                        self.do_act(act);
+                    }
+                    _ => {}
+                }
+                return;
+            }
+            Mode::Job => {
+                let (asking, done) = self
+                    .job
+                    .as_ref()
+                    .map_or((false, true), |j| (j.question.is_some(), j.done.is_some()));
+                match k.code {
+                    KeyCode::Enter | KeyCode::Char('y') if asking => self.job_answer(true),
+                    KeyCode::Esc | KeyCode::Char('n') if asking => self.job_answer(false),
+                    KeyCode::Enter | KeyCode::Esc if done => {
+                        self.mode = Mode::Normal;
+                        self.job = None;
+                        self.probe_now = true;
+                    }
+                    _ => {}
+                }
+                return;
+            }
             Mode::Normal => {}
         }
 
@@ -354,25 +856,62 @@ impl App {
 
         let row = self.current();
         let field = row.as_ref().and_then(|r| r.field().cloned());
+        if self.is_sys_page() {
+            let key = match k.code {
+                KeyCode::Enter | KeyCode::Char(' ') => Some(sys::Key::Enter),
+                KeyCode::Left | KeyCode::Char('h') => Some(sys::Key::Left),
+                KeyCode::Right | KeyCode::Char('l') => Some(sys::Key::Right),
+                KeyCode::Delete | KeyCode::Char('x') => Some(sys::Key::Del),
+                KeyCode::Char(c) if !ctrl && !matches!(c, 'j' | 'k' | 'q' | 'J' | 'K') => {
+                    Some(sys::Key::Char(c))
+                }
+                _ => None,
+            };
+            if let Some(key) = key {
+                let f = match &field {
+                    Some(Field::Sys(f)) => Some(f.clone()),
+                    _ if matches!(key, sys::Key::Char(_)) => Some(String::new()),
+                    _ => None,
+                };
+                if let Some(f) = f {
+                    let act = self.sys_key(&f, key);
+                    self.do_act(act);
+                    return;
+                }
+            }
+        }
         match k.code {
             KeyCode::Esc | KeyCode::Tab | KeyCode::BackTab => self.focus = Focus::Side,
-            KeyCode::Up | KeyCode::Char('K') if shift || k.code == KeyCode::Char('K') => self.shift(field, -1),
-            KeyCode::Down | KeyCode::Char('J') if shift || k.code == KeyCode::Char('J') => self.shift(field, 1),
+            KeyCode::Up | KeyCode::Char('K') if shift || k.code == KeyCode::Char('K') => {
+                self.shift(field, -1)
+            }
+            KeyCode::Down | KeyCode::Char('J') if shift || k.code == KeyCode::Char('J') => {
+                self.shift(field, 1)
+            }
             KeyCode::Up | KeyCode::Char('k') => self.move_sel(false),
             KeyCode::Down | KeyCode::Char('j') => self.move_sel(true),
             KeyCode::Left | KeyCode::Char('h') | KeyCode::Right | KeyCode::Char('l') => {
                 if let Some(f) = &field {
-                    let dir = if matches!(k.code, KeyCode::Left | KeyCode::Char('h')) { -1 } else { 1 };
+                    let dir = if matches!(k.code, KeyCode::Left | KeyCode::Char('h')) {
+                        -1
+                    } else {
+                        1
+                    };
                     pages::cycle(&mut self.cfg, f, dir);
                     self.select_field(f);
                 }
             }
             KeyCode::Enter | KeyCode::Char(' ') => match (&row, &field) {
-                (Some(Row::Theme { idx, .. }), _) => self.cfg.appearance.theme = THEMES[*idx].id.to_string(),
+                (Some(Row::Theme { idx, .. }), _) => {
+                    self.cfg.appearance.theme = THEMES[*idx].id.to_string()
+                }
                 (_, Some(Field::Browser(id))) => self.browser = Some(id.clone()),
                 (_, Some(Field::Wallpaper)) => self.choose_wallpaper(),
                 (_, Some(Field::WsName(i))) => {
-                    self.mode = Mode::Rename { index: Some(*i), buf: self.cfg.workspaces.names[*i].clone() }
+                    self.mode = Mode::Rename {
+                        index: Some(*i),
+                        buf: self.cfg.workspaces.names[*i].clone(),
+                    }
                 }
                 (_, Some(f)) => pages::toggle(&mut self.cfg, f),
                 _ => {}
@@ -400,7 +939,9 @@ impl App {
     /// Moves the selected list entry up or down.
     fn shift(&mut self, field: Option<Field>, dir: i32) {
         let Some(f) = field else { return };
-        let Some((list, i)) = pages::list_mut(&mut self.cfg, &f) else { return };
+        let Some((list, i)) = pages::list_mut(&mut self.cfg, &f) else {
+            return;
+        };
         let j = i as i32 + dir;
         if j < 0 || j as usize >= list.len() {
             return;
@@ -430,18 +971,36 @@ impl App {
         let p = &self.pal;
         let area = f.area();
         f.render_widget(Block::default().style(Style::default().bg(c(p.base))), area);
-        let [top, body, status, prompt] =
-            Layout::vertical([Constraint::Length(1), Constraint::Min(3), Constraint::Length(1), Constraint::Length(1)]).areas(area);
-        let [side, main] = Layout::horizontal([Constraint::Length(26), Constraint::Min(20)]).areas(body);
+        let [top, body, status, prompt] = Layout::vertical([
+            Constraint::Length(1),
+            Constraint::Min(3),
+            Constraint::Length(1),
+            Constraint::Length(1),
+        ])
+        .areas(area);
+        let [side, main] =
+            Layout::horizontal([Constraint::Length(26), Constraint::Min(20)]).areas(body);
 
         let white = Color::Rgb(255, 255, 255);
         let page_label = SETTINGS_PAGES[self.page].1;
         f.render_widget(
             Paragraph::new(Line::from(vec![
-                Span::styled(" entropy_settings ", Style::default().fg(white).bg(c(p.accent)).add_modifier(Modifier::BOLD)),
+                Span::styled(
+                    " entropy_settings ",
+                    Style::default()
+                        .fg(white)
+                        .bg(c(p.accent))
+                        .add_modifier(Modifier::BOLD),
+                ),
                 Span::styled(" │ ", Style::default().fg(c(p.bright))),
-                Span::styled(page_label, Style::default().fg(c(p.text)).add_modifier(Modifier::BOLD)),
-                Span::styled("    F1 help · Tab switch pane · ^S apply · ^Q quit", Style::default().fg(c(p.muted))),
+                Span::styled(
+                    page_label,
+                    Style::default().fg(c(p.text)).add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(
+                    "    F1 help · Tab switch pane · ^S apply · ^Q quit",
+                    Style::default().fg(c(p.muted)),
+                ),
             ]))
             .style(Style::default().bg(c(p.surface))),
             top,
@@ -450,44 +1009,86 @@ impl App {
         // Sidebar.
         let mut lines = vec![Line::from(heading(p, "SETTINGS"))];
         for (i, (_, label, built)) in SETTINGS_PAGES.iter().enumerate() {
-            let n = if i < 9 { format!(" {} ", i + 1) } else { "   ".into() };
+            let n = if i < 9 {
+                format!(" {} ", i + 1)
+            } else {
+                "   ".into()
+            };
             let active = i == self.page;
             let line = if active {
-                let bg = if self.focus == Focus::Side { p.mid } else { p.deep };
+                let bg = if self.focus == Focus::Side {
+                    p.mid
+                } else {
+                    p.deep
+                };
                 Line::from(vec![
                     Span::styled(n, Style::default().fg(white).add_modifier(Modifier::BOLD)),
-                    Span::styled(format!("{label:<22}"), Style::default().fg(white).add_modifier(Modifier::BOLD)),
+                    Span::styled(
+                        format!("{label:<22}"),
+                        Style::default().fg(white).add_modifier(Modifier::BOLD),
+                    ),
                 ])
                 .style(Style::default().bg(c(bg)))
             } else {
                 Line::from(vec![
                     Span::styled(n, Style::default().fg(c(p.mid))),
-                    Span::styled(*label, Style::default().fg(if *built { c(p.text) } else { c(p.muted) })),
+                    Span::styled(
+                        *label,
+                        Style::default().fg(if *built { c(p.text) } else { c(p.muted) }),
+                    ),
                 ])
             };
             lines.push(line);
         }
         f.render_widget(
-            Paragraph::new(lines).block(Block::default().borders(Borders::RIGHT).border_style(Style::default().fg(c(p.line)))),
+            Paragraph::new(lines).block(
+                Block::default()
+                    .borders(Borders::RIGHT)
+                    .border_style(Style::default().fg(c(p.line))),
+            ),
             side,
         );
 
         // Page.
         let rows = self.rows();
-        let sel = if self.focus == Focus::Main { Some(self.sel) } else { None };
-        let lines: Vec<Line> = rows.iter().enumerate().map(|(i, r)| self.row_line(r, sel == Some(i))).collect();
+        let sel = if self.focus == Focus::Main {
+            Some(self.sel)
+        } else {
+            None
+        };
+        let lines: Vec<Line> = rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| self.row_line(r, sel == Some(i)))
+            .collect();
         let h = main.height as usize;
-        let scroll = if self.sel + 3 > h { (self.sel + 3 - h) as u16 } else { 0 };
-        f.render_widget(Paragraph::new(lines).scroll((scroll, 0)), main.inner(ratatui::layout::Margin { horizontal: 1, vertical: 0 }));
+        let scroll = if self.sel + 3 > h {
+            (self.sel + 3 - h) as u16
+        } else {
+            0
+        };
+        f.render_widget(
+            Paragraph::new(lines).scroll((scroll, 0)),
+            main.inner(ratatui::layout::Margin {
+                horizontal: 1,
+                vertical: 0,
+            }),
+        );
 
         // Status line: [fields].
         let fields = [
             page_label.to_string(),
             format!(
                 "theme {}",
-                palette::theme(&self.cfg.appearance.theme).map(|t| t.label(self.cfg.appearance.bright)).unwrap_or("?".into())
+                palette::theme(&self.cfg.appearance.theme)
+                    .map(|t| t.label(self.cfg.appearance.bright))
+                    .unwrap_or("?".into())
             ),
-            if self.dirty() { "unsaved".into() } else { "saved".into() },
+            if self.dirty() {
+                "unsaved".into()
+            } else {
+                "saved".into()
+            },
         ];
         let mut spans = vec![Span::raw(" ")];
         for fl in fields {
@@ -498,36 +1099,79 @@ impl App {
         if !self.msg.is_empty() {
             spans.push(Span::styled(self.msg.clone(), Style::default().fg(c(p.ok))));
         }
-        f.render_widget(Paragraph::new(Line::from(spans)).style(Style::default().bg(c(p.surface))), status);
+        f.render_widget(
+            Paragraph::new(Line::from(spans)).style(Style::default().bg(c(p.surface))),
+            status,
+        );
 
         let hints = match (&self.mode, &self.focus, self.page_id()) {
-            (Mode::Picker { target: Target::Wallpaper, .. }, ..) => {
-                "type to filter, or a full path · ↑↓ choose · Enter use · Esc cancel"
-            }
+            (
+                Mode::Picker {
+                    target: Target::Wallpaper,
+                    ..
+                },
+                ..,
+            ) => "type to filter, or a full path · ↑↓ choose · Enter use · Esc cancel",
             (Mode::Picker { .. }, ..) => "type to filter · ↑↓ choose · Enter add · Esc cancel",
             (Mode::Rename { .. }, ..) => "type a name · Enter save · Esc cancel",
-            (Mode::ConfirmQuit, ..) => "unsaved changes: s save and quit · d discard and quit · Esc stay",
+            (Mode::ConfirmQuit, ..) => {
+                "unsaved changes: s save and quit · d discard and quit · Esc stay"
+            }
+            (Mode::Form(f), ..) => f.note.as_str(),
+            (Mode::Confirm(_), ..) => "←→ choose · Enter confirm · Esc cancel",
+            (Mode::Job, ..) => match &self.job {
+                Some(j) if j.question.is_some() => "Enter yes · Esc no",
+                Some(j) if j.done.is_some() => "Enter close",
+                _ => "working…",
+            },
             (_, Focus::Side, _) => "↑↓ category · Enter or Tab open · 1-9 jump · q quit",
-            (_, _, "dock") => "←→ change value · Enter toggle · a add block · Del remove · Shift+↑↓ move · ^S apply",
+            (_, _, "dock") => {
+                "←→ change value · Enter toggle · a add block · Del remove · Shift+↑↓ move · ^S apply"
+            }
             (_, _, "menu") => "Enter toggle · a add · Del remove · Shift+↑↓ move · ^S apply",
-            (_, _, "workspaces") => "←→ count · Enter rename · a add · Del remove · Shift+↑↓ move · ^S apply",
+            (_, _, "workspaces") => {
+                "←→ count · Enter rename · a add · Del remove · Shift+↑↓ move · ^S apply"
+            }
+            (_, _, "sound") => "←→ volume · Enter default or mute · m mute · changes at once",
+            (_, _, "network") => "Enter connect · Del forget · r search again",
+            (_, _, "bluetooth") => "Enter connect or pair · s search · Del forget",
+            (_, _, "power") => "←→ change · Enter choose · ^S apply the timers",
+            (_, _, "display") => "Enter pick an output · ←→ change · ^S apply",
+            (_, _, "users") => "Enter options · a add a user",
+            (_, _, "updates") => "Enter choose · versions need the admin password",
             _ => "↑↓ choose · Enter select · ^S apply · Esc back",
         };
         f.render_widget(
             Paragraph::new(Line::from(vec![
-                Span::styled(format!("[{}] ", self.page_id()), Style::default().fg(c(p.accent))),
+                Span::styled(
+                    format!("[{}] ", self.page_id()),
+                    Style::default().fg(c(p.accent)),
+                ),
                 Span::styled(hints, Style::default().fg(c(p.muted))),
             ])),
             prompt,
         );
 
         match &self.mode {
-            Mode::Picker { items, filter, sel, target } => {
-                let title = if matches!(target, Target::Wallpaper) { " Wallpaper " } else { " Add " };
+            Mode::Picker {
+                items,
+                filter,
+                sel,
+                target,
+            } => {
+                let title = if matches!(target, Target::Wallpaper) {
+                    " Wallpaper "
+                } else {
+                    " Add "
+                };
                 self.draw_picker(f, area, title, items, filter, *sel)
             }
             Mode::Rename { index, buf } => {
-                let title = if index.is_some() { " Rename workspace " } else { " New workspace " };
+                let title = if index.is_some() {
+                    " Rename workspace "
+                } else {
+                    " New workspace "
+                };
                 let r = centered(area, 44, 3);
                 f.render_widget(Clear, r);
                 f.render_widget(
@@ -543,7 +1187,9 @@ impl App {
                 let r = centered(area, 50, 3);
                 f.render_widget(Clear, r);
                 f.render_widget(
-                    Paragraph::new(" s save and quit · d discard · Esc stay").style(Style::default().fg(c(p.text))).block(self.popup(" Unsaved changes ")),
+                    Paragraph::new(" s save and quit · d discard · Esc stay")
+                        .style(Style::default().fg(c(p.text)))
+                        .block(self.popup(" Unsaved changes ")),
                     r,
                 );
             }
@@ -573,26 +1219,226 @@ impl App {
                     .collect();
                 f.render_widget(Paragraph::new(lines).block(self.popup(" Keys ")), r);
             }
+            Mode::Form(form) => self.draw_form(f, area, form),
+            Mode::Confirm(c) => self.draw_confirm(f, area, c),
+            Mode::Job => self.draw_job(f, area),
             Mode::Normal => {}
         }
+    }
+
+    fn draw_form(&self, f: &mut Frame, area: Rect, form: &sys::Form) {
+        let p = &self.pal;
+        let r = centered(area, 62, form.fields.len() as u16 * 2 + 3);
+        f.render_widget(Clear, r);
+        let mut lines = vec![Line::raw("")];
+        for (i, fl) in form.fields.iter().enumerate() {
+            let on = i == form.sel;
+            let shown = if fl.secret {
+                "•".repeat(fl.value.chars().count())
+            } else {
+                fl.value.clone()
+            };
+            let mut spans = vec![
+                Span::styled(
+                    if on { " ▸ " } else { "   " },
+                    Style::default().fg(c(p.bright)),
+                ),
+                Span::styled(format!("{:<12}", fl.label), Style::default().fg(c(p.text2))),
+            ];
+            if fl.choices.is_empty() {
+                spans.push(Span::styled(
+                    format!(" {shown:<38}"),
+                    Style::default().fg(c(p.text)).bg(c(p.raised)),
+                ));
+                if on {
+                    spans.push(Span::styled("█", Style::default().fg(c(p.accent))));
+                }
+            } else {
+                spans.push(Span::styled(
+                    format!("‹ {shown} ›"),
+                    if on {
+                        Style::default().fg(Color::Rgb(255, 255, 255)).bg(c(p.mid))
+                    } else {
+                        Style::default().fg(c(p.text))
+                    },
+                ));
+            }
+            lines.push(Line::from(spans));
+            lines.push(Line::raw(""));
+        }
+        f.render_widget(Paragraph::new(lines).block(self.popup(&form.title)), r);
+    }
+
+    fn draw_confirm(&self, f: &mut Frame, area: Rect, cf: &sys::Confirm) {
+        let p = &self.pal;
+        let vertical = cf.buttons.len() > 3;
+        let extra = if cf.deadline.is_some() { 2 } else { 0 };
+        let h = cf.lines.len() as u16
+            + if vertical {
+                cf.buttons.len() as u16 + 1
+            } else {
+                2
+            }
+            + 3
+            + extra;
+        let r = centered(area, 66, h);
+        f.render_widget(Clear, r);
+        let mut lines = vec![Line::raw("")];
+        for l in &cf.lines {
+            lines.push(Line::from(Span::styled(
+                l.clone(),
+                Style::default().fg(c(p.text)),
+            )));
+        }
+        if let Some((at, i)) = cf.deadline {
+            let left = at.saturating_duration_since(Instant::now()).as_secs() + 1;
+            lines.push(Line::raw(""));
+            lines.push(Line::from(vec![
+                Span::styled(
+                    format!("  {} in ", cf.buttons[i].0),
+                    Style::default().fg(c(p.text2)),
+                ),
+                Span::styled(
+                    format!("{left} s"),
+                    Style::default()
+                        .fg(c(p.bright))
+                        .add_modifier(Modifier::BOLD),
+                ),
+            ]));
+        }
+        lines.push(Line::raw(""));
+        let button = |i: usize, label: &str| {
+            if i == cf.sel {
+                Span::styled(
+                    format!(" {label} "),
+                    Style::default()
+                        .fg(Color::Rgb(255, 255, 255))
+                        .bg(c(p.accent))
+                        .add_modifier(Modifier::BOLD),
+                )
+            } else {
+                Span::styled(
+                    format!(" {label} "),
+                    Style::default().fg(c(p.text)).bg(c(p.raised)),
+                )
+            }
+        };
+        if vertical {
+            for (i, (label, _)) in cf.buttons.iter().enumerate() {
+                lines.push(Line::from(vec![Span::raw("  "), button(i, label)]));
+            }
+        } else {
+            let mut spans = vec![Span::raw("  ")];
+            for (i, (label, _)) in cf.buttons.iter().enumerate() {
+                spans.push(button(i, label));
+                spans.push(Span::raw("   "));
+            }
+            lines.push(Line::from(spans));
+        }
+        f.render_widget(Paragraph::new(lines).block(self.popup(&cf.title)), r);
+    }
+
+    fn draw_job(&self, f: &mut Frame, area: Rect) {
+        let p = &self.pal;
+        let Some(job) = &self.job else { return };
+        let r = centered(area, 76, 16.min(area.height));
+        f.render_widget(Clear, r);
+        let room = r.height.saturating_sub(6) as usize;
+        let mut lines = vec![Line::raw("")];
+        let status = match &job.done {
+            None => {
+                let spin =
+                    ["◐", "◓", "◑", "◒"][(job.started.elapsed().as_millis() / 250 % 4) as usize];
+                let waiting = matches!(job.kind, sys::JobKind::Admin) && job.lines.is_empty();
+                Span::styled(
+                    format!(
+                        "  {spin} {}",
+                        if waiting {
+                            "Waiting for the admin password…"
+                        } else {
+                            "Working…"
+                        }
+                    ),
+                    Style::default().fg(c(p.bright)),
+                )
+            }
+            Some(Ok(())) => Span::styled(
+                "  ✓ Done.",
+                Style::default().fg(c(p.ok)).add_modifier(Modifier::BOLD),
+            ),
+            Some(Err(e)) => Span::styled(
+                format!(
+                    "  ✗ {}",
+                    if e.is_empty() {
+                        "It didn't work; the last lines say why."
+                    } else {
+                        e
+                    }
+                ),
+                Style::default().fg(c(p.error)).add_modifier(Modifier::BOLD),
+            ),
+        };
+        lines.push(Line::from(status));
+        lines.push(Line::raw(""));
+        let w = r.width.saturating_sub(6) as usize;
+        for l in job.lines.iter().rev().take(room).rev() {
+            let t: String = l.chars().take(w).collect();
+            lines.push(Line::from(Span::styled(
+                format!("  {t}"),
+                Style::default().fg(c(p.muted)),
+            )));
+        }
+        if let Some(q) = &job.question {
+            lines.push(Line::raw(""));
+            lines.push(Line::from(vec![
+                Span::styled(
+                    format!("  {q}  "),
+                    Style::default().fg(c(p.text)).add_modifier(Modifier::BOLD),
+                ),
+                Span::styled("Enter yes · Esc no", Style::default().fg(c(p.muted))),
+            ]));
+        }
+        f.render_widget(
+            Paragraph::new(lines).block(self.popup(&format!(" {} ", job.title))),
+            r,
+        );
     }
 
     fn popup<'a>(&self, title: &'a str) -> Block<'a> {
         Block::default()
             .borders(Borders::ALL)
-            .border_type(if self.pal.is_bright { BorderType::Thick } else { BorderType::Plain })
+            .border_type(if self.pal.is_bright {
+                BorderType::Thick
+            } else {
+                BorderType::Plain
+            })
             .border_style(Style::default().fg(c(self.pal.accent)))
-            .title(Span::styled(title, Style::default().fg(c(self.pal.bright)).add_modifier(Modifier::BOLD)))
+            .title(Span::styled(
+                title,
+                Style::default()
+                    .fg(c(self.pal.bright))
+                    .add_modifier(Modifier::BOLD),
+            ))
             .style(Style::default().bg(c(self.pal.surface)))
     }
 
-    fn draw_picker(&self, f: &mut Frame, area: Rect, title: &str, items: &[(String, String)], filter: &str, sel: usize) {
+    fn draw_picker(
+        &self,
+        f: &mut Frame,
+        area: Rect,
+        title: &str,
+        items: &[(String, String)],
+        filter: &str,
+        sel: usize,
+    ) {
         let p = &self.pal;
         let r = centered(area, 72, area.height.saturating_sub(6).min(22));
         f.render_widget(Clear, r);
         let fl = filter.to_lowercase();
-        let shown: Vec<&(String, String)> =
-            items.iter().filter(|(id, l)| l.to_lowercase().contains(&fl) || id.to_lowercase().contains(&fl)).collect();
+        let shown: Vec<&(String, String)> = items
+            .iter()
+            .filter(|(id, l)| l.to_lowercase().contains(&fl) || id.to_lowercase().contains(&fl))
+            .collect();
         let mut lines = vec![
             Line::from(vec![
                 Span::styled(" / ", Style::default().fg(c(p.accent))),
@@ -605,10 +1451,17 @@ impl App {
         let start = sel.saturating_sub(room.saturating_sub(1));
         for (i, (id, label)) in shown.iter().enumerate().skip(start).take(room) {
             let on = i == sel;
-            let st = if on { Style::default().bg(c(p.deep)) } else { Style::default() };
+            let st = if on {
+                Style::default().bg(c(p.deep))
+            } else {
+                Style::default()
+            };
             lines.push(
                 Line::from(vec![
-                    Span::styled(if on { " ▸ " } else { "   " }, Style::default().fg(c(p.bright))),
+                    Span::styled(
+                        if on { " ▸ " } else { "   " },
+                        Style::default().fg(c(p.bright)),
+                    ),
                     Span::styled(format!("{label:<24}"), Style::default().fg(c(p.text))),
                     Span::styled(id.clone(), Style::default().fg(c(p.muted))),
                 ])
@@ -616,7 +1469,10 @@ impl App {
             );
         }
         if shown.is_empty() {
-            lines.push(Line::from(Span::styled("   nothing matches", Style::default().fg(c(p.muted)))));
+            lines.push(Line::from(Span::styled(
+                "   nothing matches",
+                Style::default().fg(c(p.muted)),
+            )));
         }
         f.render_widget(Paragraph::new(lines).block(self.popup(title)), r);
     }
@@ -630,7 +1486,14 @@ impl App {
             Row::Blank => Line::raw(""),
             Row::Head(t, hint) => Line::from(vec![
                 heading(p, t),
-                Span::styled(if hint.is_empty() { String::new() } else { format!("   {hint}") }, st(p.muted)),
+                Span::styled(
+                    if hint.is_empty() {
+                        String::new()
+                    } else {
+                        format!("   {hint}")
+                    },
+                    st(p.muted),
+                ),
             ]),
             Row::Note(t) => Line::from(Span::styled(format!("   {t}"), st(p.muted))),
             Row::Group(t) => Line::from(Span::styled(format!("   {t}"), st(p.mid))),
@@ -640,7 +1503,13 @@ impl App {
                     marker(),
                     Span::styled(format!("{label:<13}"), st(p.text)),
                     if sel {
-                        Span::styled(v, Style::default().fg(white).bg(c(p.mid)).add_modifier(Modifier::BOLD))
+                        Span::styled(
+                            v,
+                            Style::default()
+                                .fg(white)
+                                .bg(c(p.mid))
+                                .add_modifier(Modifier::BOLD),
+                        )
                     } else {
                         Span::styled(v, st(p.text))
                     },
@@ -648,12 +1517,24 @@ impl App {
             }
             Row::Check { label, on, .. } => Line::from(vec![
                 marker(),
-                Span::styled(if *on { "[x] " } else { "[ ] " }, st(if *on { p.accent } else { p.muted })),
+                Span::styled(
+                    if *on { "[x] " } else { "[ ] " },
+                    st(if *on { p.accent } else { p.muted }),
+                ),
                 Span::styled(label.clone(), st(if *on { p.text } else { p.text2 })),
             ]),
-            Row::Item { glyph, name, kind, note, .. } => Line::from(vec![
+            Row::Item {
+                glyph,
+                name,
+                kind,
+                note,
+                ..
+            } => Line::from(vec![
                 marker(),
-                Span::styled(format!("{glyph:<3}"), st(if sel { p.bright } else { p.accent })),
+                Span::styled(
+                    format!("{glyph:<3}"),
+                    st(if sel { p.bright } else { p.accent }),
+                ),
                 Span::styled(format!("{name:<20}"), st(p.text)),
                 Span::styled(format!("{kind:<10}"), st(p.text2)),
                 Span::styled(note.clone(), st(p.muted)),
@@ -662,7 +1543,10 @@ impl App {
                 let t = &THEMES[*idx];
                 Line::from(vec![
                     marker(),
-                    Span::styled("  ", Style::default().bg(c(t.palette(self.cfg.appearance.bright).accent))),
+                    Span::styled(
+                        "  ",
+                        Style::default().bg(c(t.palette(self.cfg.appearance.bright).accent)),
+                    ),
                     Span::styled(format!(" {:<12}", t.name), st(p.text)),
                     Span::styled(t.blurb, st(p.muted)),
                     Span::styled(if *current { "   ✓ chosen" } else { "" }, st(p.accent)),
@@ -672,8 +1556,49 @@ impl App {
                 Span::styled(format!("   {k:<12}"), st(p.text2)),
                 Span::styled(v.clone(), st(p.text)),
             ]),
+            Row::Meter {
+                label, pct, muted, ..
+            } => {
+                let w = 20usize;
+                let n = (*pct as usize * w).div_ceil(100).min(w);
+                let fill = if *muted {
+                    p.muted
+                } else if sel {
+                    p.bright
+                } else {
+                    p.accent
+                };
+                let name: String = label.chars().take(16).collect();
+                Line::from(vec![
+                    marker(),
+                    Span::styled(format!("{name:<17}"), st(p.text)),
+                    Span::styled("█".repeat(n), st(fill)),
+                    Span::styled("█".repeat(w - n), st(p.raised)),
+                    Span::styled(format!(" {pct:>3}%"), st(p.text)),
+                    Span::styled(if *muted { "  muted" } else { "" }, st(p.muted)),
+                ])
+            }
+            Row::Art(spans) => Line::from(
+                spans
+                    .iter()
+                    .map(|(t, tone)| {
+                        let col = match tone {
+                            pages::Tone::Text => p.text,
+                            pages::Tone::Dim => p.text2,
+                            pages::Tone::Muted => p.muted,
+                            pages::Tone::Line => p.line,
+                            pages::Tone::Accent => p.accent,
+                        };
+                        Span::styled(t.clone(), st(col))
+                    })
+                    .collect::<Vec<_>>(),
+            ),
         };
-        if sel { line.style(Style::default().bg(c(p.deep))) } else { line }
+        if sel {
+            line.style(Style::default().bg(c(p.deep)))
+        } else {
+            line
+        }
     }
 }
 
@@ -682,7 +1607,10 @@ impl App {
 fn heading(p: &Palette, t: &str) -> Span<'static> {
     let bold = Style::default().add_modifier(Modifier::BOLD);
     if p.is_bright {
-        Span::styled(format!(" {t} "), bold.fg(Color::Rgb(255, 255, 255)).bg(c(p.dim)))
+        Span::styled(
+            format!(" {t} "),
+            bold.fg(Color::Rgb(255, 255, 255)).bg(c(p.dim)),
+        )
     } else {
         Span::styled(format!(" {t}"), bold.fg(c(p.accent)))
     }
@@ -691,7 +1619,12 @@ fn heading(p: &Palette, t: &str) -> Span<'static> {
 fn centered(area: Rect, w: u16, h: u16) -> Rect {
     let w = w.min(area.width);
     let h = h.min(area.height);
-    Rect { x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h }
+    Rect {
+        x: area.x + (area.width - w) / 2,
+        y: area.y + (area.height - h) / 2,
+        width: w,
+        height: h,
+    }
 }
 
 fn main() -> anyhow::Result<()> {
@@ -700,9 +1633,24 @@ fn main() -> anyhow::Result<()> {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--page" => start = args.next(),
+            "--idle-args" => {
+                println!("{}", ShellConfig::load().power.swayidle_args());
+                return Ok(());
+            }
+            "--night-light" => {
+                use std::os::unix::process::CommandExt;
+                let Some(a) = ShellConfig::load().night.wlsunset_args() else {
+                    return Ok(());
+                };
+                return Err(Command::new("wlsunset").args(a).exec().into());
+            }
+            "--apply-displays" => return sys::display::apply_saved(),
             "-h" | "--help" => {
                 let ids: Vec<&str> = SETTINGS_PAGES.iter().map(|p| p.0).collect();
-                println!("usage: entropy-settings [--page ID]\npages: {}", ids.join(", "));
+                println!(
+                    "usage: entropy-settings [--page ID]\npages: {}",
+                    ids.join(", ")
+                );
                 return Ok(());
             }
             _ => anyhow::bail!("unknown option {a} (try --help)"),
@@ -710,6 +1658,7 @@ fn main() -> anyhow::Result<()> {
     }
     let cfg = ShellConfig::load();
     let browser = current_browser();
+    let (tx, rx) = channel();
     let mut app = App {
         saved: cfg.clone(),
         cfg,
@@ -723,12 +1672,22 @@ fn main() -> anyhow::Result<()> {
         mode: Mode::Normal,
         msg: String::new(),
         quit: false,
+        sys: sys::Sys::default(),
+        tx,
+        rx,
+        probing: false,
+        probe_now: true,
+        last_probe: Instant::now(),
+        job: None,
+        job_stdin: None,
+        term_cmd: None,
     };
     app.go_page(0);
     if let Some(id) = start {
         if let Some(i) = SETTINGS_PAGES.iter().position(|p| p.0 == id) {
             app.go_page(i);
-            if !app.selectable().is_empty() {
+            // A system page has nothing to choose until it has read the system.
+            if !app.selectable().is_empty() || app.is_sys_page() {
                 app.focus = Focus::Main;
             }
         }
@@ -740,8 +1699,36 @@ fn main() -> anyhow::Result<()> {
     let mut term = Terminal::new(CrosstermBackend::new(out))?;
     let result = (|| -> anyhow::Result<()> {
         while !app.quit {
+            app.tick();
+            if let Some(argv) = app.term_cmd.take() {
+                // Hand the terminal to the command (passwd), then come back.
+                disable_raw_mode()?;
+                execute!(
+                    term.backend_mut(),
+                    LeaveAlternateScreen,
+                    crossterm::cursor::Show
+                )?;
+                let ok = Command::new(&argv[0])
+                    .args(&argv[1..])
+                    .status()
+                    .is_ok_and(|s| s.success());
+                print!(
+                    "\n{} Press Enter to go back to Settings.",
+                    if ok { "Done." } else { "Nothing was changed." }
+                );
+                let _ = io::stdout().flush();
+                let _ = io::stdin().read_line(&mut String::new());
+                enable_raw_mode()?;
+                execute!(term.backend_mut(), EnterAlternateScreen)?;
+                term.clear()?;
+                app.msg = if ok {
+                    "Password changed.".into()
+                } else {
+                    String::new()
+                };
+            }
             term.draw(|f| app.draw(f))?;
-            if event::poll(Duration::from_millis(500))?
+            if event::poll(Duration::from_millis(200))?
                 && let Event::Key(k) = event::read()?
                 && k.kind == KeyEventKind::Press
             {

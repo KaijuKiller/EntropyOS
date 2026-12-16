@@ -24,7 +24,12 @@ fn user_dir() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
-        .unwrap_or_else(|| std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join(".local/share"))
+        .unwrap_or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_default()
+                .join(".local/share")
+        })
         .join("icons")
 }
 
@@ -65,9 +70,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         let (user, sys) = (d.join("user"), d.join("sys"));
         link(&user, &sys, "Entropy-Cobalt").unwrap();
-        assert_eq!(std::fs::read_link(user.join("Entropy")).unwrap(), sys.join("Entropy-Cobalt"));
+        assert_eq!(
+            std::fs::read_link(user.join("Entropy")).unwrap(),
+            sys.join("Entropy-Cobalt")
+        );
         link(&user, &sys, "Entropy-Mono").unwrap();
-        assert_eq!(std::fs::read_link(user.join("Entropy")).unwrap(), sys.join("Entropy-Mono"));
+        assert_eq!(
+            std::fs::read_link(user.join("Entropy")).unwrap(),
+            sys.join("Entropy-Mono")
+        );
         link(&user, &sys, "Entropy").unwrap();
         assert!(std::fs::symlink_metadata(user.join("Entropy")).is_err());
         // A real folder is never replaced.

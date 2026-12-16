@@ -28,12 +28,21 @@ pub fn battery() -> Option<String> {
 }
 
 fn run(cmd: &str, args: &[&str]) -> Option<String> {
-    let o = Command::new(cmd).args(args).stderr(Stdio::null()).output().ok()?;
-    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+    let o = Command::new(cmd)
+        .args(args)
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    o.status
+        .success()
+        .then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
 pub fn network() -> Option<String> {
-    let out = run("nmcli", &["-t", "-f", "NAME,TYPE", "connection", "show", "--active"])?;
+    let out = run(
+        "nmcli",
+        &["-t", "-f", "NAME,TYPE", "connection", "show", "--active"],
+    )?;
     let name = out
         .lines()
         .filter_map(|l| l.rsplit_once(':'))
@@ -47,5 +56,9 @@ pub fn volume() -> Option<String> {
     let mut parts = out.split_whitespace().skip(1);
     let v: f32 = parts.next()?.parse().ok()?;
     let muted = out.contains("MUTED");
-    Some(format!("vol {}%{}", (v * 100.0).round() as i32, if muted { " muted" } else { "" }))
+    Some(format!(
+        "vol {}%{}",
+        (v * 100.0).round() as i32,
+        if muted { " muted" } else { "" }
+    ))
 }

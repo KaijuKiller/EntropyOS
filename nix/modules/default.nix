@@ -10,6 +10,7 @@
     ./desktop.nix
     ./greeter.nix
     ./boot.nix
+    ./system-settings.nix
     ./profiles/gaming.nix
   ];
 
