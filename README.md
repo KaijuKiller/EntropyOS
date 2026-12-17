@@ -284,8 +284,8 @@ dock block rather than counting as one more terminal.
 Each window is a dot under its app's block, up to three: filled when it is
 on the workspace you're looking at, outlined when it is on another. Under
 Pinnacle the config keeps `$XDG_RUNTIME_DIR/entropy/windows` up to date for
-this (`1<TAB>app id` per visible window, `0` otherwise); under niri all dots
-are filled.
+this (`1<TAB>app id` per visible window, `0` otherwise); under niri the dock
+writes the same list itself from niri's IPC event stream (`$NIRI_SOCKET`).
 
 ## On-screen keyboard
 

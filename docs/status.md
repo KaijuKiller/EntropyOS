@@ -63,7 +63,9 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] Dock dots per workspace: filled for windows on the visible
       workspace, outlined for ones elsewhere (decided 17 December). The
       Pinnacle config writes `$XDG_RUNTIME_DIR/entropy/windows`; under niri
-      every dot is filled for now
+      the dock follows niri's IPC event stream and writes the same list.
+      The niri side is checked against a stand-in niri socket, not a real
+      niri session: niri won't draw on the test VM's software GPU
 - [x] The dock's workspace grid switches workspace (it used to add the
       tapped one to those shown, since Pinnacle's activate keeps the rest)
 - [x] GTK icon-theme caches are built: without them GTK4 apps scanned every

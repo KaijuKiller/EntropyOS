@@ -12,6 +12,8 @@
 //! ext-workspace-v1; without them the dock still works, minus the dots and
 //! the workspace grid.
 
+mod niri;
+
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 use anyhow::Context as _;
@@ -119,6 +121,10 @@ fn main() -> anyhow::Result<()> {
         waiting_for_output: false,
     };
     app.rebuild();
+
+    if let Some(path) = here_path() {
+        niri::spawn(path);
+    }
 
     let mut event_loop: EventLoop<App> = EventLoop::try_new()?;
     WaylandSource::new(conn.clone(), event_queue)
@@ -820,12 +826,9 @@ impl App {
     }
 }
 
-/// Where the Pinnacle config publishes its window list. Not under niri,
-/// where a list left by an earlier Pinnacle session would be stale.
+/// The window list: written by the Pinnacle config, or under niri by
+/// [`niri::spawn`] in this process.
 fn here_path() -> Option<PathBuf> {
-    if std::env::var_os("NIRI_SOCKET").is_some() {
-        return None;
-    }
     std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("entropy/windows"))
 }
 

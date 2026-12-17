@@ -451,6 +451,7 @@ dependencies = [
  "calloop",
  "entropy-shell",
  "rustix",
+ "serde_json",
  "smithay-client-toolkit",
  "wayland-client",
  "wayland-protocols",
