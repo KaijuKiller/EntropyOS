@@ -66,6 +66,19 @@ pub enum Tone {
     Muted,
     Line,
     Accent,
+    /// The raised background, for frames that should barely show.
+    Faint,
+}
+
+/// How the mark tiles are laid out when the terminal can draw them.
+#[derive(Clone, Copy, Debug)]
+pub struct MarkGrid {
+    pub per_row: usize,
+    /// Tile width in cells, frame included.
+    pub tile: u16,
+    /// The drawing's size in cells.
+    pub cols: u16,
+    pub rows: u16,
 }
 
 #[derive(Clone, Debug)]
@@ -112,6 +125,14 @@ pub enum Row {
     },
     /// Coloured text drawn as is (the display arrangement).
     Art(Vec<(String, Tone)>),
+    /// Like Art, with mark drawings placed over it: (mark, column) each,
+    /// `cols`×`rows` cells from this line down.
+    Pics {
+        spans: Vec<(String, Tone)>,
+        places: Vec<(usize, u16)>,
+        cols: u16,
+        rows: u16,
+    },
 }
 
 impl Row {
@@ -135,6 +156,8 @@ pub struct Ctx<'a> {
     pub cfg: &'a ShellConfig,
     pub apps: &'a std::collections::BTreeMap<String, App>,
     pub browser: Option<&'a str>,
+    /// Set when the terminal can draw the marks (kitty, Ghostty).
+    pub marks: Option<MarkGrid>,
 }
 
 fn app_name(ctx: &Ctx, id: &str) -> String {
@@ -392,6 +415,10 @@ pub fn appearance(ctx: &Ctx) -> Vec<Row> {
     rows.push(Row::Note("and while the screen is locked.".into()));
     rows.push(Row::Blank);
     rows.push(Row::Head("MARK".into(), "←→ next mark".into()));
+    if let Some(g) = ctx.marks {
+        mark_tiles(&mut rows, g, &ctx.cfg.appearance.mark);
+        rows.push(Row::Blank);
+    }
     rows.push(Row::Choice {
         label: "Mark".into(),
         value: mark_label(&ctx.cfg.appearance.mark),
@@ -804,4 +831,58 @@ pub fn add_candidates(ctx: &Ctx, page: &str) -> Vec<(String, String)> {
     };
     out.dedup();
     out
+}
+
+/// The marks as framed tiles, the current one in the accent, with blank
+/// space inside each frame for its drawing (see `graphics`).
+fn mark_tiles(rows: &mut Vec<Row>, g: MarkGrid, current: &str) {
+    const INDENT: u16 = 3;
+    let inner = (g.tile - 2) as usize;
+    let all: Vec<usize> = (0..config::MARKS.len()).collect();
+    for chunk in all.chunks(g.per_row) {
+        let line = |edge: &dyn Fn(usize) -> String, name: bool| -> Vec<(String, Tone)> {
+            let mut spans = vec![(" ".repeat(INDENT as usize), Tone::Muted)];
+            for &m in chunk {
+                let (id, label) = config::MARKS[m];
+                let on = id == current;
+                let frame = if on { Tone::Accent } else { Tone::Faint };
+                if name {
+                    spans.push(("│".into(), frame));
+                    spans.push((
+                        format!("{label:^inner$}"),
+                        if on { Tone::Text } else { Tone::Muted },
+                    ));
+                    spans.push(("│ ".into(), frame));
+                } else {
+                    spans.push((edge(inner) + " ", frame));
+                }
+            }
+            spans
+        };
+        rows.push(Row::Art(line(&|w| format!("┌{}┐", "─".repeat(w)), false)));
+        for r in 0..g.rows {
+            let places = if r == 0 {
+                chunk
+                    .iter()
+                    .enumerate()
+                    .map(|(j, &m)| {
+                        (
+                            m,
+                            INDENT + j as u16 * (g.tile + 1) + 1 + (g.tile - 2 - g.cols) / 2,
+                        )
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            rows.push(Row::Pics {
+                spans: line(&|w| format!("│{}│", " ".repeat(w)), false),
+                places,
+                cols: g.cols,
+                rows: g.rows,
+            });
+        }
+        rows.push(Row::Art(line(&|_| String::new(), true)));
+        rows.push(Row::Art(line(&|w| format!("└{}┘", "─".repeat(w)), false)));
+    }
 }

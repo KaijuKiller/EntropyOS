@@ -13,6 +13,7 @@
 //! The system pages (Sound, Network, …; see `sys`) read the computer in the
 //! background and act at once; slow or admin actions show a popup.
 
+mod graphics;
 mod pages;
 mod sys;
 
@@ -119,6 +120,10 @@ struct App {
     job_stdin: Option<ChildStdin>,
     /// A command to run on the terminal itself (passwd), outside the screen.
     term_cmd: Option<Vec<String>>,
+    /// Draws the marks in kitty and Ghostty; None elsewhere.
+    kitty: Option<graphics::Kitty>,
+    /// Where the last frame wants mark drawings.
+    marks_want: std::cell::RefCell<Vec<graphics::Place>>,
 }
 
 fn current_browser() -> Option<String> {
@@ -145,6 +150,7 @@ impl App {
             cfg: &self.cfg,
             apps: &self.apps,
             browser: self.browser.as_deref(),
+            marks: self.mark_grid(),
         };
         match self.page_id() {
             "dock" => pages::dock(&ctx),
@@ -169,6 +175,28 @@ impl App {
         self.cfg != self.saved
             || self.browser != self.browser_saved
             || self.sys.display.as_ref().is_some_and(|d| d.dirty())
+    }
+
+    /// The mark tiles' layout, if this terminal draws images and the page is
+    /// wide enough for at least four tiles a row; else the plain row is used.
+    fn mark_grid(&self) -> Option<pages::MarkGrid> {
+        self.kitty.as_ref()?;
+        let (w, _) = crossterm::terminal::size().ok()?;
+        // Sidebar (26), margins, and the rows' indent.
+        let width = w.checked_sub(26 + 2 + 3)?;
+        let (cw, ch) = graphics::cell_px();
+        let rows = 3u16;
+        let cols = ((rows as u32 * ch) as f32 / cw as f32)
+            .round()
+            .clamp(4.0, 8.0) as u16;
+        let tile = cols.max(9) + 2;
+        let per_row = (((width + 1) / (tile + 1)) as usize).min(7);
+        (per_row >= 4).then_some(pages::MarkGrid {
+            per_row,
+            tile,
+            cols,
+            rows,
+        })
     }
 
     fn is_sys_page(&self) -> bool {
@@ -605,6 +633,7 @@ impl App {
             cfg: &self.cfg,
             apps: &self.apps,
             browser: None,
+            marks: None,
         };
         let items = pages::add_candidates(&ctx, page);
         self.mode = Mode::Picker {
@@ -1067,13 +1096,39 @@ impl App {
         } else {
             0
         };
-        f.render_widget(
-            Paragraph::new(lines).scroll((scroll, 0)),
-            main.inner(ratatui::layout::Margin {
-                horizontal: 1,
-                vertical: 0,
-            }),
-        );
+        let inner = main.inner(ratatui::layout::Margin {
+            horizontal: 1,
+            vertical: 0,
+        });
+        f.render_widget(Paragraph::new(lines).scroll((scroll, 0)), inner);
+        // Mark drawings, while nothing covers the page and they fit whole.
+        let mut want = Vec::new();
+        if matches!(self.mode, Mode::Normal) {
+            for (i, r) in rows.iter().enumerate() {
+                if let Row::Pics {
+                    places,
+                    cols,
+                    rows: h,
+                    ..
+                } = r
+                    && i >= scroll as usize
+                    && i - scroll as usize + *h as usize <= inner.height as usize
+                {
+                    for &(mark, x) in places {
+                        if x + cols <= inner.width {
+                            want.push(graphics::Place {
+                                mark,
+                                x: inner.x + x,
+                                y: inner.y + (i - scroll as usize) as u16,
+                                cols: *cols,
+                                rows: *h,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        *self.marks_want.borrow_mut() = want;
 
         // Status line: [fields].
         let fields = [
@@ -1578,7 +1633,7 @@ impl App {
                     Span::styled(if *muted { "  muted" } else { "" }, st(p.muted)),
                 ])
             }
-            Row::Art(spans) => Line::from(
+            Row::Art(spans) | Row::Pics { spans, .. } => Line::from(
                 spans
                     .iter()
                     .map(|(t, tone)| {
@@ -1588,6 +1643,7 @@ impl App {
                             pages::Tone::Muted => p.muted,
                             pages::Tone::Line => p.line,
                             pages::Tone::Accent => p.accent,
+                            pages::Tone::Faint => p.raised,
                         };
                         Span::styled(t.clone(), st(col))
                     })
@@ -1681,6 +1737,8 @@ fn main() -> anyhow::Result<()> {
         job: None,
         job_stdin: None,
         term_cmd: None,
+        kitty: graphics::supported().then(graphics::Kitty::default),
+        marks_want: Default::default(),
     };
     app.go_page(0);
     if let Some(id) = start {
@@ -1721,6 +1779,9 @@ fn main() -> anyhow::Result<()> {
                 enable_raw_mode()?;
                 execute!(term.backend_mut(), EnterAlternateScreen)?;
                 term.clear()?;
+                if let Some(k) = &mut app.kitty {
+                    k.forget();
+                }
                 app.msg = if ok {
                     "Password changed.".into()
                 } else {
@@ -1728,6 +1789,10 @@ fn main() -> anyhow::Result<()> {
                 };
             }
             term.draw(|f| app.draw(f))?;
+            if let Some(k) = &mut app.kitty {
+                let want = app.marks_want.borrow();
+                k.sync(term.backend_mut(), &want, app.pal.bright)?;
+            }
             if event::poll(Duration::from_millis(200))?
                 && let Event::Key(k) = event::read()?
                 && k.kind == KeyEventKind::Press
@@ -1737,6 +1802,9 @@ fn main() -> anyhow::Result<()> {
         }
         Ok(())
     })();
+    if app.kitty.is_some() {
+        graphics::Kitty::clear(term.backend_mut())?;
+    }
     disable_raw_mode()?;
     execute!(term.backend_mut(), LeaveAlternateScreen)?;
     result

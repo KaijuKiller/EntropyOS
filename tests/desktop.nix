@@ -24,6 +24,10 @@ let
   # The dock's corner block, bottom-left (56 px blocks, 6 px margin).
   dockCorner = pkgs.writeText "dock-corner" "tap 34 766\nsleep 500\n";
   tapEnter = testLib.taps "tap-enter" [ "Enter" ];
+  # Down to the last row of Appearance (the mark), past the themes and apps.
+  downToMark = testLib.taps "down-to-mark" (pkgs.lib.replicate 30 "j");
+  # One mark on (l is →).
+  nextMark = testLib.taps "next-mark" [ "l" ];
   # Empty desktop, away from the dock: a right-click there opens the menu.
   desktopRightClick = pkgs.writeText "desktop-right-click" "move 600 300\nsleep 300\nrtap 600 300\nsleep 500\n";
   # A built-in wallpaper: checks the package is installed where Settings looks,
@@ -89,6 +93,7 @@ pkgs.testers.runNixOSTest {
 
       environment.systemPackages = [
         pkgs.foot
+        pkgs.kitty # draws the marks in Settings (kitty graphics)
         pkgs.wayland-utils # wayland-info
         testLib.vpointer
         # Records what the keyboard test types.
@@ -280,6 +285,23 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("grep -q '\"bluetooth\": true' /etc/nixos/entropy.json", timeout=120)
         machine.sleep(4)
         machine.screenshot("settings-bluetooth-installed")
+        machine.succeed("pkill -u alice -x entropy-setting")
+        spawn("entropy-keyboard --toggle")
+        machine.sleep(3)
+
+    with subtest("Settings draws the marks in kitty"):
+        # Only kitty on screen (the keyboard test leaves a foot open).
+        machine.succeed("pkill -u alice -x foot || true")
+        machine.sleep(2)
+        spawn("kitty entropy-settings --page appearance")
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=60)
+        machine.sleep(10)
+        spawn("entropy-keyboard --toggle")
+        machine.sleep(5)
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${downToMark}"))
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${nextMark}"))
+        machine.sleep(3)
+        machine.screenshot("settings-marks-kitty")
         machine.succeed("pkill -u alice -x entropy-setting")
         spawn("entropy-keyboard --toggle")
         machine.sleep(3)

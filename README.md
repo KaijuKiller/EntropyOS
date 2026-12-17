@@ -243,7 +243,7 @@ and the dock reloads when it changes.
   callbacks. Spiral and Descent run at 20 fps and cost about a quarter of one
   core at 1080p in software; Signal runs at 30 fps for well under a tenth.
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
-  Entropy first, a Bright switch for the louder version of each, which apps follow them, and the wallpaper), Dock, Step menu (main steps, Settings categories,
+  Entropy first, a Bright switch for the louder version of each, which apps follow them, the wallpaper, and the mark, drawn in a grid in kitty and Ghostty), Dock, Step menu (main steps, Settings categories,
   favorites), Workspaces (count and names; Pinnacle reads them at login),
   Default apps (browser, terminal), Keyboard & mouse (the on-screen keyboard's
   corner button) and About. ^S applies.

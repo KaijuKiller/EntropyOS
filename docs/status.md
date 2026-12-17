@@ -9,8 +9,6 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Waiting on a decision
 
-- [ ] **Mark picker layout.** Settings offers the 14 marks as a `◂ name ▸` choice;
-      the mock-up showed a two-column list. Keep the choice row, or build the list?
 - [ ] **Live wallpaper cost.** Spiral and Descent use about a quarter of one core
       at 1080p (software rendering, 20 fps). Fine as is, lower the rate, or
       move them to the GPU later?
@@ -52,7 +50,9 @@ how things should look is [style-guide.md](style-guide.md).
       right-click actions, opens beside the dock or at the pointer
 - [x] Dock: blocks in an L around a corner, under windows by default, the
       chosen mark on its corner block
-- [x] Mark picker: Settings › Appearance › Mark (dock corner and step menu)
+- [x] Mark picker: Settings › Appearance › Mark (dock corner and step menu).
+      In kitty and Ghostty it shows the 14 marks drawn in a grid (kitty
+      graphics); other terminals get the `‹ name ›` row (decided 17 December)
 - [x] Cursor theme "Entropy": square black-and-red pointers, the Hourglass as the
       busy cursor (runs, then flips)
 - [x] Icon theme "Entropy": apps, places and file types in the style of the
@@ -107,6 +107,11 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Known rough edges
 
+- [ ] The default terminal is alacritty, which can't draw the mark grid, so
+      Settings shows the plain row there. Make Ghostty the default terminal?
+- [ ] Under Pinnacle in the VM test, Ghostty runs but its window never
+      appears (it shows fine under niri at the login screen); kitty is used
+      to test the mark grid until this is looked at
 - [ ] The keyboard crate has two old clippy warnings (a collapsible `if`, a
       function with too many arguments)
 - [ ] "splash" appears twice on the ISO's kernel command line (harmless)
