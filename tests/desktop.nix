@@ -28,6 +28,9 @@ let
   downToMark = testLib.taps "down-to-mark" (pkgs.lib.replicate 30 "j");
   # One mark on (l is →).
   nextMark = testLib.taps "next-mark" [ "l" ];
+  # A click on the Ghostty window above the keyboard: a new Ghostty window
+  # holds keys from the on-screen keyboard until it gets one (docs/status.md).
+  clickWindow = pkgs.writeText "click-window" "move 640 200\nsleep 300\ntap 640 200\nsleep 500\n";
   # Empty desktop, away from the dock: a right-click there opens the menu.
   desktopRightClick = pkgs.writeText "desktop-right-click" "move 600 300\nsleep 300\nrtap 600 300\nsleep 500\n";
   # A built-in wallpaper: checks the package is installed where Settings looks,
@@ -293,11 +296,12 @@ pkgs.testers.runNixOSTest {
         machine.succeed("pkill -u alice -x foot || true")
         machine.sleep(2)
         spawn("ghostty -e entropy-settings --page appearance")
-        # Without icon-theme caches this took 30-50 s; with them, a few.
-        machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=20)
+        # 30-55 s before the icon-theme caches; about 20 s now (software GL).
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=45)
         machine.sleep(10)
         spawn("entropy-keyboard --toggle")
         machine.sleep(5)
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${clickWindow}"))
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${downToMark}"))
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${nextMark}"))
         machine.sleep(3)

@@ -112,6 +112,14 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Known rough edges
 
+- [ ] Under Pinnacle in the VM test, Ghostty is unreliable with the
+      on-screen keyboard: a new window holds the first keys until it is
+      clicked once (though Pinnacle has focused it), and after that only
+      about 1 in 6 of a quick run of taps arrives. kitty and foot get every
+      key. So the mark grid has been seen in kitty, not yet in Ghostty.
+      Real keyboards not yet checked
+- [ ] Ghostty still takes about 20 s to open in the VM test (software
+      rendering; the first launch also starts the desktop portals)
 - [ ] The keyboard crate has two old clippy warnings (a collapsible `if`, a
       function with too many arguments)
 - [ ] "splash" appears twice on the ISO's kernel command line (harmless)
