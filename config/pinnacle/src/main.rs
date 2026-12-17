@@ -15,7 +15,7 @@ use pinnacle_api::layout::{self, LayoutGenerator, LayoutNode, LayoutResponse};
 use pinnacle_api::output;
 use pinnacle_api::pinnacle::{self, Backend};
 use pinnacle_api::process::Command;
-use pinnacle_api::signal::{OutputSignal, WindowSignal};
+use pinnacle_api::signal::{OutputSignal, TagSignal, WindowSignal};
 use pinnacle_api::snowcap::{BindOverlay, ConfigCrashedMessage, FocusBorder, QuitPrompt};
 use pinnacle_api::tag;
 use pinnacle_api::util::{Axis, Batch, Direction};
@@ -74,6 +74,7 @@ async fn config() {
     input_devices();
     decorations();
     focus_follows_mouse();
+    publish_windows_on_change();
 
     if let Some(error) = pinnacle::take_last_error() {
         let mut msg = ConfigCrashedMessage::new(error);
@@ -414,6 +415,7 @@ fn tags(mod_key: Mod) {
                     && let Some(win) = window::get_focused()
                 {
                     win.move_to_tag(&tag);
+                    publish_windows(None); // no signal for this one
                 }
             })
             .group("Workspace")
@@ -461,6 +463,51 @@ fn decorations() {
         decorate(&win);
     }
     window::add_window_rule(|win| decorate(&win));
+}
+
+/// Keeps `$XDG_RUNTIME_DIR/entropy/windows` up to date for the dock: one line
+/// per window, `1<TAB>app id` when it is on a visible workspace, `0<TAB>app id`
+/// when not. The dock fills the dots of the first and outlines the rest.
+fn publish_windows_on_change() {
+    window::connect_signal(WindowSignal::Created(Box::new(|_| publish_windows(None))));
+    window::connect_signal(WindowSignal::Destroyed(Box::new(|win, _, _| {
+        publish_windows(Some(win.clone()))
+    })));
+    window::connect_signal(WindowSignal::Focused(Box::new(|_| publish_windows(None))));
+    tag::connect_signal(TagSignal::Active(Box::new(|_, _| publish_windows(None))));
+    publish_windows(None);
+}
+
+/// Writes the window list in the background. `gone` is a window that was
+/// just closed and may still be listed.
+fn publish_windows(gone: Option<window::WindowHandle>) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LATEST: AtomicU64 = AtomicU64::new(0);
+    let generation = LATEST.fetch_add(1, Ordering::SeqCst) + 1;
+    pinnacle_api::tokio::spawn(async move {
+        let mut out = String::new();
+        for win in window::get_all_async().await {
+            if gone.as_ref() == Some(&win) {
+                continue;
+            }
+            let here = win.is_on_active_tag_async().await;
+            let id = win.app_id_async().await.replace(['\t', '\n'], " ");
+            out.push_str(&format!("{}\t{id}\n", here as u8));
+        }
+        // A newer list was asked for while this one was being made.
+        if LATEST.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") else { return };
+        let dir = std::path::Path::new(&dir).join("entropy");
+        let tmp = dir.join(format!("windows.{generation}"));
+        let ok = std::fs::create_dir_all(&dir).is_ok()
+            && std::fs::write(&tmp, out).is_ok()
+            && std::fs::rename(&tmp, dir.join("windows")).is_ok();
+        if !ok {
+            let _ = std::fs::remove_file(&tmp);
+        }
+    });
 }
 
 fn focus_follows_mouse() {

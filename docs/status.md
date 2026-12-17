@@ -60,8 +60,12 @@ how things should look is [style-guide.md](style-guide.md).
       the app's id (`os.entropy.<app>`), so the dock shows it on the app's
       block, not as one more terminal. `entropy-stepmenu --launch APP`
       opens an app the same way
-- [ ] Dock dots per workspace (mockup: filled here, outlined elsewhere,
-      or here only); needs Pinnacle's config to publish what's visible
+- [x] Dock dots per workspace: filled for windows on the visible
+      workspace, outlined for ones elsewhere (decided 17 December). The
+      Pinnacle config writes `$XDG_RUNTIME_DIR/entropy/windows`; under niri
+      every dot is filled for now
+- [x] The dock's workspace grid switches workspace (it used to add the
+      tapped one to those shown, since Pinnacle's activate keeps the rest)
 - [x] GTK icon-theme caches are built: without them GTK4 apps scanned every
       icon file on start, and Ghostty took 30-50 s to open a window
 - [x] Cursor theme "Entropy": square black-and-red pointers, the Hourglass as the

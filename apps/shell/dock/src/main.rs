@@ -115,6 +115,7 @@ fn main() -> anyhow::Result<()> {
         pointer: None,
         hover: None,
         clock: String::new(),
+        here: None,
         waiting_for_output: false,
     };
     app.rebuild();
@@ -129,6 +130,15 @@ fn main() -> anyhow::Result<()> {
         .insert_source(Timer::immediate(), |_, _, app| {
             app.tick();
             TimeoutAction::ToDuration(Duration::from_secs(2))
+        })
+        .map_err(|e| anyhow::anyhow!("timer: {e}"))?;
+    // Which windows are on the visible workspace (written by the Pinnacle
+    // config): cheap to check, so often, for the running dots.
+    event_loop
+        .handle()
+        .insert_source(Timer::immediate(), |_, _, app| {
+            app.check_here();
+            TimeoutAction::ToDuration(Duration::from_millis(250))
         })
         .map_err(|e| anyhow::anyhow!("timer: {e}"))?;
     loop {
@@ -206,6 +216,8 @@ struct Workspace {
     coords: Vec<u32>,
     active: bool,
     urgent: bool,
+    /// Whether the compositor takes `deactivate` for it (Pinnacle does).
+    can_deactivate: bool,
 }
 
 /// A rendered mark: its id, size in pixels and colour.
@@ -240,6 +252,10 @@ struct App {
     pointer: Option<wl_pointer::WlPointer>,
     hover: Option<(usize, usize)>,
     clock: String,
+    /// App ids of the windows on the visible workspace(s), one per window,
+    /// from `$XDG_RUNTIME_DIR/entropy/windows`. None when nothing publishes
+    /// it (niri): then every window's dot is filled.
+    here: Option<Vec<String>>,
     waiting_for_output: bool,
 }
 
@@ -464,6 +480,28 @@ impl App {
         }
     }
 
+    fn check_here(&mut self) {
+        // Compared by content: two writes close together can share an mtime.
+        let here = here_path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|text| parse_here(&text));
+        if here != self.here {
+            self.here = here;
+            self.draw_all();
+        }
+    }
+
+    /// (windows on the visible workspace, windows elsewhere) for an app.
+    fn running_split(&self, app: &Option<DesktopApp>) -> (usize, usize) {
+        let total = self.running(app).len();
+        let Some(app) = app else { return (0, 0) };
+        let here = match &self.here {
+            Some(ids) => ids.iter().filter(|id| app.matches_app_id(id)).count().min(total),
+            None => total,
+        };
+        (here, total - here)
+    }
+
     fn running(&self, app: &Option<DesktopApp>) -> Vec<&Toplevel> {
         let Some(app) = app else { return Vec::new() };
         self.toplevels
@@ -506,6 +544,13 @@ impl App {
                 if let Some(k) = grid_cell(b, ws.len(), lx, ly)
                     && let Some(w) = ws.get(k)
                 {
+                    // Switch, not add: Pinnacle keeps other workspaces shown
+                    // on activate (tags), so hide the ones that are.
+                    for other in &ws {
+                        if other.active && other.can_deactivate && other.handle != w.handle {
+                            other.handle.deactivate();
+                        }
+                    }
                     w.handle.activate();
                     if let Some(m) = &self.ws_mgr {
                         m.commit();
@@ -750,24 +795,55 @@ impl App {
                     );
                 }
                 label(self, cv, &block.label, p.muted);
-                let n = self.running(app).len().min(3) as i32;
-                if n > 0 {
-                    // One dot per window, up to three, along the bottom edge.
-                    let (d, gap) = (4 * s, 3 * s);
+                let dots = dots(self.running_split(app));
+                if !dots.is_empty() {
+                    // One dot per window, up to three, along the bottom edge:
+                    // filled for this workspace, outlined for the others.
+                    let n = dots.len() as i32;
+                    let (d, gap) = (5 * s, 3 * s);
                     let total = n * d + (n - 1) * gap;
-                    for k in 0..n {
-                        cv.fill(
-                            x + (size - total) / 2 + k * (d + gap),
-                            y + size - t - d - s,
-                            d,
-                            d,
-                            p.accent,
-                        );
+                    for (k, filled) in dots.into_iter().enumerate() {
+                        let dx = x + (size - total) / 2 + k as i32 * (d + gap);
+                        let dy = y + size - t - d - s;
+                        if filled {
+                            cv.fill(dx, dy, d, d, p.accent);
+                        } else {
+                            cv.fill(dx, dy, d, s, p.accent);
+                            cv.fill(dx, dy + d - s, d, s, p.accent);
+                            cv.fill(dx, dy, s, d, p.accent);
+                            cv.fill(dx + d - s, dy, s, d, p.accent);
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/// Where the Pinnacle config publishes its window list. Not under niri,
+/// where a list left by an earlier Pinnacle session would be stale.
+fn here_path() -> Option<PathBuf> {
+    if std::env::var_os("NIRI_SOCKET").is_some() {
+        return None;
+    }
+    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("entropy/windows"))
+}
+
+/// The app ids of the lines marked `1` (on a visible workspace).
+fn parse_here(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|l| l.split_once('\t'))
+        .filter(|(here, _)| *here == "1")
+        .map(|(_, id)| id.to_string())
+        .collect()
+}
+
+/// The dots for (here, elsewhere) windows, filled first, three at most.
+fn dots((here, away): (usize, usize)) -> Vec<bool> {
+    std::iter::repeat_n(true, here)
+        .chain(std::iter::repeat_n(false, away))
+        .take(3)
+        .collect()
 }
 
 /// Cells for `n` workspaces in a block of logical size `b`: up to 3 per row,
@@ -899,6 +975,7 @@ impl Dispatch2<ExtWorkspaceManagerV1, App> for WsData {
                 coords: Vec::new(),
                 active: false,
                 urgent: false,
+                can_deactivate: false,
             }),
             Event::Done => app.draw_all(),
             Event::Finished => app.ws_mgr = None,
@@ -975,6 +1052,15 @@ impl Dispatch2<ExtWorkspaceHandleV1, App> for WsData {
                 };
                 w.active = bits & ext_workspace_handle_v1::State::Active.bits() != 0;
                 w.urgent = bits & ext_workspace_handle_v1::State::Urgent.bits() != 0;
+            }
+            Event::Capabilities { capabilities } => {
+                let bits = match capabilities {
+                    wayland_client::WEnum::Value(v) => v.bits(),
+                    wayland_client::WEnum::Unknown(u) => u,
+                };
+                w.can_deactivate = bits
+                    & ext_workspace_handle_v1::WorkspaceCapabilities::Deactivate.bits()
+                    != 0;
             }
             Event::Removed => {
                 handle.destroy();
@@ -1170,4 +1256,23 @@ impl ProvidesRegistryState for App {
         &mut self.registry_state
     }
     registry_handlers![OutputState, SeatState];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn here_list() {
+        let ids = parse_here("1\tfoot\n0\tfirefox\n1\tos.entropy.app_killer\nbad line\n");
+        assert_eq!(ids, ["foot", "os.entropy.app_killer"]);
+    }
+
+    #[test]
+    fn dots_fill_first_and_stop_at_three() {
+        assert_eq!(dots((0, 0)), Vec::<bool>::new());
+        assert_eq!(dots((1, 1)), [true, false]);
+        assert_eq!(dots((0, 2)), [false, false]);
+        assert_eq!(dots((2, 5)), [true, true, false]);
+    }
 }

@@ -23,6 +23,9 @@ let
   hoverMenu = pkgs.writeText "hover-menu" "move 60 118\nsleep 800\nmove 290 118\nsleep 800\n";
   # The dock's corner block, bottom-left (56 px blocks, 6 px margin).
   dockCorner = pkgs.writeText "dock-corner" "tap 34 766\nsleep 500\n";
+  # Cells 1 and 2 of the dock's workspace grid (the block above the corner).
+  dockWs1 = pkgs.writeText "dock-ws1" "tap 24 687\nsleep 500\n";
+  dockWs2 = pkgs.writeText "dock-ws2" "tap 34 687\nsleep 500\n";
   tapEnter = testLib.taps "tap-enter" [ "Enter" ];
   # Down to the last row of Appearance (the mark), past the themes and apps.
   downToMark = testLib.taps "down-to-mark" (pkgs.lib.replicate 30 "j");
@@ -255,6 +258,32 @@ pkgs.testers.runNixOSTest {
         print(machine.succeed("pgrep -a -u alice -x entropy-stepmen || true"))
         spawn("entropy-menu")
         machine.wait_until_fails("pgrep -u alice -x entropy-stepmen", timeout=60)
+
+    with subtest("the dock fills dots for this workspace, outlines others"):
+        cfg = "/home/alice/.config/entropy/shell.toml"
+        machine.succeed(f"test ! -e {cfg} || cp {cfg} /tmp/shell.toml.bak")
+        # Above windows, so the workspace grid can be tapped with one open.
+        machine.succeed(as_alice(f"mkdir -p /home/alice/.config/entropy; printf \"[dock]\\nlayer = \\\"above\\\"\\n\" > {cfg}"))
+        machine.sleep(5)
+        windows = "/run/user/1000/entropy/windows"
+        spawn("ghostty")
+        machine.wait_until_succeeds(f"grep -qP '^1\\tcom.mitchellh.ghostty$' {windows}", timeout=90)
+        # The dock checks the list four times a second, but Ghostty's first
+        # frames (software GL) starve the VM for a while.
+        machine.sleep(10)
+        machine.screenshot("dock-dot-here")
+        print("windows here:", machine.succeed(f"cat {windows}"))
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dockWs2}"))
+        machine.sleep(5)
+        machine.screenshot("dock-dot-elsewhere")
+        print("windows after tapping workspace 2:", machine.succeed(f"cat {windows}"))
+        print(machine.succeed("journalctl -b --no-pager -o cat _UID=1000 | grep -i 'dock\\|workspace' | tail -20 || true"))
+        machine.wait_until_succeeds(f"grep -qP '^0\\tcom.mitchellh.ghostty$' {windows}", timeout=30)
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dockWs1}"))
+        machine.wait_until_succeeds(f"grep -qP '^1\\tcom.mitchellh.ghostty$' {windows}", timeout=30)
+        machine.succeed("pkill -u alice -f bin/ghostty || true")
+        machine.succeed(f"rm -f {cfg}; test ! -e /tmp/shell.toml.bak || cp /tmp/shell.toml.bak {cfg}")
+        machine.sleep(5)
 
     with subtest("on-screen keyboard types through Pinnacle"):
         spawn("foot kb-sink")

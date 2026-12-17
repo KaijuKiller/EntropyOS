@@ -281,6 +281,11 @@ Terminal apps (`Terminal=true`) open in the default terminal with the app's
 own window id, `os.entropy.<app>` (Ghostty `--class`, foot `--app-id`, kitty
 and Alacritty `--class`, WezTerm `start --class`), so each shows on its own
 dock block rather than counting as one more terminal.
+Each window is a dot under its app's block, up to three: filled when it is
+on the workspace you're looking at, outlined when it is on another. Under
+Pinnacle the config keeps `$XDG_RUNTIME_DIR/entropy/windows` up to date for
+this (`1<TAB>app id` per visible window, `0` otherwise); under niri all dots
+are filled.
 
 ## On-screen keyboard
 
