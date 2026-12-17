@@ -140,6 +140,15 @@ fn main() -> anyhow::Result<()> {
         match a.as_str() {
             "--at-pointer" => at_pointer = true,
             "--from-dock" => from_dock = true,
+            "--launch" => {
+                // Open an app the way the menu does (terminal apps get their
+                // own window id), without showing the menu.
+                let id = args.next().context("--launch takes a desktop file name")?;
+                let id = if id.ends_with(".desktop") { id } else { format!("{id}.desktop") };
+                let app = desktop::find(&id).with_context(|| format!("no app {id}"))?;
+                desktop::launch(&app);
+                return Ok(());
+            }
             "--at" => {
                 let v = args.next().unwrap_or_default();
                 let (x, y) = v.split_once(',').context("--at takes X,Y")?;
@@ -150,7 +159,7 @@ fn main() -> anyhow::Result<()> {
             }
             "-h" | "--help" => {
                 eprintln!(
-                    "usage: entropy-stepmenu [--at-pointer | --at X,Y | --from-dock]\nOpens the step menu, or closes it if it is open.\n--at X,Y opens it there (output coordinates)."
+                    "usage: entropy-stepmenu [--at-pointer | --at X,Y | --from-dock | --launch APP]\nOpens the step menu, or closes it if it is open.\n--at X,Y opens it there (output coordinates).\n--launch APP opens APP.desktop as the menu would."
                 );
                 return Ok(());
             }

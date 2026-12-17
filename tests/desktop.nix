@@ -28,9 +28,6 @@ let
   downToMark = testLib.taps "down-to-mark" (pkgs.lib.replicate 30 "j");
   # One mark on (l is →).
   nextMark = testLib.taps "next-mark" [ "l" ];
-  # A click on the Ghostty window above the keyboard: a new Ghostty window
-  # holds keys from the on-screen keyboard until it gets one (docs/status.md).
-  clickWindow = pkgs.writeText "click-window" "move 640 200\nsleep 300\ntap 640 200\nsleep 500\n";
   # Empty desktop, away from the dock: a right-click there opens the menu.
   desktopRightClick = pkgs.writeText "desktop-right-click" "move 600 300\nsleep 300\nrtap 600 300\nsleep 500\n";
   # A built-in wallpaper: checks the package is installed where Settings looks,
@@ -102,6 +99,14 @@ pkgs.testers.runNixOSTest {
         (pkgs.writeShellScriptBin "kb-sink" "stty -echo; exec cat > /tmp/kb-typed.txt")
         # What the test windows show.
         (pkgs.writeShellScriptBin "demo-hello" "echo Entropy_OS; echo; ls --color=always /etc/entropy; sleep 600")
+        # A terminal app with a desktop entry, to check it opens as itself.
+        (pkgs.makeDesktopItem {
+          name = "demo-hello";
+          desktopName = "Demo Hello";
+          exec = "demo-hello";
+          terminal = true;
+        })
+        pkgs.lswt # lists windows with their app ids
         (pkgs.writeShellScriptBin "demo-colors" ''
           printf '\033[31mred \033[32mgreen \033[33myellow \033[34mblue \033[35mmagenta \033[36mcyan\033[0m\n'
           sleep 600
@@ -205,6 +210,18 @@ pkgs.testers.runNixOSTest {
         machine.sleep(15)
         machine.screenshot("desktop")
 
+    with subtest("terminal apps open as their own app"):
+        # The window's app id is the app's, not the terminal's, so the dock
+        # shows it on the app's block.
+        # KillMode=process: the app outlives the launcher, as from the menu.
+        spawn("-p KillMode=process entropy-stepmenu --launch demo-hello")
+        machine.wait_until_succeeds(
+            as_alice("systemd-run --user --wait --pipe --quiet lswt") + " | grep -q os.entropy.demo-hello",
+            timeout=90,
+        )
+        print(machine.succeed(as_alice("systemd-run --user --wait --pipe --quiet lswt")))
+        machine.succeed("pkill -u alice -x demo-hello || true")
+
     with subtest("step menu opens"):
         spawn("entropy-menu")
         machine.wait_until_succeeds("pgrep -u alice -x entropy-stepmen", timeout=60)
@@ -301,10 +318,11 @@ pkgs.testers.runNixOSTest {
         machine.sleep(10)
         spawn("entropy-keyboard --toggle")
         machine.sleep(5)
-        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${clickWindow}"))
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${downToMark}"))
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${nextMark}"))
-        machine.sleep(3)
+        # Ghostty draws with software GL here, which holds up its event loop
+        # for seconds at a time: the keys all arrive, late. Give it time.
+        machine.sleep(45)
         machine.screenshot("settings-marks-ghostty")
         machine.succeed("pkill -u alice -x entropy-setting")
         spawn("entropy-keyboard --toggle")

@@ -63,10 +63,18 @@ impl App {
         let cmd = out.split_whitespace().collect::<Vec<_>>().join(" ");
         if self.terminal {
             let term = crate::config::ShellConfig::load().apps.terminal;
-            format!("{term} -e {cmd}")
+            in_terminal(&term, &self.window_id(), &cmd)
         } else {
             cmd
         }
+    }
+
+    /// The app id a terminal app's window gets (see [`in_terminal`]): the
+    /// desktop file's name when it is already reverse-DNS, else
+    /// `os.entropy.<name>`. Ghostty (GTK) only accepts dotted ids, so every
+    /// terminal gets the same form.
+    pub fn window_id(&self) -> String {
+        window_id(self.id.trim_end_matches(".desktop"))
     }
 
     /// Whether a window's app id belongs to this app.
@@ -74,6 +82,7 @@ impl App {
         let a = app_id.to_ascii_lowercase();
         let stem = self.id.trim_end_matches(".desktop").to_ascii_lowercase();
         a == stem
+            || (self.terminal && a == self.window_id().to_ascii_lowercase())
             || stem.rsplit('.').next() == Some(a.as_str())
             || self
                 .wm_class
@@ -85,6 +94,42 @@ impl App {
                 .next()
                 .and_then(|e| e.rsplit('/').next())
                 .is_some_and(|e| e.eq_ignore_ascii_case(app_id))
+    }
+}
+
+/// A valid GApplication id for `name`: kept if it already has a dot,
+/// otherwise `os.entropy.<name>`, with characters GTK refuses made `_`.
+pub fn window_id(name: &str) -> String {
+    let full = if name.contains('.') { name.to_string() } else { format!("os.entropy.{name}") };
+    full.split('.')
+        .filter(|p| !p.is_empty())
+        .map(|p| {
+            let p: String = p
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
+                .collect();
+            if p.starts_with(|c: char| c.is_ascii_digit()) { format!("_{p}") } else { p }
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+/// `cmd` in its own window of the terminal `term`, with the window's app id
+/// set to `id`. Then the dock and window lists show the app's own block and
+/// icon rather than one more terminal. Terminals we don't know just get `-e`.
+pub fn in_terminal(term: &str, id: &str, cmd: &str) -> String {
+    let prog = term.split_whitespace().next().unwrap_or("");
+    let prog = prog.rsplit('/').next().unwrap_or(prog);
+    let id = shell_quote(id);
+    match prog {
+        // Without single-instance off, a running Ghostty would open the
+        // window itself, under its own id.
+        "ghostty" => format!("{term} --class={id} --gtk-single-instance=false -e {cmd}"),
+        "foot" => format!("{term} --app-id={id} {cmd}"),
+        "kitty" => format!("{term} --class={id} {cmd}"),
+        "alacritty" => format!("{term} --class {id} -e {cmd}"),
+        "wezterm" => format!("{term} start --class {id} -- {cmd}"),
+        _ => format!("{term} -e {cmd}"),
     }
 }
 
@@ -287,12 +332,16 @@ pub fn builtin_command(id: &str) -> Option<String> {
     })
 }
 
-/// Opens Settings at a page, in the configured terminal.
+/// The app id of Settings' terminal window.
+pub const SETTINGS_ID: &str = "os.entropy.settings";
+
+/// Opens Settings at a page, in the configured terminal, as its own app.
 pub fn open_settings(page: &str) {
     let term = crate::config::ShellConfig::load().apps.terminal;
-    spawn(&format!(
-        "{term} -e entropy-settings --page {}",
-        shell_quote(page)
+    spawn(&in_terminal(
+        &term,
+        SETTINGS_ID,
+        &format!("entropy-settings --page {}", shell_quote(page)),
     ));
 }
 
@@ -311,6 +360,29 @@ mod tests {
         assert_eq!(a.command(), "firefox --name firefox");
         assert_eq!(a.group(), "Internet");
         assert!(a.matches_app_id("firefox"));
+    }
+
+    #[test]
+    fn terminal_apps_get_their_own_window_id() {
+        let a = parse_str(
+            "app_killer.desktop",
+            "[Desktop Entry]\nType=Application\nName=app_killer\nExec=app_killer\nTerminal=true\n",
+        )
+        .unwrap();
+        assert_eq!(a.window_id(), "os.entropy.app_killer");
+        assert!(a.matches_app_id("os.entropy.app_killer"));
+        assert!(a.matches_app_id("app_killer"));
+        assert!(!a.matches_app_id("com.mitchellh.ghostty"));
+        assert_eq!(window_id("org.Foo.Bar"), "org.Foo.Bar");
+        assert_eq!(window_id("9lives"), "os.entropy._9lives");
+        assert_eq!(window_id("a b"), "os.entropy.a_b");
+        assert_eq!(
+            in_terminal("ghostty", "os.entropy.x", "x --y"),
+            "ghostty --class='os.entropy.x' --gtk-single-instance=false -e x --y"
+        );
+        assert_eq!(in_terminal("/usr/bin/foot", "i", "x"), "/usr/bin/foot --app-id='i' x");
+        assert_eq!(in_terminal("wezterm", "i", "x"), "wezterm start --class 'i' -- x");
+        assert_eq!(in_terminal("xterm", "i", "x"), "xterm -e x");
     }
 
     #[test]

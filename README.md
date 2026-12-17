@@ -277,6 +277,10 @@ and the dock reloads when it changes.
 
 The dock and menu use wlr-foreign-toplevel-management (running apps) and
 ext-workspace-v1 (workspaces) when the compositor has them, and work without.
+Terminal apps (`Terminal=true`) open in the default terminal with the app's
+own window id, `os.entropy.<app>` (Ghostty `--class`, foot `--app-id`, kitty
+and Alacritty `--class`, WezTerm `start --class`), so each shows on its own
+dock block rather than counting as one more terminal.
 
 ## On-screen keyboard
 

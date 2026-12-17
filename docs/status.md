@@ -51,11 +51,17 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] Dock: blocks in an L around a corner, under windows by default, the
       chosen mark on its corner block
 - [x] Mark picker: Settings › Appearance › Mark (dock corner and step menu).
-      In kitty and Ghostty it shows the 14 marks drawn in a grid (kitty
+      In kitty and Ghostty (both checked in the VM test) it shows the 14 marks drawn in a grid (kitty
       graphics); other terminals get the `‹ name ›` row (decided 17 December)
 - [x] Ghostty is the default terminal (Super+Return, step menu, dock), in
       the palette's colours; alacritty, foot, kitty and wezterm can be chosen
       in Settings › Default apps (17 December)
+- [x] Terminal apps open as their own app: the launcher gives each window
+      the app's id (`os.entropy.<app>`), so the dock shows it on the app's
+      block, not as one more terminal. `entropy-stepmenu --launch APP`
+      opens an app the same way
+- [ ] Dock dots per workspace (mockup: filled here, outlined elsewhere,
+      or here only); needs Pinnacle's config to publish what's visible
 - [x] GTK icon-theme caches are built: without them GTK4 apps scanned every
       icon file on start, and Ghostty took 30-50 s to open a window
 - [x] Cursor theme "Entropy": square black-and-red pointers, the Hourglass as the
@@ -112,14 +118,9 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Known rough edges
 
-- [ ] Under Pinnacle in the VM test, Ghostty is unreliable with the
-      on-screen keyboard: a new window holds the first keys until it is
-      clicked once (though Pinnacle has focused it), and after that only
-      about 1 in 6 of a quick run of taps arrives. kitty and foot get every
-      key. So the mark grid has been seen in kitty, not yet in Ghostty.
-      Real keyboards not yet checked
-- [ ] Ghostty still takes about 20 s to open in the VM test (software
-      rendering; the first launch also starts the desktop portals)
+- [ ] In the VM test Ghostty takes about 20 s to open and handles keys
+      seconds late: it draws with software OpenGL there, which holds up its
+      event loop (every key arrives, none are lost). Check on real hardware
 - [ ] The keyboard crate has two old clippy warnings (a collapsible `if`, a
       function with too many arguments)
 - [ ] "splash" appears twice on the ISO's kernel command line (harmless)
