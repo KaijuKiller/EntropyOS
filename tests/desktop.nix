@@ -93,7 +93,6 @@ pkgs.testers.runNixOSTest {
 
       environment.systemPackages = [
         pkgs.foot
-        pkgs.kitty # draws the marks in Settings (kitty graphics)
         pkgs.wayland-utils # wayland-info
         testLib.vpointer
         # Records what the keyboard test types.
@@ -289,19 +288,20 @@ pkgs.testers.runNixOSTest {
         spawn("entropy-keyboard --toggle")
         machine.sleep(3)
 
-    with subtest("Settings draws the marks in kitty"):
-        # Only kitty on screen (the keyboard test leaves a foot open).
+    with subtest("Ghostty opens quickly and Settings draws the marks in it"):
+        # Only Ghostty on screen (the keyboard test leaves a foot open).
         machine.succeed("pkill -u alice -x foot || true")
         machine.sleep(2)
-        spawn("kitty entropy-settings --page appearance")
-        machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=60)
+        spawn("ghostty -e entropy-settings --page appearance")
+        # Without icon-theme caches this took 30-50 s; with them, a few.
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=20)
         machine.sleep(10)
         spawn("entropy-keyboard --toggle")
         machine.sleep(5)
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${downToMark}"))
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${nextMark}"))
         machine.sleep(3)
-        machine.screenshot("settings-marks-kitty")
+        machine.screenshot("settings-marks-ghostty")
         machine.succeed("pkill -u alice -x entropy-setting")
         spawn("entropy-keyboard --toggle")
         machine.sleep(3)

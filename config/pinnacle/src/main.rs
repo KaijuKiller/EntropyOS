@@ -27,7 +27,7 @@ mod palette;
 
 use palette::{bg, red, ui};
 
-const TERMINAL: &str = "alacritty";
+const TERMINAL: &str = "ghostty";
 /// Opens the step menu (entropy-stepmenu, through the entropy-menu wrapper).
 const STEP_MENU: &str = "entropy-menu";
 const LAUNCHER: &str = "fuzzel";

@@ -132,7 +132,8 @@ Entropy apps can read their colors from there. Currently generated:
 | `niri/config.kdl` | The complete niri fallback config |
 | `gtk/gtk.css`, `gtk/settings.ini` | GTK 3/4 and libadwaita |
 | `qt/entropy.conf`, `user-defaults/qt6ct/qt6ct.conf` | qt5ct / qt6ct |
-| `alacritty/entropy.toml` | Terminal |
+| `ghostty/entropy` | Ghostty, the default terminal (seeded `~/.config/ghostty/config.ghostty` includes it) |
+| `alacritty/entropy.toml` | Alacritty |
 | `fuzzel/fuzzel.ini` | App launcher and step menu stand-in |
 | `mako/config` | Notifications |
 | `swaylock/config` | Lock screen |
@@ -245,7 +246,7 @@ and the dock reloads when it changes.
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
   Entropy first, a Bright switch for the louder version of each, which apps follow them, the wallpaper, and the mark, drawn in a grid in kitty and Ghostty), Dock, Step menu (main steps, Settings categories,
   favorites), Workspaces (count and names; Pinnacle reads them at login),
-  Default apps (browser, terminal), Keyboard & mouse (the on-screen keyboard's
+  Default apps (browser, terminal: Ghostty by default), Keyboard & mouse (the on-screen keyboard's
   corner button) and About. ^S applies.
   The system pages read and change the running computer:
   - **Displays:** an arrangement diagram, then resolution, refresh rate,

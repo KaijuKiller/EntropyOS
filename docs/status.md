@@ -53,6 +53,11 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] Mark picker: Settings › Appearance › Mark (dock corner and step menu).
       In kitty and Ghostty it shows the 14 marks drawn in a grid (kitty
       graphics); other terminals get the `‹ name ›` row (decided 17 December)
+- [x] Ghostty is the default terminal (Super+Return, step menu, dock), in
+      the palette's colours; alacritty, foot, kitty and wezterm can be chosen
+      in Settings › Default apps (17 December)
+- [x] GTK icon-theme caches are built: without them GTK4 apps scanned every
+      icon file on start, and Ghostty took 30-50 s to open a window
 - [x] Cursor theme "Entropy": square black-and-red pointers, the Hourglass as the
       busy cursor (runs, then flips)
 - [x] Icon theme "Entropy": apps, places and file types in the style of the
@@ -107,11 +112,6 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Known rough edges
 
-- [ ] The default terminal is alacritty, which can't draw the mark grid, so
-      Settings shows the plain row there. Make Ghostty the default terminal?
-- [ ] Under Pinnacle in the VM test, Ghostty runs but its window never
-      appears (it shows fine under niri at the login screen); kitty is used
-      to test the mark grid until this is looked at
 - [ ] The keyboard crate has two old clippy warnings (a collapsible `if`, a
       function with too many arguments)
 - [ ] "splash" appears twice on the ISO's kernel command line (harmless)

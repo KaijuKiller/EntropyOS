@@ -543,7 +543,7 @@ pub struct Apps {
 impl Default for Apps {
     fn default() -> Self {
         Self {
-            terminal: "alacritty".into(),
+            terminal: "ghostty".into(),
         }
     }
 }

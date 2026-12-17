@@ -10,7 +10,7 @@
   keyboard,
   shell,
   # used by the step menu
-  alacritty,
+  ghostty,
   coreutils,
   fuzzel,
   gawk,
@@ -45,7 +45,7 @@ stdenvNoCC.mkDerivation {
     # Prefix, so the menu always finds its tools; niri comes from the session.
     wrapProgram $out/bin/entropy-menu --prefix PATH : ${
       lib.makeBinPath [
-        alacritty
+        ghostty
         keyboard
         shell # entropy-stepmenu: the real menu; the script below is its fallback
         coreutils

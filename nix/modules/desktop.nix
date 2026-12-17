@@ -78,7 +78,9 @@ in
       # Ladybird is pre-alpha: many sites still break in it.
       ladybird
       firefox
-      # Used by the key bindings and the step menu.
+      # The default terminal (Super+Return, the step menu, the dock). It
+      # draws the marks in Settings; alacritty stays as a lighter choice.
+      ghostty
       alacritty
       brightnessctl
       fuzzel
@@ -122,6 +124,10 @@ in
     };
     networking.networkmanager.enable = lib.mkDefault true;
     hardware.graphics.enable = true;
+    # Build icon-theme.cache for each icon theme. NixOS only does this by
+    # default with X11; without the caches every GTK4 app (Ghostty most of
+    # all) stats each icon file on start, and Ghostty took 30-50 s to open.
+    gtk.iconCache.enable = true;
 
     xdg.portal = {
       enable = true;

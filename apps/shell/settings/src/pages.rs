@@ -508,7 +508,7 @@ pub fn browsers<'a>(ctx: &Ctx<'a>) -> Vec<&'a App> {
 }
 
 /// Terminal commands we know how to run Settings in, if installed.
-pub const TERMINALS: &[&str] = &["alacritty", "ghostty", "foot", "kitty", "wezterm"];
+pub const TERMINALS: &[&str] = &["ghostty", "alacritty", "foot", "kitty", "wezterm"];
 
 pub fn installed_terminals(ctx: &Ctx) -> Vec<String> {
     let mut out: Vec<String> = TERMINALS

@@ -1,0 +1,6 @@
+# Your Ghostty settings (https://ghostty.org/docs/config).
+#
+# The line below brings in Entropy_OS's colours and font. Ghostty reads it
+# after this file, so it wins over the same settings here: delete the line
+# to use your own.
+config-file = ?/etc/entropy/theme/ghostty/entropy

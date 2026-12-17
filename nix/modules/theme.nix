@@ -117,6 +117,16 @@ in
       "xdg/alacritty/alacritty.toml".source = "${theme}/alacritty/alacritty.toml";
     };
 
+    # Ghostty only reads ~/.config/ghostty; the seeded config.ghostty points
+    # it at the theme's file. Checked at build time like the greeter's.
+    system.checks = [
+      (pkgs.runCommand "entropy-ghostty-config" { } ''
+        export HOME=$TMPDIR
+        ${lib.getExe pkgs.ghostty} +validate-config --config-file=${theme}/ghostty/entropy
+        touch $out
+      '')
+    ];
+
     # A few apps only read per-user config (GTK's gtk.css, qt5ct/qt6ct). Copy
     # the defaults into ~/.config at login when missing; after that they're
     # the user's to edit. The copies import or point at /etc/entropy/theme,
