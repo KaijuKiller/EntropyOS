@@ -5,7 +5,7 @@ waiting on a decision. Tick items as they land and move them up. The longer
 list of apps to write or borrow is [software-checklist.md](software-checklist.md);
 how things should look is [style-guide.md](style-guide.md).
 
-*Last updated: 16 December 2026, on the `nixos-port` branch.*
+*Last updated: 17 December 2026, on the `nixos-port` branch.*
 
 ## Waiting on a decision
 
