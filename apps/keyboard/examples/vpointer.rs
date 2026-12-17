@@ -3,6 +3,8 @@
 //!
 //!   tap X Y      move to output pixel X,Y and click left
 //!   move X Y     move only
+//!   press / release   hold or let go of the left button (a drag is
+//!                press, move…, release)
 //!   sleep MS
 //!
 //! Output size defaults to 1280x800; override with VPOINTER_SIZE=WxH.
@@ -64,6 +66,12 @@ fn main() {
                     p.frame();
                     conn.flush().unwrap();
                 }
+            }
+            [b @ ("press" | "release")] => {
+                let state = if *b == "press" { ButtonState::Pressed } else { ButtonState::Released };
+                p.button(now(), 0x110, state);
+                p.frame();
+                conn.flush().unwrap();
             }
             ["sleep", ms] => sleep(ms.parse().unwrap()),
             [] => {}

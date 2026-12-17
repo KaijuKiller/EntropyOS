@@ -291,10 +291,14 @@ right.
 | Status lines | time and date in `bright` first, then network · battery, then volume in `dim` |
 | Mark | 20 px, right of the first status line, in `bright` |
 | Item icons | glyphs in `mid`, `bright` when selected; `▸` at the right when it opens a step |
+| Strip | 20 px across each step's top: `raised` with its title in `muted` and a pin (12 px square in `mid`, a `bright` dot) at the right |
+| Panel strip | the same strip in `accent`, white title and × box, on a torn-off panel |
 
 - Opens beside the dock's corner block, or at the pointer on right-click.
 - Main column: status, Favorites ▸, Applications ▸, then commands, Settings ▸,
   Session ▸ (grouped by separators).
+- Any step tears off into a panel: the pin keeps it in place, a drag on the
+  strip drops it anywhere. Panels sit above windows and come back at login.
 
 ## OS7. Settings
 

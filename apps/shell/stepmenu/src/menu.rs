@@ -27,6 +27,45 @@ pub enum Sub {
     Confirm(&'static str, Box<Act>),
 }
 
+impl Sub {
+    /// The name a torn-off step goes by (`--panel`, shell.toml); None for
+    /// steps that can't be torn off (confirmations).
+    pub fn spec(&self) -> Option<String> {
+        Some(match self {
+            Sub::Favorites => "favorites".into(),
+            Sub::Applications => "applications".into(),
+            Sub::Group(g) => format!("group:{g}"),
+            Sub::Settings => "settings".into(),
+            Sub::Session => "session".into(),
+            Sub::Confirm(..) => return None,
+        })
+    }
+}
+
+/// A step by its spec: None for the main menu, Some for a submenu.
+pub fn parse_spec(spec: &str) -> Option<Option<Sub>> {
+    Some(match spec {
+        "main" => None,
+        "favorites" => Some(Sub::Favorites),
+        "applications" => Some(Sub::Applications),
+        "settings" => Some(Sub::Settings),
+        "session" => Some(Sub::Session),
+        _ => Some(Sub::Group(spec.strip_prefix("group:")?.to_string())),
+    })
+}
+
+/// The title on a step's strip.
+pub fn spec_title(spec: &str) -> String {
+    match spec {
+        "main" => "Entropy".into(),
+        "favorites" => "Favorites".into(),
+        "applications" => "Applications".into(),
+        "settings" => "Settings".into(),
+        "session" => "Session".into(),
+        _ => spec.strip_prefix("group:").unwrap_or(spec).to_string(),
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum Act {
     Sub(Sub),
@@ -164,19 +203,21 @@ impl Catalog {
     pub fn main(&self, status: bool) -> Vec<Row> {
         let mut rows = Vec::new();
         if status && self.cfg.menu.status {
-            let (time, date) = entropy_shell::status::clock();
+            use entropy_shell::status;
+            // Each is a command (date, nmcli, wpctl): run them side by side,
+            // so the menu waits for the slowest, not all of them in turn.
+            let ((time, date), network, volume) = std::thread::scope(|s| {
+                let net = s.spawn(status::network);
+                let vol = s.spawn(status::volume);
+                let clock = status::clock();
+                (clock, net.join().ok().flatten(), vol.join().ok().flatten())
+            });
             let mut lines = vec![format!("{time} · {date}")];
-            let second: Vec<String> = [
-                entropy_shell::status::network(),
-                entropy_shell::status::battery(),
-            ]
-            .into_iter()
-            .flatten()
-            .collect();
+            let second: Vec<String> = [network, status::battery()].into_iter().flatten().collect();
             if !second.is_empty() {
                 lines.push(second.join(" · "));
             }
-            if let Some(v) = entropy_shell::status::volume() {
+            if let Some(v) = volume {
                 lines.push(v);
             }
             let n = lines.len();
@@ -217,6 +258,14 @@ impl Catalog {
             rows.push(Row::Item(item));
         }
         rows
+    }
+
+    /// The rows of a step named by its spec (see [`parse_spec`]).
+    pub fn step(&self, spec: &str) -> Option<Vec<Row>> {
+        Some(match parse_spec(spec)? {
+            None => self.main(true),
+            Some(sub) => self.sub(&sub),
+        })
     }
 
     pub fn sub(&self, sub: &Sub) -> Vec<Row> {
@@ -374,5 +423,29 @@ impl Catalog {
                 Act::ToggleMainMenu(id.clone()),
             )),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn specs_round_trip() {
+        for sub in [
+            Sub::Favorites,
+            Sub::Applications,
+            Sub::Group("System".into()),
+            Sub::Settings,
+            Sub::Session,
+        ] {
+            let spec = sub.spec().unwrap();
+            let back = parse_spec(&spec).unwrap().unwrap();
+            assert_eq!(back.spec().as_deref(), Some(spec.as_str()));
+        }
+        assert!(matches!(parse_spec("main"), Some(None)));
+        assert!(parse_spec("bogus").is_none());
+        assert_eq!(spec_title("group:System"), "System");
+        assert_eq!(spec_title("main"), "Entropy");
     }
 }

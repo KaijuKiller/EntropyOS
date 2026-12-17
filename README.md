@@ -222,6 +222,11 @@ and the dock reloads when it changes.
   or hjkl, Enter and Esc. **Right-click an app** (or press Menu / `m`) to add it
   to Favorites, to the dock, or to the main menu. Running the command again
   closes the menu.
+- **Tear-off menus:** every step has a strip along its top. Click its pin to
+  keep that step open as a **panel** right where it is, or drag the strip to
+  drop it anywhere (the main menu tears off the same way). Panels sit above
+  windows, stay until you close them with ×, and come back at the next login
+  (`[[menu.panels]]` in shell.toml). Drag a panel's red strip to move it.
 - **Dock** (`entropy-dock`, a user service): square blocks in an **L around a
   corner** (bottom-left by default) or along one edge. The corner block opens
   the step menu; the short arm holds the workspace grid and the clock; the long
@@ -370,7 +375,7 @@ Where everything stands is [docs/status.md](docs/status.md); apps still to write
 - [ ] **VR:** Pinnacle DRM-lease patch (written, untested on a headset), virtual-pointer patch, output chooser
 - [x] **Login screen:** tuigreet in Ghostty under a niri kiosk, with the keyboard; Terminus on the console
 - [x] **Phase 3, shell:** step menu (status step, submenus, right-click actions), dock, Settings, named workspaces
-- [ ] **Phase 3b:** tear-off menus, ~~Settings system pages~~ (done), theme for borders, GTK and the login screen
+- [ ] **Phase 3b:** ~~tear-off menus~~ (done), ~~Settings system pages~~ (done), theme for borders, GTK and the login screen
 - [ ] **Phase 4, distribution:** branding, Calamares (systemd-boot, btrfs, edition choice, offline install), release pipeline and binary cache
 - [ ] **Phase 5, polish:** ~~Plymouth~~ (done), greeter theme, installer slideshow, ~~wallpapers~~ (done), ~~live wallpapers~~ (done), ~~cursors~~ (done)
 - [ ] **Phase 6, bundled apps:** flakes for the Entropy apps, added to their editions

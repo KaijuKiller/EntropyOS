@@ -8,6 +8,13 @@
 //!   entropy-stepmenu              open at the top-left (or close if open)
 //!   entropy-stepmenu --at-pointer open where the pointer is
 //!   entropy-stepmenu --from-dock  open beside the dock's corner block
+//!
+//! Tear-off steps: each step has a strip on top with a pin. Click the pin, or
+//! drag the strip, and the step stays open as a panel on the desktop
+//! (`--panel STEP --at X,Y`, a process of its own), until its × is clicked.
+//! Open panels are saved in shell.toml ([menu] panels) and come back at
+//! login (`--restore-panels`). A panel's submenus open in the usual menu,
+//! drawn over the panel (`--root STEP --at X,Y --open ROW`).
 
 mod menu;
 
@@ -53,6 +60,15 @@ use wayland_client::{
 };
 
 const NAMESPACE: &str = "entropy-stepmenu";
+
+/// With ENTROPY_TRACE set, notes how long each start-up step took (stderr,
+/// so the journal for a session service).
+fn trace(what: &str) {
+    static START: std::sync::OnceLock<Option<std::time::Instant>> = std::sync::OnceLock::new();
+    if let Some(t0) = START.get_or_init(|| std::env::var_os("ENTROPY_TRACE").map(|_| std::time::Instant::now())) {
+        eprintln!("entropy-stepmenu[{}]: {what} at {} ms", std::process::id(), t0.elapsed().as_millis());
+    }
+}
 const ROW: i32 = 26;
 const BORDER: i32 = 2;
 const HEAD: i32 = 24;
@@ -62,6 +78,31 @@ const HEAD_FONT: u32 = 14;
 const MARGIN: i32 = 8;
 /// The mark beside the first status line.
 const MARK: i32 = 20;
+/// The tear-off strip at the top of a step.
+const STRIP: i32 = 20;
+
+/// The strip at the top of a step.
+#[derive(Clone, Debug, PartialEq)]
+enum Strip {
+    /// None: context menus and confirmations.
+    None,
+    /// In the menu: a pin that tears the step off.
+    Pin(String),
+    /// A torn-off panel (or the menu drawn over one): its name and ×.
+    Panel(String),
+}
+
+impl Strip {
+    fn h(&self) -> i32 {
+        if *self == Strip::None { 0 } else { STRIP }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StripPart {
+    Bar,
+    Button,
+}
 
 fn row_height(r: &Row) -> i32 {
     match r {
@@ -86,16 +127,35 @@ struct Column {
     w: i32,
     /// For submenus: the row in the previous column that opened this one.
     from: Option<usize>,
+    strip: Strip,
 }
 
 impl Column {
     fn h(&self) -> i32 {
-        2 * BORDER + self.rows.iter().map(row_height).sum::<i32>()
+        2 * BORDER + self.strip.h() + self.rows.iter().map(row_height).sum::<i32>()
     }
 
     /// Top of row `i`, relative to the column.
     fn row_top(&self, i: usize) -> i32 {
-        BORDER + self.rows[..i].iter().map(row_height).sum::<i32>()
+        BORDER + self.strip.h() + self.rows[..i].iter().map(row_height).sum::<i32>()
+    }
+
+    /// Which part of the strip (x, y) is on, if any.
+    fn strip_hit(&self, x: f64, y: f64) -> Option<StripPart> {
+        let (x, y) = (x as i32, y as i32);
+        if self.strip == Strip::None
+            || x < self.x
+            || x >= self.x + self.w
+            || y < self.y
+            || y >= self.y + BORDER + STRIP
+        {
+            return None;
+        }
+        Some(if x >= self.x + self.w - BORDER - STRIP - 4 {
+            StripPart::Button
+        } else {
+            StripPart::Bar
+        })
     }
 
     fn hit(&self, x: f64, y: f64) -> Option<Option<usize>> {
@@ -103,7 +163,7 @@ impl Column {
         if x < self.x || x >= self.x + self.w || y < self.y || y >= self.y + self.h() {
             return None;
         }
-        let mut top = self.y + BORDER;
+        let mut top = self.y + BORDER + self.strip.h();
         for (i, r) in self.rows.iter().enumerate() {
             let h = row_height(r);
             if y >= top && y < top + h {
@@ -131,15 +191,34 @@ impl Column {
     }
 }
 
+/// What this process is.
+#[derive(Clone, Debug, PartialEq)]
+enum Mode {
+    /// The step menu: a full-screen overlay that closes when done.
+    Menu,
+    /// A torn-off step at (x, y), until its × is clicked.
+    Panel { step: String, at: (i32, i32) },
+}
+
+#[derive(Default)]
+struct Opts {
+    at_pointer: bool,
+    from_dock: bool,
+    at: Option<(i32, i32)>,
+    /// --root: the menu starts at this step (opened from its panel).
+    root: Option<String>,
+    /// --open / --context: a row of the root to open, or right-click.
+    open: Option<(usize, bool)>,
+}
+
 fn main() -> anyhow::Result<()> {
-    let mut at_pointer = false;
-    let mut from_dock = false;
-    let mut at: Option<(i32, i32)> = None;
+    let mut o = Opts::default();
+    let mut panel: Option<String> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--at-pointer" => at_pointer = true,
-            "--from-dock" => from_dock = true,
+            "--at-pointer" => o.at_pointer = true,
+            "--from-dock" => o.from_dock = true,
             "--launch" => {
                 // Open an app the way the menu does (terminal apps get their
                 // own window id), without showing the menu.
@@ -152,20 +231,54 @@ fn main() -> anyhow::Result<()> {
             "--at" => {
                 let v = args.next().unwrap_or_default();
                 let (x, y) = v.split_once(',').context("--at takes X,Y")?;
-                at = Some((
+                o.at = Some((
                     x.trim().parse().context("--at X")?,
                     y.trim().parse().context("--at Y")?,
                 ));
             }
+            "--panel" => panel = Some(args.next().context("--panel takes a step")?),
+            "--root" => o.root = Some(args.next().context("--root takes a step")?),
+            "--open" | "--context" => {
+                let row = args.next().context("--open takes a row")?.parse().context("row")?;
+                o.open = Some((row, a == "--context"));
+            }
+            "--restore-panels" => {
+                restore_panels();
+                return Ok(());
+            }
             "-h" | "--help" => {
                 eprintln!(
-                    "usage: entropy-stepmenu [--at-pointer | --at X,Y | --from-dock | --launch APP]\nOpens the step menu, or closes it if it is open.\n--at X,Y opens it there (output coordinates).\n--launch APP opens APP.desktop as the menu would."
+                    "usage: entropy-stepmenu [--at-pointer | --at X,Y | --from-dock | --launch APP]\n\
+                     Opens the step menu, or closes it if it is open.\n\
+                     --at X,Y opens it there (output coordinates).\n\
+                     --launch APP opens APP.desktop as the menu would.\n\
+                     --panel STEP --at X,Y keeps STEP open there (main, favorites,\n\
+                       applications, settings, session or group:NAME).\n\
+                     --restore-panels reopens the panels saved in shell.toml."
                 );
                 return Ok(());
             }
             _ => anyhow::bail!("unknown option {a}"),
         }
     }
+    for step in [&panel, &o.root].into_iter().flatten() {
+        anyhow::ensure!(menu::parse_spec(step).is_some(), "no step {step}");
+    }
+
+    if let Some(step) = panel {
+        // One panel per step: tearing it off again moves it.
+        let pidfile = panel_pidfile(&step);
+        if let Some(pid) = running_instance(&pidfile) {
+            rustix::process::kill_process(pid, rustix::process::Signal::TERM).ok();
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        std::fs::write(&pidfile, std::process::id().to_string()).ok();
+        let at = o.at.unwrap_or((MARGIN, MARGIN));
+        let r = run(Mode::Panel { step, at }, o);
+        std::fs::remove_file(&pidfile).ok();
+        return r;
+    }
+
     let pidfile = pidfile();
     if let Some(pid) = running_instance(&pidfile) {
         // Second press of the menu key closes it.
@@ -173,9 +286,91 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     std::fs::write(&pidfile, std::process::id().to_string()).ok();
-    let r = run(at_pointer && at.is_none(), from_dock, at);
+    if o.at.is_some() {
+        o.at_pointer = false;
+    }
+    let r = run(Mode::Menu, o);
     std::fs::remove_file(&pidfile).ok();
     r
+}
+
+/// This program, for starting panels and menus from panels.
+fn exe() -> String {
+    std::env::current_exe()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| "entropy-stepmenu".into())
+}
+
+/// Starts a panel for `step` at (x, y) in its own process.
+///
+/// It gets a systemd user unit of its own where there is one, so it outlives
+/// the menu it was torn off from (whose unit would take it down on exit), and
+/// KillMode=process, so closing it leaves the apps opened from it running.
+fn spawn_panel(step: &str, (x, y): (i32, i32)) {
+    let at = format!("{x},{y}");
+    let mut cmd = std::process::Command::new("systemd-run");
+    cmd.args(["--user", "--quiet", "--collect", "-p", "KillMode=process"]);
+    cmd.arg(format!("--description=Entropy_OS menu panel ({step})"));
+    for var in ["WAYLAND_DISPLAY", "ENTROPY_TRACE", "ENTROPY_SHELL_FONT"] {
+        if let Some(v) = std::env::var_os(var) {
+            cmd.arg(format!("--setenv={var}={}", v.to_string_lossy()));
+        }
+    }
+    cmd.args([&exe(), "--panel", step, "--at", &at]);
+    let ok = cmd
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    if !ok {
+        desktop::spawn(&format!(
+            "{} --panel {} --at {at}",
+            desktop::shell_quote(&exe()),
+            desktop::shell_quote(step)
+        ));
+    }
+}
+
+/// Reopens the panels left open last time (the session runs this at login).
+fn restore_panels() {
+    for p in ShellConfig::load().menu.panels {
+        if menu::parse_spec(&p.step).is_some() && running_instance(&panel_pidfile(&p.step)).is_none()
+        {
+            spawn_panel(&p.step, (p.x, p.y));
+        }
+    }
+}
+
+/// Closes the panel for `step` (from the menu drawn over it) and forgets it.
+fn close_panel(step: &str) {
+    if let Some(pid) = running_instance(&panel_pidfile(step)) {
+        rustix::process::kill_process(pid, rustix::process::Signal::TERM).ok();
+    }
+    let mut cfg = ShellConfig::load();
+    cfg.remove_panel(step);
+    if let Err(e) = cfg.save() {
+        eprintln!("entropy-stepmenu: saving shell.toml: {e}");
+    }
+}
+
+fn save_panel(step: &str, (x, y): (i32, i32)) {
+    let mut cfg = ShellConfig::load();
+    cfg.set_panel(step, x, y);
+    if let Err(e) = cfg.save() {
+        eprintln!("entropy-stepmenu: saving shell.toml: {e}");
+    }
+}
+
+fn panel_pidfile(step: &str) -> PathBuf {
+    let safe: String = step
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    let mut p = pidfile();
+    let name = p.file_name().unwrap().to_string_lossy().replace(".pid", &format!("-panel-{safe}.pid"));
+    p.set_file_name(name);
+    p
 }
 
 fn pidfile() -> PathBuf {
@@ -197,7 +392,7 @@ fn running_instance(pidfile: &PathBuf) -> Option<rustix::process::Pid> {
     rustix::process::Pid::from_raw(raw)
 }
 
-fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Result<()> {
+fn run(mode: Mode, o: Opts) -> anyhow::Result<()> {
     let conn = Connection::connect_to_env().context("no Wayland display")?;
     let (globals, event_queue) = registry_queue_init::<App>(&conn)?;
     let qh = event_queue.handle();
@@ -206,14 +401,30 @@ fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Res
     let shm = Shm::bind(&globals, &qh).context("wl_shm missing")?;
 
     let surface = compositor.create_surface(&qh);
-    let layer =
-        layer_shell.create_layer_surface(&qh, surface, Layer::Overlay, Some(NAMESPACE), None);
-    layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
-    layer.set_exclusive_zone(-1);
-    layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
-    layer.commit();
+    let layer = match &mode {
+        Mode::Menu => {
+            let l = layer_shell.create_layer_surface(&qh, surface, Layer::Overlay, Some(NAMESPACE), None);
+            l.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+            l.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+            l.set_exclusive_zone(-1);
+            // Ask for the surface now: the compositor configures it while
+            // the rows are built.
+            l.commit();
+            l
+        }
+        Mode::Panel { .. } => {
+            // Above windows, sized to the step; placed by margins.
+            let l = layer_shell.create_layer_surface(&qh, surface, Layer::Top, Some("entropy-stepmenu-panel"), None);
+            l.set_anchor(Anchor::TOP | Anchor::LEFT);
+            l.set_keyboard_interactivity(KeyboardInteractivity::None);
+            l.set_exclusive_zone(-1);
+            l
+        }
+    };
 
+    trace("start");
     let catalog = Catalog::load();
+    trace("apps loaded");
     let pool = SlotPool::new(256 * 256 * 4, &shm)?;
     let mut app = App {
         registry_state: RegistryState::new(&globals),
@@ -232,32 +443,56 @@ fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Res
         columns: Vec::new(),
         context: None,
         focus: 0,
-        positioned: !at_pointer,
-        want: at,
-        from_dock,
+        positioned: !o.at_pointer,
+        want: o.at,
+        from_dock: o.from_dock,
         pointer_pos: None,
         pointer: None,
         keyboard: None,
         exit: false,
         catalog,
+        mode: mode.clone(),
+        drag: None,
+        pending: o.open,
+        drawn: false,
     };
-    let main_rows = app.catalog.main(true);
-    let w = app.width_for(&main_rows, 210);
-    let (x, y) = at.unwrap_or((MARGIN, MARGIN));
+    // The first column: the main menu, a --root step, or the panel's step.
+    let (step, strip) = match (&mode, &o.root) {
+        (Mode::Panel { step, .. }, _) => (step.clone(), Strip::Panel(step.clone())),
+        (Mode::Menu, Some(root)) => (root.clone(), Strip::Panel(root.clone())),
+        (Mode::Menu, None) => ("main".to_string(), Strip::Pin("main".into())),
+    };
+    let rows = app.catalog.step(&step).context("no such step")?;
+    trace("rows built");
+    let min = if step == "main" { 210 } else { 180 };
+    let w = app.step_width(&rows, min, &strip);
+    let (x, y) = match &mode {
+        Mode::Panel { .. } => (0, 0),
+        Mode::Menu => o.at.unwrap_or((MARGIN, MARGIN)),
+    };
     app.columns.push(Column {
-        rows: main_rows,
+        rows,
         sel: None,
         x,
         y,
         w,
         from: None,
+        strip,
     });
+    if let Mode::Panel { step, at } = &mode {
+        let c = &app.columns[0];
+        app.layer.set_size(c.w as u32, c.h() as u32);
+        app.layer.set_margin(at.1, 0, 0, at.0);
+        save_panel(step, *at);
+        // A panel's first commit needs its size, so it waits for the rows.
+        app.layer.commit();
+    }
 
     let mut event_loop: EventLoop<App> = EventLoop::try_new()?;
     WaylandSource::new(conn.clone(), event_queue)
         .insert(event_loop.handle())
         .map_err(|e| anyhow::anyhow!("wayland source: {e}"))?;
-    if at_pointer {
+    if o.at_pointer {
         // If the pointer never enters (keyboard-only), open at the corner.
         event_loop
             .handle()
@@ -269,6 +504,19 @@ fn run(at_pointer: bool, from_dock: bool, at: Option<(i32, i32)>) -> anyhow::Res
                         app.draw();
                     }
                     TimeoutAction::Drop
+                },
+            )
+            .map_err(|e| anyhow::anyhow!("timer: {e}"))?;
+    }
+    if matches!(mode, Mode::Panel { .. }) {
+        // A panel stays up for hours: keep its clock, apps and favorites fresh.
+        event_loop
+            .handle()
+            .insert_source(
+                Timer::from_duration(Duration::from_secs(20)),
+                |_, _, app| {
+                    app.refresh_panel();
+                    TimeoutAction::ToDuration(Duration::from_secs(20))
                 },
             )
             .map_err(|e| anyhow::anyhow!("timer: {e}"))?;
@@ -325,6 +573,24 @@ struct App {
     pointer: Option<wl_pointer::WlPointer>,
     keyboard: Option<wl_keyboard::WlKeyboard>,
     exit: bool,
+    mode: Mode,
+    /// A step being dragged by its strip.
+    drag: Option<Drag>,
+    /// A row of the first column to open (or right-click) once configured.
+    pending: Option<(usize, bool)>,
+    /// The first frame is up (for ENTROPY_TRACE).
+    drawn: bool,
+}
+
+/// Dragging a step by its strip: in the menu it tears off where dropped;
+/// a panel just moves.
+struct Drag {
+    ci: usize,
+    /// Pointer position at the press.
+    grab: (f64, f64),
+    /// The column's (menu) or panel's (panel) position at the press.
+    orig: (i32, i32),
+    moved: bool,
 }
 
 impl App {
@@ -347,20 +613,89 @@ impl App {
         w.min(360)
     }
 
+    /// Width for a step, room for its strip's title included.
+    fn step_width(&mut self, rows: &[Row], min: i32, strip: &Strip) -> i32 {
+        let w = self.width_for(rows, min);
+        match strip {
+            Strip::Pin(s) | Strip::Panel(s) => {
+                let title = menu::spec_title(s);
+                w.max(22 + self.text.width(&title, HEAD_FONT) + STRIP + 8).min(360)
+            }
+            Strip::None => w,
+        }
+    }
+
+    fn is_panel(&self) -> bool {
+        matches!(self.mode, Mode::Panel { .. })
+    }
+
+    /// Rebuilds a panel's rows (clock, apps, favorites) and resizes it.
+    fn refresh_panel(&mut self) {
+        let Mode::Panel { step, .. } = self.mode.clone() else { return };
+        if self.drag.is_some() {
+            return;
+        }
+        self.catalog = Catalog::load();
+        self.pal = Palette::load();
+        let Some(rows) = self.catalog.step(&step) else { return };
+        let min = if step == "main" { 210 } else { 180 };
+        let strip = self.columns[0].strip.clone();
+        let w = self.step_width(&rows, min, &strip);
+        let c = &mut self.columns[0];
+        c.rows = rows;
+        c.w = w;
+        c.sel = c.sel.filter(|&i| c.item(i).is_some());
+        let (w, h) = (c.w as u32, c.h() as u32);
+        if (w, h) != self.size {
+            self.layer.set_size(w, h);
+            self.layer.commit();
+        } else {
+            self.draw();
+        }
+    }
+
+    /// Tears column `ci` off where it is drawn now, and closes the menu.
+    fn tear_off(&mut self, ci: usize) {
+        let c = &self.columns[ci];
+        if let Strip::Pin(step) = &c.strip {
+            // Saved here too, so it is kept even before the panel is up.
+            let at = (c.x.max(0), c.y.max(0));
+            save_panel(step, at);
+            spawn_panel(step, at);
+        }
+        self.exit = true;
+    }
+
+    /// Opens the full menu over this panel: at row `ri`'s submenu, or its
+    /// right-click menu.
+    fn menu_from_panel(&self, ri: usize, context: bool) {
+        let Mode::Panel { step, at } = &self.mode else { return };
+        desktop::spawn(&format!(
+            "{} --root {} --at {},{} {} {ri}",
+            desktop::shell_quote(&exe()),
+            desktop::shell_quote(step),
+            at.0,
+            at.1,
+            if context { "--context" } else { "--open" },
+        ));
+    }
+
     fn screen(&self) -> (i32, i32) {
         (self.size.0 as i32, self.size.1 as i32)
     }
 
     /// Places a new column beside `parent`'s row `row`, keeping it on screen.
-    fn place(&mut self, rows: Vec<Row>, parent: usize, row: usize) -> Column {
+    fn place(&mut self, rows: Vec<Row>, parent: usize, row: usize, strip: Strip) -> Column {
         let p = &self.columns[parent];
         let (px, pw, row_y) = (p.x, p.w, p.y + p.row_top(row));
-        let lead = rows
-            .iter()
-            .take_while(|r| matches!(r, Row::Head(_)))
-            .map(row_height)
-            .sum::<i32>();
-        let w = self.width_for(&rows, 180);
+        // Line the first item up with the row that opened the step.
+        let lead = strip.h()
+            + rows
+                .iter()
+                .take_while(|r| matches!(r, Row::Head(_)))
+                .map(row_height)
+                .sum::<i32>();
+        let w = self.step_width(&rows, 180, &strip);
         let mut col = Column {
             rows,
             sel: None,
@@ -368,6 +703,7 @@ impl App {
             y: row_y - BORDER - lead,
             w,
             from: Some(row),
+            strip,
         };
         let (sw, sh) = self.screen();
         if col.x + col.w > sw - MARGIN {
@@ -386,7 +722,8 @@ impl App {
         }
         self.columns.truncate(ci + 1);
         let rows = self.catalog.sub(&sub);
-        let col = self.place(rows, ci, ri);
+        let strip = sub.spec().map(Strip::Pin).unwrap_or(Strip::None);
+        let col = self.place(rows, ci, ri, strip);
         self.columns.push(col);
     }
 
@@ -413,6 +750,7 @@ impl App {
             y: at.1,
             w,
             from: None,
+            strip: Strip::None,
         };
         let (sw, sh) = self.screen();
         col.x = col.x.min(sw - MARGIN - col.w).max(MARGIN);
@@ -451,13 +789,28 @@ impl App {
             Act::ToggleDock(id) => cfg_change(&|c| c.toggle_dock_block(&id)),
             Act::ToggleMainMenu(id) => cfg_change(&|c| c.toggle_menu_item(&id)),
         }
-        self.exit = true;
+        // A panel stays open; the menu is done.
+        if !self.is_panel() {
+            self.exit = true;
+        }
     }
 
     // --- input ---------------------------------------------------------------
 
     fn motion(&mut self, x: f64, y: f64) {
         self.pointer_pos = Some((x, y));
+        if self.drag.is_some() {
+            self.drag_to(x, y);
+            return;
+        }
+        if self.is_panel() {
+            let hit = self.columns[0].hit(x, y).flatten();
+            if hit != self.columns[0].sel {
+                self.columns[0].sel = hit;
+                self.draw();
+            }
+            return;
+        }
         if let Some((ctx, _)) = &mut self.context {
             if let Some(hit) = ctx.hit(x, y) {
                 ctx.sel = hit;
@@ -476,7 +829,128 @@ impl App {
         }
     }
 
+    fn drag_to(&mut self, x: f64, y: f64) {
+        let Some(d) = &mut self.drag else { return };
+        let (dx, dy) = (x - d.grab.0, y - d.grab.1);
+        if dx.abs() + dy.abs() > 4.0 {
+            d.moved = true;
+        }
+        if !d.moved {
+            return;
+        }
+        match &mut self.mode {
+            Mode::Menu => {
+                let ci = d.ci;
+                let (nx, ny) = (d.orig.0 + dx as i32, d.orig.1 + dy as i32);
+                self.columns.truncate(ci + 1);
+                self.focus = ci;
+                let c = &mut self.columns[ci];
+                (c.x, c.y) = (nx, ny);
+                self.draw();
+            }
+            Mode::Panel { at, .. } => {
+                // While the button is held, compositors (sway, Smithay's)
+                // keep giving positions relative to where the panel was at
+                // the press, however it has moved since.
+                *at = ((d.orig.0 + dx as i32).max(0), (d.orig.1 + dy as i32).max(0));
+                self.layer.set_margin(at.1, 0, 0, at.0);
+                self.layer.commit();
+            }
+        }
+    }
+
+    fn release(&mut self) {
+        let Some(d) = self.drag.take() else { return };
+        match &self.mode {
+            Mode::Menu if d.moved => self.tear_off(d.ci),
+            Mode::Menu => self.draw(),
+            Mode::Panel { step, at } => {
+                if d.moved {
+                    save_panel(step, *at);
+                }
+            }
+        }
+    }
+
+    fn panel_press(&mut self, button: u32, x: f64, y: f64) {
+        let Mode::Panel { step, at } = self.mode.clone() else { return };
+        let col = &self.columns[0];
+        if let Some(part) = col.strip_hit(x, y) {
+            if button != BTN_LEFT {
+                return;
+            }
+            match part {
+                StripPart::Button => {
+                    // ×: closed for good, not just for this session.
+                    let mut cfg = ShellConfig::load();
+                    cfg.remove_panel(&step);
+                    cfg.save().ok();
+                    self.exit = true;
+                }
+                StripPart::Bar => {
+                    self.drag = Some(Drag {
+                        ci: 0,
+                        grab: (x, y),
+                        orig: at,
+                        moved: false,
+                    });
+                }
+            }
+            return;
+        }
+        let Some(Some(ri)) = col.hit(x, y) else { return };
+        let Some(item) = col.item(ri).cloned() else { return };
+        if button == BTN_RIGHT {
+            if item.app().is_some() {
+                self.menu_from_panel(ri, true);
+            }
+        } else if item.opens_step() {
+            self.menu_from_panel(ri, false);
+        } else {
+            self.activate(item.act);
+            self.draw();
+        }
+    }
+
     fn click(&mut self, button: u32, x: f64, y: f64) {
+        if self.is_panel() {
+            self.panel_press(button, x, y);
+            return;
+        }
+        // The strips: tear off (pin or drag), or a panel's title and ×.
+        if self.context.is_none() {
+            for ci in (0..self.columns.len()).rev() {
+                let Some(part) = self.columns[ci].strip_hit(x, y) else {
+                    if self.columns[ci].hit(x, y).is_some() {
+                        break;
+                    }
+                    continue;
+                };
+                if button != BTN_LEFT {
+                    return;
+                }
+                match (self.columns[ci].strip.clone(), part) {
+                    (Strip::Pin(_), StripPart::Button) => self.tear_off(ci),
+                    (Strip::Pin(_), StripPart::Bar) => {
+                        let c = &self.columns[ci];
+                        self.drag = Some(Drag {
+                            ci,
+                            grab: (x, y),
+                            orig: (c.x, c.y),
+                            moved: false,
+                        });
+                    }
+                    (Strip::Panel(step), StripPart::Button) => {
+                        close_panel(&step);
+                        self.exit = true;
+                    }
+                    // The panel's own title: back to the panel.
+                    (Strip::Panel(_), StripPart::Bar) => self.exit = true,
+                    (Strip::None, _) => {}
+                }
+                return;
+            }
+        }
         if let Some((ctx, _)) = &self.context {
             match ctx.hit(x, y) {
                 Some(Some(ri)) => {
@@ -673,6 +1147,10 @@ impl App {
         surface.damage_buffer(0, 0, w, h);
         buffer.attach_to(surface).ok();
         surface.commit();
+        if !self.drawn {
+            self.drawn = true;
+            trace(&format!("drawn {w}x{h}"));
+        }
     }
 }
 
@@ -733,6 +1211,35 @@ fn draw_column(
     let mut top = y + BORDER * s;
     let inner_x = x + BORDER * s;
     let inner_w = w - 2 * BORDER * s;
+    if let Strip::Pin(step) | Strip::Panel(step) = &col.strip {
+        let sh = STRIP * s;
+        let panel = matches!(col.strip, Strip::Panel(_));
+        let (bg, fg) = if panel {
+            (pal.accent, Rgb(255, 255, 255))
+        } else {
+            (pal.raised, pal.muted)
+        };
+        cv.fill(inner_x, top, inner_w, sh, bg);
+        if !panel {
+            cv.fill(inner_x, top + sh - s, inner_w, s, pal.line);
+        }
+        let b = 12 * s;
+        let (bx, by) = (x + w - BORDER * s - 4 * s - b, top + (sh - b) / 2);
+        let title = text.fit(&menu::spec_title(step), HEAD_FONT * s as u32, bx - x - 16 * s);
+        text.draw(cv, &title, x + 10 * s, top, sh, HEAD_FONT * s as u32, fg);
+        // The button: a pin (a square with a dot) or a close box (×).
+        let line = if panel { fg } else { pal.mid };
+        cv.fill(bx, by, b, s, line);
+        cv.fill(bx, by + b - s, b, s, line);
+        cv.fill(bx, by, s, b, line);
+        cv.fill(bx + b - s, by, s, b, line);
+        if panel {
+            text.draw_centered(cv, "×", bx, by - s, b, b, HEAD_FONT * s as u32, fg);
+        } else {
+            cv.fill(bx + 4 * s, by + 4 * s, b - 8 * s, b - 8 * s, pal.bright);
+        }
+        top += sh;
+    }
     for (i, r) in col.rows.iter().enumerate() {
         let rh = row_height(r) * s;
         match r {
@@ -909,7 +1416,14 @@ impl LayerShellHandler for App {
         _: u32,
     ) {
         self.size = (cfg.new_size.0.max(1), cfg.new_size.1.max(1));
+        if !self.configured {
+            trace(&format!("configured {}x{}", self.size.0, self.size.1));
+        }
         self.configured = true;
+        if self.is_panel() {
+            self.draw();
+            return;
+        }
         // Keep the main column on screen now that the size is known.
         let (sw, sh) = self.screen();
         if self.from_dock
@@ -923,6 +1437,22 @@ impl LayerShellHandler for App {
             }
             c.x = c.x.min(sw - MARGIN - c.w).max(MARGIN);
             c.y = c.y.min(sh - MARGIN - c.h()).max(MARGIN);
+        }
+        // From a panel: open the row it was clicked on, once the real size
+        // is known (a first configure can be small).
+        if sw > 200
+            && let Some((ri, context)) = self.pending.take()
+            && self.columns[0].item(ri).is_some()
+        {
+            if context {
+                let c = &self.columns[0];
+                let at = (c.x + c.w - 24, c.y + c.row_top(ri) + ROW / 2);
+                if let Some(a) = c.item(ri).and_then(|i| i.app()).cloned() {
+                    self.open_context(a, at);
+                }
+            } else {
+                self.select(0, Some(ri), true);
+            }
         }
         self.draw();
     }
@@ -1001,6 +1531,14 @@ impl PointerHandler for App {
                     if button == BTN_LEFT || button == BTN_RIGHT =>
                 {
                     self.click(button, x, y)
+                }
+                PointerEventKind::Release { button, .. } if button == BTN_LEFT => self.release(),
+                PointerEventKind::Leave { .. }
+                    if self.is_panel()
+                        && self.drag.is_none()
+                        && self.columns[0].sel.take().is_some() =>
+                {
+                    self.draw()
                 }
                 _ => {}
             }

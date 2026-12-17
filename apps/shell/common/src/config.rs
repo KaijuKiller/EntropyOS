@@ -35,6 +35,33 @@ pub struct MenuConfig {
     pub status: bool,
     /// Right-clicking the empty desktop opens the menu (entropy-desktop).
     pub right_click: bool,
+    /// Torn-off steps left open, reopened at login.
+    pub panels: Vec<MenuPanel>,
+}
+
+/// A step torn off the menu: which one, and where (output coordinates).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MenuPanel {
+    /// `main`, `favorites`, `applications`, `settings`, `session` or
+    /// `group:<name>` (an Applications group).
+    pub step: String,
+    pub x: i32,
+    pub y: i32,
+}
+
+impl ShellConfig {
+    /// Records a torn-off step's place (adding it if new).
+    pub fn set_panel(&mut self, step: &str, x: i32, y: i32) {
+        let p = MenuPanel { step: step.to_string(), x, y };
+        match self.menu.panels.iter_mut().find(|p| p.step == step) {
+            Some(old) => *old = p,
+            None => self.menu.panels.push(p),
+        }
+    }
+
+    pub fn remove_panel(&mut self, step: &str) {
+        self.menu.panels.retain(|p| p.step != step);
+    }
 }
 
 impl Default for MenuConfig {
@@ -54,6 +81,7 @@ impl Default for MenuConfig {
             settings: SETTINGS_PAGES.iter().map(|p| p.0.to_string()).collect(),
             status: true,
             right_click: true,
+            panels: Vec::new(),
         }
     }
 }
@@ -663,6 +691,21 @@ mod tests {
     fn empty_file_gives_defaults() {
         let c: ShellConfig = toml::from_str("").unwrap();
         assert_eq!(c, ShellConfig::default());
+    }
+
+    #[test]
+    fn panels_upsert_and_survive_a_round_trip() {
+        let mut c = ShellConfig::default();
+        c.set_panel("main", 8, 8);
+        c.set_panel("group:System", 300, 40);
+        c.set_panel("main", 500, 200);
+        assert_eq!(c.menu.panels.len(), 2);
+        let back: ShellConfig = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back, c);
+        assert_eq!((back.menu.panels[0].x, back.menu.panels[0].y), (500, 200));
+        c.remove_panel("main");
+        assert_eq!(c.menu.panels.len(), 1);
+        assert_eq!(c.menu.panels[0].step, "group:System");
     }
 
     #[test]

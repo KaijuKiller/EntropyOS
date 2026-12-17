@@ -145,6 +145,18 @@ in
         path = userPath;
       };
 
+      # Step-menu columns torn off into panels ([[menu.panels]] in
+      # shell.toml), back where they were left at the last logout.
+      entropy-menu-panels = sessionService {
+        description = "Entropy_OS torn-off menu panels";
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${lib.getExe' e.shell "entropy-stepmenu"} --restore-panels";
+        };
+        path = userPath;
+      };
+
       # The background; right-clicking it opens the step menu.
       entropy-desktop = sessionService {
         description = "Entropy_OS desktop background";

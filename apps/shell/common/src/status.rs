@@ -2,15 +2,17 @@
 
 use std::process::{Command, Stdio};
 
+/// Time and date in the local zone and language (one `date` run).
 pub fn clock() -> (String, String) {
-    let out = |fmt: &str| {
-        Command::new("date")
-            .arg(format!("+{fmt}"))
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-            .unwrap_or_default()
-    };
-    (out("%H:%M"), out("%a %d %b"))
+    let out = Command::new("date")
+        .arg("+%H:%M%n%a %d %b")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    let mut lines = out.lines();
+    let time = lines.next().unwrap_or_default().trim().to_string();
+    let date = lines.next().unwrap_or_default().trim().to_string();
+    (time, date)
 }
 
 pub fn battery() -> Option<String> {
@@ -27,15 +29,39 @@ pub fn battery() -> Option<String> {
     None
 }
 
+/// Runs `cmd`, giving up after two seconds: a busy NetworkManager or
+/// PipeWire must not hold the menu up.
 fn run(cmd: &str, args: &[&str]) -> Option<String> {
-    let o = Command::new(cmd)
+    use std::io::Read;
+    let mut child = Command::new(cmd)
         .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .output()
+        .spawn()
         .ok()?;
-    o.status
-        .success()
-        .then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+    let mut out = child.stdout.take()?;
+    let reader = std::thread::spawn(move || {
+        let mut s = String::new();
+        out.read_to_string(&mut s).ok();
+        s
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(10))
+            }
+            _ => {
+                child.kill().ok();
+                child.wait().ok();
+                return None;
+            }
+        }
+    };
+    let text = reader.join().ok()?;
+    status.success().then_some(text)
 }
 
 pub fn network() -> Option<String> {

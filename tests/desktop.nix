@@ -20,7 +20,15 @@ let
   testLib = import ./lib.nix { inherit pkgs; };
   openKeyboard = testLib.taps "open-keyboard" [ "Open" ];
   # Point at the step menu's second step, then at the step it opens.
-  hoverMenu = pkgs.writeText "hover-menu" "move 60 118\nsleep 800\nmove 290 118\nsleep 800\n";
+  # (Two status lines, and each step has a 20 px tear-off strip above its rows.)
+  hoverMenu = pkgs.writeText "hover-menu" "move 60 124\nsleep 800\nmove 290 124\nsleep 800\n";
+  # The pin at the right of the main column's strip (the column is 210 px
+  # wide at 8,8): tears it off where it is.
+  tapPin = pkgs.writeText "tap-pin" "tap 206 20\nsleep 500\n";
+  # Drag the panel by its strip, 500 right and 280 down, to 508,288.
+  dragPanel = pkgs.writeText "drag-panel" "move 100 18\nsleep 300\npress\nsleep 200\nmove 300 150\nsleep 200\nmove 600 298\nsleep 500\nrelease\nsleep 500\n";
+  # Its × then.
+  closePanel = pkgs.writeText "close-panel" "tap 705 300\nsleep 500\n";
   # The dock's corner block, bottom-left (56 px blocks, 6 px margin).
   dockCorner = pkgs.writeText "dock-corner" "tap 34 766\nsleep 500\n";
   # Cells 1 and 2 of the dock's workspace grid (the block above the corner).
@@ -244,7 +252,7 @@ pkgs.testers.runNixOSTest {
         machine.sleep(5)
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dockCorner}"))
         machine.wait_until_succeeds("pgrep -u alice -x entropy-stepmen", timeout=60)
-        machine.sleep(8)
+        machine.sleep(12)
         machine.screenshot("dock-menu")
         spawn("entropy-menu")
         machine.wait_until_fails("pgrep -u alice -x entropy-stepmen", timeout=60)
@@ -252,12 +260,48 @@ pkgs.testers.runNixOSTest {
     with subtest("right-click on the empty desktop opens the step menu"):
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${desktopRightClick}"))
         machine.wait_until_succeeds("pgrep -u alice -x entropy-stepmen", timeout=60)
-        machine.sleep(8)
+        machine.sleep(12)
         machine.screenshot("desktop-menu")
         print(machine.succeed("journalctl -b --no-pager -o cat _UID=1000 | grep -E 'right-click at|background [0-9]' || true"))
         print(machine.succeed("pgrep -a -u alice -x entropy-stepmen || true"))
         spawn("entropy-menu")
         machine.wait_until_fails("pgrep -u alice -x entropy-stepmen", timeout=60)
+
+    with subtest("a step tears off into a panel"):
+        cfg = "/home/alice/.config/entropy/shell.toml"
+        had_cfg = machine.execute(f"test -e {cfg}")[0] == 0
+        # The login restores saved panels (none yet): a oneshot that stays.
+        machine.succeed(as_alice("systemctl --user is-active entropy-menu-panels"))
+        # ENTROPY_TRACE logs each start-up step; "drawn" means it is on
+        # screen (the VM can take seconds), so taps wait for it.
+        drawn = "test $(journalctl -b -o cat _UID=1000 | grep -c 'entropy-stepmenu.*: drawn') -ge {}"
+        spawn("-E ENTROPY_TRACE=1 entropy-stepmenu")
+        machine.wait_until_succeeds(drawn.format(1), timeout=90)
+        machine.sleep(2)
+        machine.screenshot("menu-strip")
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${tapPin}"))
+        machine.wait_until_succeeds("pgrep -u alice -f 'entropy-stepmenu --panel main'", timeout=60)
+        # The menu itself is gone; the panel is all that is left.
+        machine.wait_until_succeeds("test $(pgrep -u alice -x entropy-stepmen | wc -l) = 1", timeout=30)
+        machine.wait_until_succeeds(f"grep -q 'step = \"main\"' {cfg}", timeout=30)
+        machine.wait_until_succeeds(drawn.format(2), timeout=90)
+        print(machine.succeed("journalctl -b -o cat _UID=1000 | grep 'entropy-stepmenu\\[' || true"))
+        machine.sleep(2)
+        machine.screenshot("menu-panel")
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dragPanel}"))
+        try:
+            machine.wait_until_succeeds(f"grep -qx 'x = 508' {cfg} && grep -qx 'y = 288' {cfg}", timeout=30)
+        except Exception:
+            machine.screenshot("menu-panel-drag-failed")
+            print(machine.succeed(f"grep -A3 menu.panels {cfg}; pgrep -a -u alice -x entropy-stepmen || true"))
+            raise
+        machine.sleep(5)
+        machine.screenshot("menu-panel-moved")
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${closePanel}"))
+        machine.wait_until_fails("pgrep -u alice -x entropy-stepmen", timeout=30)
+        machine.fail(f"grep -q 'menu.panels' {cfg}")
+        if not had_cfg:
+            machine.succeed(f"rm -f {cfg}")
 
     with subtest("the dock fills dots for this workspace, outlines others"):
         cfg = "/home/alice/.config/entropy/shell.toml"
@@ -282,7 +326,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dockWs1}"))
         machine.wait_until_succeeds(f"grep -qP '^1\\tcom.mitchellh.ghostty$' {windows}", timeout=30)
         machine.succeed("pkill -u alice -f bin/ghostty || true")
-        machine.succeed(f"rm -f {cfg}; test ! -e /tmp/shell.toml.bak || cp /tmp/shell.toml.bak {cfg}")
+        machine.succeed(f"rm -f {cfg}; test ! -e /tmp/shell.toml.bak || {{ cp /tmp/shell.toml.bak {cfg}; chown alice: {cfg}; }}")
         machine.sleep(5)
 
     with subtest("on-screen keyboard types through Pinnacle"):

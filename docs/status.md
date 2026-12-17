@@ -66,6 +66,13 @@ how things should look is [style-guide.md](style-guide.md).
       the dock follows niri's IPC event stream and writes the same list.
       The niri side is checked against a stand-in niri socket, not a real
       niri session: niri won't draw on the test VM's software GPU
+- [x] Tear-off menus (decided 17 December: a strip on every step, panels
+      above windows, kept across logins, the main menu too). The pin on a
+      step's strip tears it off where it is; dragging the strip drops it
+      anywhere. A panel is its own small process, saved as `[[menu.panels]]`
+      in shell.toml and reopened at login (`entropy-menu-panels`); drag its
+      red strip to move it, × to close it for good. Its submenus and
+      right-click menus open the full menu over it
 - [x] The dock's workspace grid switches workspace (it used to add the
       tapped one to those shown, since Pinnacle's activate keeps the rest)
 - [x] GTK icon-theme caches are built: without them GTK4 apps scanned every
@@ -106,7 +113,6 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Next up
 
-- [ ] Tear-off menus (step menu columns that stay open)
 - [ ] Workspaces: per-monitor, layouts, per-workspace wallpaper, niri names
 - [ ] System monitor (first new app; see the software checklist)
 
@@ -127,6 +133,10 @@ how things should look is [style-guide.md](style-guide.md).
 - [ ] In the VM test Ghostty takes about 20 s to open and handles keys
       seconds late: it draws with software OpenGL there, which holds up its
       event loop (every key arrives, none are lost). Check on real hardware
+- [ ] In the VM test the step menu takes about 8 s to build its first step
+      (locally 25 ms); its status commands now run side by side and give up
+      after 2 s, so the rest is the starved VM. ENTROPY_TRACE=1 logs each
+      start-up step. Check on real hardware
 - [ ] The keyboard crate has two old clippy warnings (a collapsible `if`, a
       function with too many arguments)
 - [ ] "splash" appears twice on the ISO's kernel command line (harmless)
