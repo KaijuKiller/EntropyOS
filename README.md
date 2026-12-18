@@ -250,7 +250,8 @@ and the dock reloads when it changes.
   core at 1080p in software; Signal runs at 30 fps for well under a tenth.
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
   Entropy first, a Bright switch for the louder version of each, which apps follow them, the wallpaper, and the mark, drawn in a grid in kitty and Ghostty), Dock, Step menu (main steps, Settings categories,
-  favorites), Workspaces (count and names; Pinnacle reads them at login),
+  favorites), Workspaces (count, names, and each one's default layout and
+  own wallpaper; the session reads names and layouts at login),
   Default apps (browser, terminal: Ghostty by default), Keyboard & mouse (the on-screen keyboard's
   corner button) and About. ^S applies.
   The system pages read and change the running computer:
@@ -291,6 +292,21 @@ on the workspace you're looking at, outlined when it is on another. Under
 Pinnacle the config keeps `$XDG_RUNTIME_DIR/entropy/windows` up to date for
 this (`1<TAB>app id` per visible window, `0` otherwise); under niri the dock
 writes the same list itself from niri's IPC event stream (`$NIRI_SOCKET`).
+
+**Workspaces** are per monitor: each one has its own 1–9 (`Super+1…9` act on
+the monitor under the pointer, and the dock's grid follows that monitor).
+Under Pinnacle each workspace keeps its own layout: it starts in the default
+from Settings › Workspaces, `Super+.` / `Super+,` change it, and the change is
+remembered across logins (`~/.local/state/entropy/layouts`) until the default
+is changed in Settings. Cycling shows a brief centred notice
+(`entropy-notice`) with the layout's name and drawing; the dock's grid block
+draws the active layout small in its corner. A workspace can have its own
+wallpaper, and the desktop fades to it in 150 ms on switching. Both read
+`$XDG_RUNTIME_DIR/entropy/outputs` (`NAME<TAB>FOCUSED<TAB>ACTIVE<TAB>layouts`
+per monitor), written by the Pinnacle config, or by the dock under niri.
+Under niri the names become named workspaces: `entropy-niri-session` writes
+`$XDG_RUNTIME_DIR/entropy/niri.kdl` at login, which includes the system config
+and adds a `workspace "NAME"` per name (unless you keep your own niri config).
 
 ## On-screen keyboard
 

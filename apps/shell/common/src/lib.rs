@@ -6,6 +6,7 @@ pub mod icons;
 pub mod palette;
 pub mod render;
 pub mod status;
+pub mod workspace;
 
 pub use config::ShellConfig;
 pub use palette::{Palette, Rgb};

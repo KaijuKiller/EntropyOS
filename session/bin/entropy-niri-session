@@ -1,10 +1,38 @@
 #!/bin/sh
 # Start the Entropy_OS fallback desktop on niri.
 user_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/niri/config.kdl"
+system_cfg=/etc/entropy/niri/config.kdl
+export NIRI_CONFIG="$system_cfg"
 if [ -f "$user_cfg" ]; then
     export NIRI_CONFIG="$user_cfg"
 else
-    export NIRI_CONFIG=/etc/entropy/niri/config.kdl
+    # The workspace names from Settings › Workspaces, as niri named
+    # workspaces: the system config plus one `workspace "NAME"` line each.
+    # Settings writes the list (NAME <TAB> LAYOUT per line); niri has no
+    # layouts, so only the names are used.
+    names="${XDG_CONFIG_HOME:-$HOME/.config}/entropy/workspaces"
+    dir="${XDG_RUNTIME_DIR:-/tmp}/entropy"
+    out="$dir/niri.kdl"
+    if [ -f "$names" ] && mkdir -p "$dir"; then
+        {
+            printf 'include "%s"\n' "$system_cfg"
+            # niri refuses two names that differ only in case: keep the first.
+            awk -F '\t' '
+                NR > 9 || $1 == "" { next }
+                { key = tolower($1) }
+                seen[key]++ { next }
+                {
+                    n = $1
+                    gsub(/\\/, "\\\\", n)
+                    gsub(/"/, "\\\"", n)
+                    printf "workspace \"%s\"\n", n
+                }' "$names"
+        } > "$out.new" &&
+            niri validate --config "$out.new" > /dev/null 2>&1 &&
+            mv "$out.new" "$out" &&
+            export NIRI_CONFIG="$out"
+        rm -f "$out.new"
+    fi
 fi
 export ENTROPY_SESSION=niri
 exec niri-session "$@"

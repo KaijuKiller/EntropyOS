@@ -5,11 +5,12 @@
 //! Background services (notifications, wallpaper, idle, polkit) are systemd
 //! user units shared with the niri fallback session, not started from here.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use pinnacle_api::input::{self, Bind, Keysym, Mod, MouseButton};
 use pinnacle_api::layout::generators::{
-    Corner, Cycle, Dwindle, Fair, Floating, MasterSide, MasterStack,
+    Corner, Dwindle, Fair, Floating, MasterSide, MasterStack,
 };
 use pinnacle_api::layout::{self, LayoutGenerator, LayoutNode, LayoutResponse};
 use pinnacle_api::output;
@@ -69,8 +70,7 @@ async fn config() {
     session_binds(mod_key);
     window_binds(mod_key);
     media_binds();
-    layouts(mod_key);
-    tags(mod_key);
+    workspaces(mod_key);
     input_devices();
     decorations();
     focus_follows_mouse();
@@ -278,50 +278,180 @@ fn media_binds() {
     }
 }
 
-fn layouts(mod_key: Mod) {
-    fn boxed<'a, T: LayoutGenerator + Send + 'a>(g: T) -> Box<dyn LayoutGenerator + Send + 'a> {
+/// The layouts, in the order Super+. cycles them, by the keys Settings and
+/// the dock use (apps/shell/common/src/workspace.rs has the same list).
+fn layout_list() -> Vec<(&'static str, &'static str, Box<dyn LayoutGenerator + Send>)> {
+    fn boxed<T: LayoutGenerator + Send + 'static>(g: T) -> Box<dyn LayoutGenerator + Send> {
         Box::new(g)
     }
-
     let gaps = ui::GAPS;
-    let cycler = Arc::new(Mutex::new(Cycle::new([
-        boxed(MasterStack {
+    vec![
+        ("master-left", "Master left", boxed(MasterStack {
             outer_gaps: gaps.into(),
             inner_gaps: gaps.into(),
             ..Default::default()
-        }),
-        boxed(MasterStack {
+        })),
+        ("master-right", "Master right", boxed(MasterStack {
             outer_gaps: gaps.into(),
             inner_gaps: gaps.into(),
             master_side: MasterSide::Right,
             ..Default::default()
-        }),
-        boxed(Dwindle {
+        })),
+        ("dwindle", "Dwindle", boxed(Dwindle {
+            outer_gaps: gaps.into(),
+            inner_gaps: gaps.into(),
+        })),
+        ("fair", "Fair", boxed(Fair {
             outer_gaps: gaps.into(),
             inner_gaps: gaps.into(),
             ..Default::default()
-        }),
-        boxed(Fair {
-            outer_gaps: gaps.into(),
-            inner_gaps: gaps.into(),
-            ..Default::default()
-        }),
-        boxed(Fair {
+        })),
+        ("fair-rows", "Fair, rows", boxed(Fair {
             outer_gaps: gaps.into(),
             inner_gaps: gaps.into(),
             axis: Axis::Horizontal,
-            ..Default::default()
-        }),
-        boxed(Corner {
+        })),
+        ("corner", "Corner", boxed(Corner {
             outer_gaps: gaps.into(),
             inner_gaps: gaps.into(),
             ..Default::default()
-        }),
-        boxed(Floating::default()),
-    ])));
+        })),
+        ("floating", "Floating", boxed(Floating::default())),
+    ]
+}
+
+/// Workspaces: each monitor has its own nine (tags), each with its own
+/// layout. A workspace starts with the layout it had at the last logout, or
+/// else its default from Settings.
+struct Workspaces {
+    layouts: Vec<(&'static str, &'static str, Box<dyn LayoutGenerator + Send>)>,
+    /// Defaults from Settings, by workspace (0-based).
+    defaults: Vec<usize>,
+    /// Each tag's monitor and number (1-based).
+    place: HashMap<tag::TagHandle, (String, usize)>,
+    /// Each tag's layout, once set.
+    current: HashMap<tag::TagHandle, usize>,
+    /// Layouts by monitor and number, as remembered across logins.
+    remembered: HashMap<(String, usize), usize>,
+}
+
+impl Workspaces {
+    fn index(&self, key: &str) -> Option<usize> {
+        self.layouts.iter().position(|l| l.0 == key)
+    }
+
+    fn layout_of(&mut self, tag: &tag::TagHandle) -> usize {
+        if let Some(i) = self.current.get(tag) {
+            return *i;
+        }
+        let i = match self.place.get(tag) {
+            Some((out, n)) => self
+                .remembered
+                .get(&(out.clone(), *n))
+                .or_else(|| self.defaults.get(n - 1))
+                .copied()
+                .unwrap_or(0),
+            // Not placed yet: don't fix a layout for it.
+            None => return 0,
+        };
+        self.current.insert(tag.clone(), i);
+        i
+    }
+
+    fn cycle(&mut self, tag: &tag::TagHandle, forward: bool) -> &'static str {
+        let n = self.layouts.len();
+        let i = self.layout_of(tag);
+        let i = if forward { (i + 1) % n } else { (i + n - 1) % n };
+        self.current.insert(tag.clone(), i);
+        if let Some(p) = self.place.get(tag) {
+            self.remembered.insert(p.clone(), i);
+        }
+        self.remember();
+        self.layouts[i].0
+    }
+
+    /// `$XDG_STATE_HOME/entropy/layouts`: `OUTPUT <TAB> N <TAB> KEY` lines.
+    fn remembered_path() -> std::path::PathBuf {
+        std::env::var_os("XDG_STATE_HOME")
+            .map(std::path::PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| home().join(".local/state"))
+            .join("entropy/layouts")
+    }
+
+    fn load_remembered(&mut self) {
+        let text = std::fs::read_to_string(Self::remembered_path()).unwrap_or_default();
+        for line in text.lines() {
+            let f: Vec<&str> = line.split('\t').collect();
+            if let [out, n, key] = f[..]
+                && let (Ok(n), Some(i)) = (n.parse(), self.index(key))
+            {
+                self.remembered.insert((out.to_string(), n), i);
+            }
+        }
+    }
+
+    fn remember(&self) {
+        let mut lines: Vec<String> = self
+            .remembered
+            .iter()
+            .map(|((out, n), i)| format!("{out}\t{n}\t{}\n", self.layouts[*i].0))
+            .collect();
+        lines.sort();
+        let path = Self::remembered_path();
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(path, lines.concat());
+    }
+}
+
+fn home() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+}
+
+/// Workspace names and default layouts from Settings
+/// (`~/.config/entropy/workspaces`: `NAME <TAB> LAYOUT` lines, at most nine;
+/// older files have names only), else 1–9.
+fn workspace_settings() -> Vec<(String, String)> {
+    let dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home().join(".config"));
+    let mut list: Vec<(String, String)> = std::fs::read_to_string(dir.join("entropy/workspaces"))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| {
+            let mut f = l.split('\t');
+            let name = f.next()?.trim().to_string();
+            let layout = f.next().unwrap_or("").trim().to_string();
+            (!name.is_empty()).then_some((name, layout))
+        })
+        .take(TAG_KEYS.len())
+        .collect();
+    list.dedup_by(|a, b| a.0 == b.0);
+    if list.is_empty() {
+        list = TAG_KEYS.iter().map(|k| (k.to_string(), String::new())).collect();
+    }
+    list
+}
+
+fn workspaces(mod_key: Mod) {
+    let settings = workspace_settings();
+    let names: Vec<String> = settings.iter().map(|s| s.0.clone()).collect();
+    let mut ws = Workspaces {
+        layouts: layout_list(),
+        defaults: Vec::new(),
+        place: HashMap::new(),
+        current: HashMap::new(),
+        remembered: HashMap::new(),
+    };
+    ws.defaults = settings.iter().map(|s| ws.index(&s.1).unwrap_or(0)).collect();
+    ws.load_remembered();
+    let ws = Arc::new(Mutex::new(ws));
 
     let requester = layout::manage({
-        let cycler = cycler.clone();
+        let ws = ws.clone();
         move |args| {
             let Some(tag) = args.tags.first() else {
                 return LayoutResponse {
@@ -329,20 +459,45 @@ fn layouts(mod_key: Mod) {
                     tree_id: 0,
                 };
             };
-            let mut cycler = cycler.lock().unwrap();
-            cycler.set_current_tag(tag.clone());
+            let mut ws = ws.lock().unwrap();
+            let i = ws.layout_of(tag);
+            // A tree id per tag and layout, so Pinnacle animates a change.
+            let tag_no = ws.place.get(tag).map(|p| p.1).unwrap_or(0) as u32;
             LayoutResponse {
-                root_node: cycler.layout(args.window_count),
-                tree_id: cycler.current_tree_id(),
+                root_node: ws.layouts[i].2.layout(args.window_count),
+                tree_id: 1 + (i as u32) + 16 * tag_no,
             }
         }
     });
+
+    // Each monitor gets the nine; the first is shown.
+    {
+        let ws = ws.clone();
+        let names = names.clone();
+        let requester = requester.clone();
+        output::for_each_output(move |output| {
+            let out = output.name();
+            let tags: Vec<tag::TagHandle> = tag::add(output, names.iter()).collect();
+            {
+                let mut ws = ws.lock().unwrap();
+                for (n, t) in tags.iter().enumerate() {
+                    ws.place.insert(t.clone(), (out.clone(), n + 1));
+                    ws.current.remove(t);
+                }
+            }
+            if let Some(first) = tags.first() {
+                first.set_active(true);
+            }
+            requester.request_layout_on_output(output);
+            publish_outputs(&ws);
+        });
+    }
 
     for (key, forward, desc) in [
         (Keysym::period, true, "Next layout"),
         (Keysym::comma, false, "Previous layout"),
     ] {
-        let cycler = cycler.clone();
+        let ws = ws.clone();
         let requester = requester.clone();
         input::keybind(mod_key, key)
             .on_press(move || {
@@ -353,54 +508,22 @@ fn layouts(mod_key: Mod) {
                 else {
                     return;
                 };
-                let mut cycler = cycler.lock().unwrap();
-                if forward {
-                    cycler.cycle_layout_forward(&tag);
-                } else {
-                    cycler.cycle_layout_backward(&tag);
-                }
-                drop(cycler);
+                let key = ws.lock().unwrap().cycle(&tag, forward);
                 requester.request_layout_on_output(&op);
+                // A moment's notice of which layout this is (entropy-notice).
+                Command::new("entropy-notice").args(["--layout", key]).spawn();
+                publish_outputs(&ws);
             })
             .group("Layout")
             .description(desc);
     }
-}
-
-/// Workspace names from Settings (`~/.config/entropy/workspaces`, one per
-/// line, at most nine), else 1–9.
-fn workspace_names() -> Vec<String> {
-    let dir = std::env::var_os("XDG_CONFIG_HOME")
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
-    let mut names: Vec<String> = std::fs::read_to_string(dir.join("entropy/workspaces"))
-        .unwrap_or_default()
-        .lines()
-        .map(|l| l.trim().to_string())
-        .filter(|l| !l.is_empty())
-        .take(TAG_KEYS.len())
-        .collect();
-    names.dedup();
-    if names.is_empty() {
-        names = TAG_KEYS.iter().map(|k| k.to_string()).collect();
-    }
-    names
-}
-
-fn tags(mod_key: Mod) {
-    let names = workspace_names();
-    let for_outputs = names.clone();
-    output::for_each_output(move |output| {
-        let mut tags = tag::add(output, for_outputs.iter());
-        tags.next().unwrap().set_active(true);
-    });
 
     for (key, name) in TAG_KEYS.into_iter().zip(names) {
         let n = key; // the workspace's number, for the bind descriptions
         let go = name.clone();
         input::keybind(mod_key, key)
             .on_press(move || {
+                // On the focused monitor: each has its own nine.
                 if let Some(tag) = tag::get(&go) {
                     tag.switch_to();
                 }
@@ -431,6 +554,76 @@ fn tags(mod_key: Mod) {
             .group("Workspace")
             .description(format!("Also show workspace {n}"));
     }
+
+    // Keep the outputs file current for the dock and the desktop.
+    {
+        let ws = ws.clone();
+        tag::connect_signal(TagSignal::Active(Box::new(move |_, _| publish_outputs(&ws))));
+    }
+    {
+        let ws = ws.clone();
+        output::connect_signal(OutputSignal::PointerEnter(Box::new(move |output| {
+            output.focus();
+            publish_outputs(&ws);
+        })));
+    }
+    {
+        let ws = ws.clone();
+        output::connect_signal(OutputSignal::Disconnect(Box::new(move |_| publish_outputs(&ws))));
+    }
+    publish_outputs(&ws);
+}
+
+/// Writes `$XDG_RUNTIME_DIR/entropy/outputs` in the background: per monitor
+/// `NAME <TAB> FOCUSED <TAB> ACTIVE <TAB> LAYOUTS` (the format is described
+/// in apps/shell/common/src/workspace.rs).
+fn publish_outputs(ws: &Arc<Mutex<Workspaces>>) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static LATEST: AtomicU64 = AtomicU64::new(0);
+    let generation = LATEST.fetch_add(1, Ordering::SeqCst) + 1;
+    let ws = ws.clone();
+    pinnacle_api::tokio::spawn(async move {
+        let mut out = String::new();
+        for op in output::get_all_async().await {
+            let name = op.name();
+            let focused = op.focused_async().await;
+            let tags: Vec<tag::TagHandle> = op.tags_async().await.collect();
+            let mut active = 0;
+            for (i, t) in tags.iter().enumerate() {
+                if t.active_async().await {
+                    active = i + 1;
+                    break;
+                }
+            }
+            let keys: Vec<&str> = {
+                let mut ws = ws.lock().unwrap();
+                tags.iter()
+                    .map(|t| {
+                        let i = ws.layout_of(t);
+                        ws.layouts[i].0
+                    })
+                    .collect()
+            };
+            out.push_str(&format!(
+                "{}\t{}\t{active}\t{}\n",
+                name.replace(['\t', '\n'], " "),
+                focused as u8,
+                keys.join(",")
+            ));
+        }
+        if LATEST.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") else { return };
+        let dir = std::path::Path::new(&dir).join("entropy");
+        let tmp = dir.join(format!("outputs.{generation}"));
+        let ok = std::fs::create_dir_all(&dir).is_ok()
+            && std::fs::write(&tmp, out).is_ok()
+            && std::fs::rename(&tmp, dir.join("outputs")).is_ok();
+        if !ok {
+            let _ = std::fs::remove_file(&tmp);
+        }
+    });
 }
 
 fn input_devices() {
@@ -514,9 +707,7 @@ fn focus_follows_mouse() {
     window::connect_signal(WindowSignal::PointerEnter(Box::new(|win| {
         win.set_focused(true);
     })));
-    output::connect_signal(OutputSignal::PointerEnter(Box::new(|output| {
-        output.focus();
-    })));
+    // Monitors take focus as the pointer enters them (see workspaces()).
 }
 
 pinnacle_api::main!(config);

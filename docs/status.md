@@ -85,6 +85,10 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] On-screen keyboard (`entropy-keyboard`); on the desktop its corner button
       is off by default (Settings › Keyboard turns it on), always on at login
 - [x] Named workspaces (count and names, applied at login), dock switcher
+- [x] Workspaces per monitor (each has its own 1–9; the dock's grid follows the
+      monitor under the pointer), a layout per workspace remembered across
+      logins with a notice when cycling and a glyph on the dock, a wallpaper
+      per workspace with a 150 ms fade, niri named workspaces from Settings
 - [x] Ladybird default browser, Firefox alongside, per-user choice in Settings
 
 ### Settings (`entropy-settings`)
@@ -113,7 +117,6 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Next up
 
-- [ ] Workspaces: per-monitor, layouts, per-workspace wallpaper, niri names
 - [ ] System monitor (first new app; see the software checklist)
 
 ## Later

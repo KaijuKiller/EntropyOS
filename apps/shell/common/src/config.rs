@@ -230,15 +230,20 @@ impl Default for DesktopConfig {
 impl DesktopConfig {
     /// The wallpaper's path with `~/` expanded, if one is set.
     pub fn wallpaper_path(&self) -> Option<PathBuf> {
-        let w = self.wallpaper.trim();
-        if w.is_empty() {
-            return None;
-        }
-        Some(match w.strip_prefix("~/") {
-            Some(rest) => home().join(rest),
-            None => PathBuf::from(w),
-        })
+        expand(&self.wallpaper)
     }
+}
+
+/// A file setting: `~/` is the home directory; empty is none.
+fn expand(w: &str) -> Option<PathBuf> {
+    let w = w.trim();
+    if w.is_empty() {
+        return None;
+    }
+    Some(match w.strip_prefix("~/") {
+        Some(rest) => home().join(rest),
+        None => PathBuf::from(w),
+    })
 }
 
 /// How the wallpaper meets the screen. Uncovered space shows the theme's
@@ -331,7 +336,7 @@ pub fn find_wallpapers() -> Vec<PathBuf> {
     out
 }
 
-fn home() -> PathBuf {
+pub fn home() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/"))
@@ -480,13 +485,96 @@ pub const DOCK_BUILTINS: &[(&str, &str)] = &[
 pub struct Workspaces {
     /// Names, one per workspace. Pinnacle reads them at login.
     pub names: Vec<String>,
+    /// Each workspace's starting layout (a key from `workspace::LAYOUTS`;
+    /// missing or empty: the first). Super+. changes it, and Pinnacle
+    /// remembers that across logins.
+    pub layouts: Vec<String>,
+    /// Each workspace's own wallpaper (a file, `~/` allowed; missing or
+    /// empty: the desktop's).
+    pub wallpapers: Vec<String>,
 }
 
 impl Default for Workspaces {
     fn default() -> Self {
         Self {
             names: (1..=9).map(|n| n.to_string()).collect(),
+            layouts: Vec::new(),
+            wallpapers: Vec::new(),
         }
+    }
+}
+
+impl Workspaces {
+    /// Workspace `i`'s (0-based) layout key.
+    pub fn layout(&self, i: usize) -> &'static str {
+        self.layouts
+            .get(i)
+            .and_then(|k| crate::workspace::layout(k))
+            .unwrap_or(&crate::workspace::LAYOUTS[0])
+            .key
+    }
+
+    /// Workspace `i`'s (0-based) own wallpaper, if it has one.
+    pub fn wallpaper_path(&self, i: usize) -> Option<PathBuf> {
+        expand(self.wallpapers.get(i)?)
+    }
+
+    /// Sets workspace `i`'s layout or wallpaper, filling the ones before it
+    /// with the defaults.
+    pub fn set_layout(&mut self, i: usize, key: &str) {
+        while self.layouts.len() <= i {
+            self.layouts.push(crate::workspace::LAYOUTS[0].key.into());
+        }
+        self.layouts[i] = key.into();
+    }
+
+    pub fn set_wallpaper(&mut self, i: usize, path: &str) {
+        while self.wallpapers.len() <= i {
+            self.wallpapers.push(String::new());
+        }
+        self.wallpapers[i] = path.into();
+        while self.wallpapers.last().is_some_and(|w| w.is_empty()) {
+            self.wallpapers.pop();
+        }
+    }
+
+    /// Removes workspace `i`, with its layout and wallpaper.
+    pub fn remove(&mut self, i: usize) {
+        for list in [&mut self.names, &mut self.layouts, &mut self.wallpapers] {
+            if i < list.len() {
+                list.remove(i);
+            }
+        }
+    }
+
+    /// Swaps workspaces `i` and `j`, with their layouts and wallpapers.
+    pub fn swap(&mut self, i: usize, j: usize) {
+        let n = i.max(j);
+        if n >= self.names.len() {
+            return;
+        }
+        if self.layouts.len() > i.min(j) {
+            let l = (self.layout(i).to_string(), self.layout(j).to_string());
+            self.set_layout(i, &l.1);
+            self.set_layout(j, &l.0);
+        }
+        if self.wallpapers.len() > i.min(j) {
+            let w = |k: usize| self.wallpapers.get(k).cloned().unwrap_or_default();
+            let (wi, wj) = (w(i), w(j));
+            self.set_wallpaper(i, &wj);
+            self.set_wallpaper(j, &wi);
+        }
+        self.names.swap(i, j);
+    }
+
+    /// The `workspaces` side file Pinnacle reads at login: one line per
+    /// workspace, `NAME <TAB> LAYOUT`.
+    pub fn side_file(&self) -> String {
+        self.names
+            .iter()
+            .enumerate()
+            .map(|(i, n)| format!("{}\t{}\n", n.replace(['\t', '\n'], " "), self.layout(i)))
+            .collect()
     }
 }
 
@@ -624,7 +712,7 @@ impl ShellConfig {
         write_atomic(&dir.join("shell.toml"), &text)?;
         write_atomic(
             &dir.join("workspaces"),
-            &(self.workspaces.names.join("\n") + "\n"),
+            &self.workspaces.side_file(),
         )?;
         write_atomic(
             &dir.join("themed-apps"),
@@ -691,6 +779,33 @@ mod tests {
     fn empty_file_gives_defaults() {
         let c: ShellConfig = toml::from_str("").unwrap();
         assert_eq!(c, ShellConfig::default());
+    }
+
+    #[test]
+    fn workspace_layouts_and_wallpapers() {
+        let mut w = Workspaces::default();
+        assert_eq!(w.layout(4), "master-left");
+        w.set_layout(2, "floating");
+        w.layouts.push("no-such-layout".into());
+        assert_eq!(w.layouts.len(), 4);
+        assert_eq!((w.layout(0), w.layout(2), w.layout(3)), ("master-left", "floating", "master-left"));
+        w.set_wallpaper(1, "/w/a.png");
+        assert_eq!(w.wallpaper_path(1), Some(PathBuf::from("/w/a.png")));
+        assert_eq!(w.wallpaper_path(0), None);
+        w.set_wallpaper(1, "");
+        assert!(w.wallpapers.is_empty());
+        let side = w.side_file();
+        assert_eq!(side.lines().nth(2), Some("3\tfloating"));
+        assert_eq!(side.lines().count(), 9);
+        // Moving and removing carry the layout and wallpaper along.
+        w.set_wallpaper(2, "/w/b.png");
+        w.swap(2, 0);
+        assert_eq!((w.names[0].as_str(), w.layout(0), w.layout(2)), ("3", "floating", "master-left"));
+        assert_eq!(w.wallpaper_path(0), Some(PathBuf::from("/w/b.png")));
+        assert_eq!(w.wallpaper_path(2), None);
+        w.remove(0);
+        assert_eq!((w.names[0].as_str(), w.layout(0), w.wallpaper_path(0)), ("2", "master-left", None));
+        assert_eq!(w.names.len(), 8);
     }
 
     #[test]

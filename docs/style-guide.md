@@ -232,6 +232,9 @@ Pinnacle draws NeXT-style frames (`config/pinnacle/src/main.rs`):
 - **Fit**: Fill (default, crop to cover), Fit, Centre, Stretch, Tile. Uncovered
   space shows `void`.
 - **Right-click** on empty desktop opens the step menu at the pointer.
+- **Per workspace**: a workspace can have its own wallpaper (Settings ›
+  Workspaces; "Same as desktop" by default). Switching fades between the two
+  in 150 ms; a live wallpaper holds still during the fade.
 - **Built-in wallpapers** (`theme/wallpapers`, 1280×800 SVG, `slice` so they
   fill any shape):
 
@@ -275,7 +278,14 @@ Pinnacle draws NeXT-style frames (`config/pinnacle/src/main.rs`):
 
 - Under windows by default (Settings › Dock can put it above).
 - Workspaces: one square per workspace; active filled `accent`, urgent `select`
-  with a `bright` edge, others a `border` outline.
+  with a `bright` edge, others a `border` outline. The squares are the
+  workspaces of the monitor under the pointer. The active workspace's layout is
+  drawn 12×8 px in the bottom-right corner (1 px outlines: the main window in
+  `accent`, the rest `muted`); the "a · n" label centres in the space left of it.
+- **Layout notice** (`entropy-notice`, on cycling layouts): centred overlay,
+  `surface` box with a 2 px `accent` border, 14 px padding; a 48×30 layout
+  drawing (main window `accent`, others `mid`) beside its name in Terminus
+  16 px; shows for 1.1 s, takes no input, and a new one replaces the last.
 
 ## OS6. Step menu
 

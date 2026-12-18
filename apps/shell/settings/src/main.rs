@@ -95,6 +95,8 @@ enum Target {
     MenuItems,
     Favorites,
     Wallpaper,
+    /// Workspace `i`'s own wallpaper.
+    WsWallpaper(usize),
 }
 
 struct App {
@@ -509,6 +511,14 @@ impl App {
             self.msg = format!("Could not save: {e}");
             return;
         }
+        // A new default layout replaces what was remembered for that workspace.
+        let (ws, was) = (&self.cfg.workspaces, &self.saved.workspaces);
+        let reset: Vec<usize> = (0..9).filter(|&i| ws.layout(i) != was.layout(i)).map(|i| i + 1).collect();
+        if !reset.is_empty()
+            && let Err(e) = entropy_shell::workspace::forget_layouts(&reset)
+        {
+            notes.push(format!("remembered layouts not reset: {e}"));
+        }
         let a = &self.cfg.appearance;
         let theme_changed = a.theme != self.saved.appearance.theme;
         if (theme_changed
@@ -658,9 +668,24 @@ impl App {
         };
     }
 
+    /// The wallpaper picker for workspace `i`: "Same as desktop" first.
+    fn choose_ws_wallpaper(&mut self, i: usize) {
+        let mut items = pages::wallpaper_candidates();
+        items[0].1 = "Same as desktop".into();
+        let cur = self.cfg.workspaces.wallpapers.get(i).cloned().unwrap_or_default();
+        let sel = items.iter().position(|it| it.0 == cur).unwrap_or(0);
+        self.mode = Mode::Picker {
+            items,
+            filter: String::new(),
+            sel,
+            target: Target::WsWallpaper(i),
+        };
+    }
+
     fn picked(&mut self, id: String, target: Target) {
         match target {
             Target::Wallpaper => self.cfg.desktop.wallpaper = id,
+            Target::WsWallpaper(i) => self.cfg.workspaces.set_wallpaper(i, &id),
             Target::DockSide(at) => self
                 .cfg
                 .dock
@@ -723,7 +748,9 @@ impl App {
                         if let Some((id, _)) = shown.get(*sel).cloned() {
                             self.mode = Mode::Normal;
                             self.picked(id, target);
-                        } else if matches!(target, Target::Wallpaper) && !filter.trim().is_empty() {
+                        } else if matches!(target, Target::Wallpaper | Target::WsWallpaper(_))
+                            && !filter.trim().is_empty()
+                        {
                             // Nothing matched: take what was typed as a path.
                             let path = filter.trim().to_string();
                             self.mode = Mode::Normal;
@@ -936,6 +963,7 @@ impl App {
                 }
                 (_, Some(Field::Browser(id))) => self.browser = Some(id.clone()),
                 (_, Some(Field::Wallpaper)) => self.choose_wallpaper(),
+                (_, Some(Field::WsWallpaper(i))) => self.choose_ws_wallpaper(*i),
                 (_, Some(Field::WsName(i))) => {
                     self.mode = Mode::Rename {
                         index: Some(*i),
@@ -948,6 +976,20 @@ impl App {
             KeyCode::Char('a') => self.add(),
             KeyCode::Delete | KeyCode::Char('x') if matches!(field, Some(Field::Wallpaper)) => {
                 self.cfg.desktop.wallpaper.clear()
+            }
+            KeyCode::Delete | KeyCode::Char('x') if matches!(field, Some(Field::WsWallpaper(_))) => {
+                if let Some(Field::WsWallpaper(i)) = field {
+                    self.cfg.workspaces.set_wallpaper(i, "");
+                }
+            }
+            KeyCode::Delete | KeyCode::Char('x') if matches!(field, Some(Field::WsName(_))) => {
+                if let Some(f @ Field::WsName(i)) = &field {
+                    // Keep at least one workspace.
+                    if self.cfg.workspaces.names.len() > 1 {
+                        self.cfg.workspaces.remove(*i);
+                    }
+                    self.select_field(f);
+                }
             }
             KeyCode::Delete | KeyCode::Char('x') => {
                 if let Some(f) = &field
@@ -968,6 +1010,14 @@ impl App {
     /// Moves the selected list entry up or down.
     fn shift(&mut self, field: Option<Field>, dir: i32) {
         let Some(f) = field else { return };
+        if let Field::WsName(i) = f {
+            let j = i as i32 + dir;
+            if j >= 0 && (j as usize) < self.cfg.workspaces.names.len() {
+                self.cfg.workspaces.swap(i, j as usize);
+                self.select_field(&Field::WsName(j as usize));
+            }
+            return;
+        }
         let Some((list, i)) = pages::list_mut(&mut self.cfg, &f) else {
             return;
         };
@@ -1162,7 +1212,7 @@ impl App {
         let hints = match (&self.mode, &self.focus, self.page_id()) {
             (
                 Mode::Picker {
-                    target: Target::Wallpaper,
+                    target: Target::Wallpaper | Target::WsWallpaper(_),
                     ..
                 },
                 ..,

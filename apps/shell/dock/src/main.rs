@@ -113,6 +113,7 @@ fn main() -> anyhow::Result<()> {
         ws_mgr,
         workspaces: Vec::new(),
         groups: Vec::new(),
+        outputs: Vec::new(),
         seat: None,
         pointer: None,
         hover: None,
@@ -253,7 +254,10 @@ struct App {
     ws_mgr: Option<ExtWorkspaceManagerV1>,
     workspaces: Vec<Workspace>,
     /// Workspace groups (one per output on Pinnacle) and their workspaces.
-    groups: Vec<(ExtWorkspaceGroupHandleV1, Vec<ObjectId>)>,
+    groups: Vec<Group>,
+    /// Each monitor's workspaces and layouts, from `$XDG_RUNTIME_DIR/entropy/outputs`
+    /// (written by the Pinnacle config, or by `niri.rs` on niri).
+    outputs: Vec<entropy_shell::workspace::OutputState>,
     seat: Option<wl_seat::WlSeat>,
     pointer: Option<wl_pointer::WlPointer>,
     hover: Option<(usize, usize)>,
@@ -263,6 +267,13 @@ struct App {
     /// it (niri): then every window's dot is filled.
     here: Option<Vec<String>>,
     waiting_for_output: bool,
+}
+
+/// A workspace group: one per monitor on Pinnacle.
+struct Group {
+    handle: ExtWorkspaceGroupHandleV1,
+    ids: Vec<ObjectId>,
+    output: Option<wl_output::WlOutput>,
 }
 
 fn block_for(id: &str, cfg: &ShellConfig) -> Option<Block> {
@@ -491,8 +502,10 @@ impl App {
         let here = here_path()
             .and_then(|p| std::fs::read_to_string(p).ok())
             .map(|text| parse_here(&text));
-        if here != self.here {
+        let outputs = entropy_shell::workspace::read();
+        if here != self.here || outputs != self.outputs {
             self.here = here;
+            self.outputs = outputs;
             self.draw_all();
         }
     }
@@ -516,9 +529,27 @@ impl App {
             .collect()
     }
 
-    /// Workspaces of the first group, in order.
+    /// The monitor the grid follows: the focused one (the one under the
+    /// pointer, as focus follows the mouse between monitors).
+    fn focused_output(&self) -> Option<&entropy_shell::workspace::OutputState> {
+        self.outputs.iter().find(|o| o.focused).or(self.outputs.first())
+    }
+
+    /// Workspaces of the focused monitor's group (else the first group), in order.
     fn visible_workspaces(&self) -> Vec<&Workspace> {
-        let ids: Option<&Vec<ObjectId>> = self.groups.first().map(|g| &g.1);
+        let focused = self.focused_output().map(|o| o.name.clone());
+        let group = focused
+            .and_then(|name| {
+                self.groups.iter().find(|g| {
+                    g.output
+                        .as_ref()
+                        .and_then(|o| self.output_state.info(o))
+                        .and_then(|i| i.name)
+                        .is_some_and(|n| n == name)
+                })
+            })
+            .or(self.groups.first());
+        let ids: Option<&Vec<ObjectId>> = group.map(|g| &g.ids);
         let mut list: Vec<&Workspace> = self
             .workspaces
             .iter()
@@ -765,7 +796,31 @@ impl App {
                     (Some(a), n) => format!("{} · {n}", a + 1),
                     (None, n) => format!("{n}"),
                 };
-                label(self, cv, &text, p.muted);
+                // The active workspace's layout, drawn small in the corner:
+                // the main window's outline in the accent, the rest muted.
+                // The label is centred in the space left of it.
+                let glyph = self.focused_output().and_then(|o| o.layout()).map(|l| l.rects);
+                let (gw, gh) = (12 * s, 8 * s);
+                if glyph.is_some() {
+                    let room = size - gw - 6 * s;
+                    let fitted = self.text.fit(&text, label_px, room - 2 * s);
+                    self.text.draw_centered(
+                        cv, &fitted, x + 2 * s, y + size - 21 * s, room, 14 * s, label_px, p.muted,
+                    );
+                } else {
+                    label(self, cv, &text, p.muted);
+                }
+                if let Some(rects) = glyph {
+                    let (gx, gy) = (x + size - t - gw - 3 * s, y + size - t - gh - 3 * s);
+                    for (k, &(rx, ry, rw, rh)) in rects.iter().enumerate().rev() {
+                        let px = gx + gw * rx as i32 / 100;
+                        let py = gy + gh * ry as i32 / 100;
+                        let pw = (gw * rw as i32 / 100).max(2 * s);
+                        let ph = (gh * rh as i32 / 100).max(2 * s);
+                        let c = if k == 0 { p.accent } else { p.muted };
+                        cv.outline(px, py, pw, ph, s, c);
+                    }
+                }
             }
             Kind::App { app, .. } => {
                 let icon_px = (size / 2) as u32;
@@ -970,7 +1025,11 @@ impl Dispatch2<ExtWorkspaceManagerV1, App> for WsData {
         use ext_workspace_manager_v1::Event;
         match event {
             Event::WorkspaceGroup { workspace_group } => {
-                app.groups.push((workspace_group, Vec::new()))
+                app.groups.push(Group {
+                    handle: workspace_group,
+                    ids: Vec::new(),
+                    output: None,
+                })
             }
             Event::Workspace { workspace } => app.workspaces.push(Workspace {
                 handle: workspace,
@@ -1012,15 +1071,21 @@ impl Dispatch2<ExtWorkspaceGroupHandleV1, App> for WsData {
         _: &QueueHandle<App>,
     ) {
         use ext_workspace_group_handle_v1::Event;
-        let Some(g) = app.groups.iter_mut().find(|g| &g.0 == group) else {
+        let Some(g) = app.groups.iter_mut().find(|g| &g.handle == group) else {
             return;
         };
         match event {
-            Event::WorkspaceEnter { workspace } => g.1.push(workspace.id()),
-            Event::WorkspaceLeave { workspace } => g.1.retain(|w| *w != workspace.id()),
+            Event::WorkspaceEnter { workspace } => g.ids.push(workspace.id()),
+            Event::WorkspaceLeave { workspace } => g.ids.retain(|w| *w != workspace.id()),
+            Event::OutputEnter { output } => g.output = Some(output),
+            Event::OutputLeave { output } => {
+                if g.output.as_ref() == Some(&output) {
+                    g.output = None;
+                }
+            }
             Event::Removed => {
                 group.destroy();
-                app.groups.retain(|g| &g.0 != group);
+                app.groups.retain(|g| &g.handle != group);
             }
             _ => {}
         }

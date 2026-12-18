@@ -1,6 +1,6 @@
 //! Loading a wallpaper and laying it out on an output.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::Context as _;
 use entropy_shell::{Rgb, config::Fit};
@@ -17,7 +17,6 @@ pub enum Source {
 }
 
 pub struct Wallpaper {
-    pub path: PathBuf,
     pub modified: Option<std::time::SystemTime>,
     /// The animation a live wallpaper asks for (`data-entropy-motion` on
     /// its root `<svg>`).
@@ -58,7 +57,6 @@ impl Wallpaper {
             Source::Raster(img.into_rgba8())
         };
         Ok(Self {
-            path: path.to_path_buf(),
             modified,
             motion,
             source,
@@ -211,7 +209,6 @@ mod tests {
         img.put_pixel(0, 0, image::Rgba([255, 0, 0, 255]));
         img.put_pixel(1, 0, image::Rgba([0, 0, 255, 128]));
         Wallpaper {
-            path: PathBuf::new(),
             modified: None,
             motion: None,
             source: Source::Raster(img),

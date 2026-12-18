@@ -48,6 +48,11 @@ let
     mkdir -p ~/.config/entropy
     printf '\n[desktop]\nwallpaper = "%s"\nfit = "fill"\n' ${builtinWallpaper} >> ~/.config/entropy/shell.toml
   '';
+  # Workspace 2 gets its own wallpaper; the rest keep the desktop's.
+  setWsWallpaper = pkgs.writeShellScript "set-ws-wallpaper" ''
+    mkdir -p ~/.config/entropy
+    printf '[workspaces]\nwallpapers = ["", "%s"]\n' ${builtinWallpaper} > ~/.config/entropy/shell.toml
+  '';
   typeHiOk = testLib.taps "type-hi-ok" [ "Shift" "h" "i" "Shift" "1" "Space" "o" "k" "Enter" ];
   outerDisplay = pkgs.writeText "outer-sway.conf" ''
     output * bg #202020 solid_color
@@ -329,6 +334,28 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"rm -f {cfg}; test ! -e /tmp/shell.toml.bak || {{ cp /tmp/shell.toml.bak {cfg}; chown alice: {cfg}; }}")
         machine.sleep(5)
 
+    with subtest("each monitor publishes its workspaces, and a workspace can have its own wallpaper"):
+        cfg = "/home/alice/.config/entropy/shell.toml"
+        outputs = "/run/user/1000/entropy/outputs"
+        machine.succeed("test -x /run/current-system/sw/bin/entropy-notice")
+        # One monitor, focused, on workspace 1, each workspace in its default layout.
+        machine.wait_until_succeeds(f"grep -qP '\\t1\\t1\\tmaster-left(,master-left){{8}}$' {outputs}", timeout=30)
+        machine.succeed(f"test ! -e {cfg} || cp {cfg} /tmp/shell.toml.bak")
+        machine.succeed(as_alice("${setWsWallpaper}"))
+        print(machine.succeed(f"cat {cfg}"))
+        # The desktop reads shell.toml every two seconds and loads it ahead.
+        machine.wait_until_succeeds("journalctl -b --no-pager -o cat _UID=1000 | grep -q '^wallpaper ${builtinWallpaper}'", timeout=60)
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dockWs2}"))
+        machine.wait_until_succeeds(f"grep -qP '\\t1\\t2\\t' {outputs}", timeout=30)
+        machine.wait_until_succeeds("journalctl -b --no-pager -o cat _UID=1000 | grep -q 'workspace wallpaper ${builtinWallpaper}'", timeout=30)
+        machine.sleep(3)
+        machine.screenshot("workspace-wallpaper")
+        machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dockWs1}"))
+        machine.wait_until_succeeds(f"grep -qP '\\t1\\t1\\t' {outputs}", timeout=30)
+        machine.wait_until_succeeds("journalctl -b --no-pager -o cat _UID=1000 | grep -q 'workspace wallpaper none'", timeout=30)
+        machine.succeed(f"rm -f {cfg}; test ! -e /tmp/shell.toml.bak || {{ cp /tmp/shell.toml.bak {cfg}; chown alice: {cfg}; }}")
+        machine.sleep(3)
+
     with subtest("on-screen keyboard types through Pinnacle"):
         spawn("foot kb-sink")
         machine.wait_until_succeeds("pgrep -u alice -f 'cat'", timeout=60)
@@ -404,8 +431,9 @@ pkgs.testers.runNixOSTest {
     with subtest("the desktop shows a wallpaper"):
         machine.succeed("pkill -u alice -x foot || true")
         machine.succeed(as_alice("${setWallpaper}"))
-        # The desktop checks shell.toml every two seconds.
-        machine.wait_until_succeeds("journalctl -b --no-pager -o cat _UID=1000 | grep -q 'wallpaper ${builtinWallpaper}'", timeout=60)
+        # The desktop checks shell.toml every two seconds. (The workspace
+        # subtest loaded this file once already, and dropped it after.)
+        machine.wait_until_succeeds("test $(journalctl -b --no-pager -o cat _UID=1000 | grep -c '^wallpaper ${builtinWallpaper}') -ge 2", timeout=60)
         machine.sleep(5)
         machine.screenshot("wallpaper")
   '';

@@ -17,7 +17,8 @@ mod live;
 mod wallpaper;
 
 use std::{
-    path::PathBuf,
+    collections::HashMap,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -93,10 +94,11 @@ fn main() -> anyhow::Result<()> {
         stamp: stamp(),
         backgrounds: Vec::new(),
         pointer: None,
-        wallpaper: None,
-        failed: None,
+        wallpapers: HashMap::new(),
+        failed: HashMap::new(),
+        outputs: entropy_shell::workspace::read(),
     };
-    app.load_wallpaper();
+    app.load_wallpapers();
     app.hold = app.should_hold();
     app.clock.set_running(!app.hold);
     WaylandSource::new(conn.clone(), event_queue)
@@ -108,6 +110,15 @@ fn main() -> anyhow::Result<()> {
         .insert_source(Timer::from_duration(Duration::from_secs(2)), |_, _, app| {
             app.tick();
             TimeoutAction::ToDuration(Duration::from_secs(2))
+        })
+        .map_err(|e| anyhow::anyhow!("timer: {e}"))?;
+    // Which workspace each monitor shows (written by the Pinnacle config or
+    // the dock on niri): a workspace can have its own wallpaper.
+    event_loop
+        .handle()
+        .insert_source(Timer::from_duration(Duration::from_millis(250)), |_, _, app| {
+            app.check_outputs();
+            TimeoutAction::ToDuration(Duration::from_millis(250))
         })
         .map_err(|e| anyhow::anyhow!("timer: {e}"))?;
     loop {
@@ -140,7 +151,16 @@ struct Background {
     /// is already waiting to draw the next.
     last_frame: Option<Instant>,
     pending: bool,
+    /// The wallpaper shown (None: the background colour), and the still
+    /// picture last drawn, kept to fade from.
+    shown: Option<PathBuf>,
+    still: Vec<u8>,
+    /// A fade under way: from, to, and when it started.
+    fade: Option<(Vec<u8>, Vec<u8>, Instant)>,
 }
+
+/// How long a change of wallpaper between workspaces takes to fade.
+const FADE: Duration = Duration::from_millis(150);
 
 /// Animation time: seconds spent running, so motion picks up where it
 /// stopped rather than jumping.
@@ -189,10 +209,17 @@ struct App {
     stamp: Vec<Option<std::time::SystemTime>>,
     backgrounds: Vec<Background>,
     pointer: Option<wl_pointer::WlPointer>,
-    wallpaper: Option<Wallpaper>,
-    /// The wallpaper that would not load, and its file's time then: not
-    /// retried until either changes.
-    failed: Option<(PathBuf, Option<std::time::SystemTime>)>,
+    /// Loaded wallpapers, by path: the desktop's and any workspace's in use.
+    wallpapers: HashMap<PathBuf, Wallpaper>,
+    /// Wallpapers that would not load, with their file's time then: not
+    /// retried until it changes.
+    failed: HashMap<PathBuf, Option<std::time::SystemTime>>,
+    /// Each monitor's active workspace.
+    outputs: Vec<entropy_shell::workspace::OutputState>,
+}
+
+fn modified(p: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(p).and_then(|m| m.modified()).ok()
 }
 
 impl App {
@@ -223,44 +250,84 @@ impl App {
             live: None,
             last_frame: None,
             pending: false,
+            shown: None,
+            still: Vec::new(),
+            fade: None,
         });
     }
 
-    /// Loads the configured wallpaper, unless it is already loaded and unchanged.
-    /// Returns whether anything changed.
-    fn load_wallpaper(&mut self) -> bool {
-        let want = self.cfg.desktop.wallpaper_path();
-        let modified = want
-            .as_ref()
-            .and_then(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
-        if let (Some(w), Some(p)) = (&self.wallpaper, &want)
-            && &w.path == p
-            && w.modified == modified
-        {
-            return false;
-        }
-        if let (Some(p), Some(f)) = (&want, &self.failed)
-            && (p, &modified) == (&f.0, &f.1)
-        {
-            return false;
-        }
-        self.failed = None;
-        let had = self.wallpaper.is_some();
-        self.wallpaper = match want {
-            None => None,
-            Some(p) => match Wallpaper::load(&p) {
+    /// The wallpaper output `i` should show: its active workspace's own,
+    /// else the desktop's.
+    fn want(&self, i: usize) -> Option<PathBuf> {
+        let name = self
+            .output_state
+            .info(&self.backgrounds[i].output)
+            .and_then(|info| info.name);
+        let active = name
+            .and_then(|n| self.outputs.iter().find(|o| o.name == n))
+            .map_or(0, |o| o.active);
+        active
+            .checked_sub(1)
+            .and_then(|w| self.cfg.workspaces.wallpaper_path(w))
+            .or_else(|| self.cfg.desktop.wallpaper_path())
+    }
+
+    /// Loads the desktop's wallpaper and every workspace's, unless already
+    /// loaded and unchanged, and drops the rest: all are kept ready so a
+    /// switch between workspaces can fade at once. Returns whether any
+    /// loaded copy changed.
+    fn load_wallpapers(&mut self) -> bool {
+        let ws = &self.cfg.workspaces;
+        let mut want: Vec<PathBuf> = (0..ws.wallpapers.len())
+            .filter_map(|i| ws.wallpaper_path(i))
+            .collect();
+        want.extend(self.cfg.desktop.wallpaper_path());
+        let mut changed = false;
+        self.wallpapers.retain(|p, _| want.contains(p));
+        self.failed.retain(|p, _| want.contains(p));
+        for p in want {
+            let m = modified(&p);
+            if self.wallpapers.get(&p).is_some_and(|w| w.modified == m)
+                || self.failed.get(&p) == Some(&m)
+            {
+                continue;
+            }
+            changed = true;
+            self.failed.remove(&p);
+            self.wallpapers.remove(&p);
+            match Wallpaper::load(&p) {
                 Ok(w) => {
                     eprintln!("wallpaper {}", p.display());
-                    Some(w)
+                    self.wallpapers.insert(p, w);
                 }
                 Err(e) => {
                     eprintln!("entropy-desktop: {e:#}; showing the background colour");
-                    self.failed = Some((p, modified));
-                    None
+                    self.failed.insert(p, m);
                 }
-            },
-        };
-        had || self.wallpaper.is_some()
+            }
+        }
+        changed
+    }
+
+    /// Follows the outputs file: a monitor that switched to a workspace with
+    /// another wallpaper fades to it.
+    fn check_outputs(&mut self) {
+        let outputs = entropy_shell::workspace::read();
+        if outputs == self.outputs {
+            return;
+        }
+        self.outputs = outputs;
+        self.load_wallpapers();
+        for i in 0..self.backgrounds.len() {
+            let want = self.want(i);
+            if self.backgrounds[i].configured && want != self.backgrounds[i].shown {
+                match &want {
+                    Some(p) => eprintln!("workspace wallpaper {}", p.display()),
+                    None => eprintln!("workspace wallpaper none"),
+                }
+                self.start_fade(i);
+            }
+        }
     }
 
     fn tick(&mut self) {
@@ -269,14 +336,14 @@ impl App {
         if now != self.stamp {
             self.stamp = now;
             let cfg = ShellConfig::load();
-            redraw |= cfg.desktop != self.cfg.desktop;
+            redraw |= cfg.desktop != self.cfg.desktop || cfg.workspaces != self.cfg.workspaces;
             self.cfg = cfg;
             let pal = Palette::load();
             redraw |= pal != self.pal;
             self.pal = pal;
         }
         // Also catches the image file itself being replaced.
-        redraw |= self.load_wallpaper();
+        redraw |= self.load_wallpapers();
         let hold = self.should_hold();
         let resumed = self.hold && !hold;
         if hold != self.hold {
@@ -302,7 +369,7 @@ impl App {
     fn animate(&mut self, i: usize) {
         let b = &mut self.backgrounds[i];
         let Some(live) = &b.live else { return };
-        if self.hold || b.pending {
+        if self.hold || b.pending || b.fade.is_some() {
             return;
         }
         let gap = Duration::from_secs_f64(1.0 / live.motion_fps() as f64);
@@ -355,6 +422,85 @@ impl App {
         b.pending = !self.hold;
     }
 
+    /// What output `i` shows now, as pixels at its buffer size: the live
+    /// wallpaper's current frame, or the still picture.
+    fn snapshot(&self, i: usize) -> Vec<u8> {
+        let b = &self.backgrounds[i];
+        match &b.live {
+            Some(live) => {
+                let (w, h) = live.size();
+                let mut out = vec![0; (w * h * 4) as usize];
+                live.draw(self.clock.now(), &mut out);
+                out
+            }
+            None => b.still.clone(),
+        }
+    }
+
+    /// Fades output `i` from what it shows to the wallpaper it should show.
+    fn start_fade(&mut self, i: usize) {
+        let from = self.snapshot(i);
+        // Draw the new wallpaper (which also starts a live one), then fade
+        // over it from the old picture; a live one holds still meanwhile.
+        self.draw(i);
+        let to = self.snapshot(i);
+        let b = &mut self.backgrounds[i];
+        if from.len() != to.len() || from.is_empty() || from == to {
+            return;
+        }
+        b.fade = Some((from, to, Instant::now()));
+        self.fade_step(i);
+    }
+
+    fn fade_step(&mut self, i: usize) {
+        let b = &mut self.backgrounds[i];
+        let Some((from, to, start)) = &b.fade else { return };
+        let k = (start.elapsed().as_secs_f64() / FADE.as_secs_f64()).min(1.0);
+        if k >= 1.0 {
+            // The new wallpaper as drawn when the fade began.
+            let (_, to, _) = b.fade.take().expect("checked above");
+            b.pending = false;
+            if b.live.is_some() {
+                self.present(i);
+            } else {
+                self.show(i, &to);
+            }
+            return;
+        }
+        let s = b.scale;
+        let (w, h) = (b.size.0 as i32 * s, b.size.1 as i32 * s);
+        if from.len() != (w * h * 4) as usize {
+            b.fade = None;
+            self.draw(i);
+            return;
+        }
+        let Ok((buffer, data)) = self
+            .pool
+            .create_buffer(w, h, w * 4, wl_shm::Format::Xrgb8888)
+        else {
+            return;
+        };
+        let a = (k * 256.0) as u32;
+        for ((d, f), t) in data.iter_mut().zip(from).zip(to) {
+            *d = ((*f as u32 * (256 - a) + *t as u32 * a) >> 8) as u8;
+        }
+        let surface = b.layer.wl_surface();
+        surface.set_buffer_scale(s);
+        surface.damage_buffer(0, 0, w, h);
+        buffer.attach_to(surface).ok();
+        surface.commit();
+        let layer = b.layer.clone();
+        let _ = self.handle.insert_source(
+            Timer::from_duration(Duration::from_millis(16)),
+            move |_, _, app: &mut App| {
+                if let Some(i) = app.backgrounds.iter().position(|b| b.layer == layer) {
+                    app.fade_step(i);
+                }
+                TimeoutAction::Drop
+            },
+        );
+    }
+
     fn draw(&mut self, i: usize) {
         let bg = &self.backgrounds[i];
         if !bg.configured || bg.size.0 == 0 || bg.size.1 == 0 {
@@ -363,14 +509,16 @@ impl App {
         let s = bg.scale;
         let (w, h) = (bg.size.0 as i32 * s, bg.size.1 as i32 * s);
         let c = self.pal.void;
+        let want = self.want(i);
+        let wallpaper = want.as_ref().and_then(|p| self.wallpapers.get(p));
+        self.backgrounds[i].shown = want.clone();
         // A live wallpaper: (re)build it for this size, then draw a frame.
-        let motion = self
-            .wallpaper
-            .as_ref()
+        let motion = wallpaper
             .and_then(|wp| wp.motion)
             .filter(|_| self.cfg.desktop.motion);
-        if let (Some(m), Some(wp)) = (motion, &self.wallpaper) {
+        if let (Some(m), Some(wp)) = (motion, wallpaper) {
             self.backgrounds[i].live = Some(Live::new(wp, m, w as u32, h as u32, c));
+            self.backgrounds[i].still = Vec::new();
             // A frame callback may already be waiting; it will draw the
             // new one. Otherwise draw now.
             if !self.backgrounds[i].pending || self.hold {
@@ -380,26 +528,31 @@ impl App {
             return;
         }
         self.backgrounds[i].live = None;
-        let pixels = self
-            .wallpaper
-            .as_ref()
-            .map(|wp| wp.compose(w as u32, h as u32, self.cfg.desktop.fit, c));
+        let pixels = match wallpaper {
+            Some(wp) => wp.compose(w as u32, h as u32, self.cfg.desktop.fit, c),
+            // Little-endian XRGB: blue, green, red, unused.
+            None => [c.2, c.1, c.0, 0xff].repeat((w * h) as usize),
+        };
+        self.show(i, &pixels);
+        self.backgrounds[i].still = pixels;
+    }
+
+    /// Puts a still picture, at output `i`'s buffer size, on screen.
+    fn show(&mut self, i: usize, pixels: &[u8]) {
+        let b = &self.backgrounds[i];
+        let s = b.scale;
+        let (w, h) = (b.size.0 as i32 * s, b.size.1 as i32 * s);
+        if pixels.len() != (w * h * 4) as usize {
+            return;
+        }
         let Ok((buffer, data)) = self
             .pool
             .create_buffer(w, h, w * 4, wl_shm::Format::Xrgb8888)
         else {
             return;
         };
-        match pixels {
-            Some(p) => data.copy_from_slice(&p),
-            // Little-endian XRGB: blue, green, red, unused.
-            None => {
-                for px in data.chunks_exact_mut(4) {
-                    px.copy_from_slice(&[c.2, c.1, c.0, 0xff]);
-                }
-            }
-        }
-        let surface = self.backgrounds[i].layer.wl_surface();
+        data.copy_from_slice(pixels);
+        let surface = b.layer.wl_surface();
         surface.set_buffer_scale(s);
         surface.damage_buffer(0, 0, w, h);
         buffer.attach_to(surface).ok();

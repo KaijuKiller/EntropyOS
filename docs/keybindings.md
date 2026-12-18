@@ -36,14 +36,17 @@ Both sessions share these bindings where niri has an equivalent. Press
 | `Super+.` / `Super+,` | Next / previous layout | Cycle column width / center column |
 | `Super+O` | — | Overview |
 
-Pinnacle layouts, in cycle order: master left, master right, dwindle, columns,
-rows, corner, floating.
+Pinnacle layouts, in cycle order: master left, master right, dwindle, fair,
+fair (rows), corner, floating. Each workspace keeps its own: it starts in the
+default set in Settings › Workspaces, and a change made with these keys is
+remembered across logins. A notice in the middle of the screen shows the new
+layout for about a second.
 
 ## Workspaces
 
 | Keys | Pinnacle (main) | niri (fallback) |
 |---|---|---|
-| `Super+1…9` | Go to workspace | same |
+| `Super+1…9` | Go to workspace (on the monitor under the pointer) | same |
 | `Super+Shift+1…9` | Move window to workspace | Move column to workspace |
 | `Super+Ctrl+1…9` | Also show that workspace (tags can combine) | — |
 

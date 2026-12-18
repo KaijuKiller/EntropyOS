@@ -13,7 +13,7 @@ ship and theme for now.
 - [x] Dock: blocks, L shape around a corner, under windows by default
 - [x] `entropy_settings`: terminal settings app, categories in a side menu, editable Settings step (Displays, Sound, Network, Bluetooth, Keyboard & mouse, Power, Backups & updates, Users pages still to build)
 - [ ] Global theme: colors, icons, fonts, applied to themed apps (`entropy-theme` crate). Done: theme choice, palette.toml, dock/menu/Settings follow it, SIGUSR1 to opted-in apps. Icon theme done (Entropy). To do: window borders, GTK/Qt, login screen, fonts
-- [ ] Customizable workspaces: count, names, per-monitor, per-workspace layout and wallpaper. Done: count and names (Pinnacle, at login), dock switcher. To do: per-monitor, layouts, wallpapers, rules, niri names
+- [x] Customizable workspaces: count, names, per-monitor, per-workspace layout and wallpaper, niri names, dock switcher. (Window rules per workspace: later)
 - [ ] Installer browser page: Ladybird or Firefox as default, both installed (the option it sets exists; the page waits for Calamares, Phase 4)
 - [x] Ladybird installed and set as the default browser
 - [x] Firefox installed alongside, with `entropy.browser.default = "ladybird" | "firefox"`, and Settings › Default apps per user

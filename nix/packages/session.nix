@@ -41,7 +41,13 @@ stdenvNoCC.mkDerivation {
     install -Dm755 -t $out/bin bin/*
 
     wrapProgram $out/bin/entropy-session --prefix PATH : ${lib.makeBinPath [ pinnacle ]}
-    wrapProgram $out/bin/entropy-niri-session --prefix PATH : ${lib.makeBinPath [ niri ]}
+    wrapProgram $out/bin/entropy-niri-session --prefix PATH : ${
+      lib.makeBinPath [
+        niri
+        coreutils
+        gawk
+      ]
+    }
     # Prefix, so the menu always finds its tools; niri comes from the session.
     wrapProgram $out/bin/entropy-menu --prefix PATH : ${
       lib.makeBinPath [

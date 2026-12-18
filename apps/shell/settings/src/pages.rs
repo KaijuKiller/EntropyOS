@@ -33,6 +33,10 @@ pub enum Field {
     ApplyTo(&'static str),
     WsCount,
     WsName(usize),
+    /// Workspace `i`'s default layout (Pinnacle): ←→ steps.
+    WsLayout(usize),
+    /// Workspace `i`'s own wallpaper: Enter picks, ←→ steps, Del back to the desktop's.
+    WsWallpaper(usize),
     Browser(String),
     Terminal(String),
     Idle(IdleField),
@@ -492,11 +496,41 @@ pub fn workspaces(ctx: &Ctx) -> Vec<Row> {
     }
     rows.push(Row::Blank);
     rows.push(Row::Note(
-        "Pinnacle picks up names and count at the next login.".into(),
+        "Names and count apply at the next login, in Pinnacle and niri.".into(),
+    ));
+    rows.push(Row::Blank);
+    rows.push(Row::Head(
+        "LAYOUT AND WALLPAPER".into(),
+        "←→ change · Enter pick · Del desktop's".into(),
+    ));
+    rows.push(Row::Blank);
+    let ws = &ctx.cfg.workspaces;
+    for i in 0..names.len() {
+        rows.push(Row::Choice {
+            label: format!("{} layout", i + 1),
+            value: entropy_shell::workspace::layout(ws.layout(i))
+                .map_or("", |l| l.name)
+                .to_string(),
+            field: Field::WsLayout(i),
+        });
+        rows.push(Row::Choice {
+            label: format!("{} wallpaper", i + 1),
+            value: ws
+                .wallpapers
+                .get(i)
+                .filter(|w| !w.trim().is_empty())
+                .map_or("Same as desktop".into(), |w| wallpaper_label(w)),
+            field: Field::WsWallpaper(i),
+        });
+    }
+    rows.push(Row::Blank);
+    rows.push(Row::Note(
+        "Each workspace starts in its layout; Super+. and Super+, change it,".into(),
     ));
     rows.push(Row::Note(
-        "The niri fallback session makes workspaces as you need them.".into(),
+        "and the change is remembered. Changing one here resets that memory.".into(),
     ));
+    rows.push(Row::Note("Layouts are Pinnacle's; niri tiles in columns.".into()));
     rows
 }
 
@@ -740,12 +774,24 @@ pub fn cycle(cfg: &mut ShellConfig, field: &Field, dir: i32) {
             cfg.desktop.wallpaper = all[(cur + dir).rem_euclid(all.len() as i32) as usize].clone();
         }
         Field::WsCount => {
-            let names = &mut cfg.workspaces.names;
-            if dir > 0 && names.len() < 9 {
-                names.push((names.len() + 1).to_string());
-            } else if dir < 0 && names.len() > 1 {
-                names.pop();
+            let n = cfg.workspaces.names.len();
+            if dir > 0 && n < 9 {
+                cfg.workspaces.names.push((n + 1).to_string());
+            } else if dir < 0 && n > 1 {
+                cfg.workspaces.remove(n - 1);
             }
+        }
+        &Field::WsLayout(i) => {
+            let keys: Vec<&str> = entropy_shell::workspace::LAYOUTS.iter().map(|l| l.key).collect();
+            let next = step(&keys, cfg.workspaces.layout(i), dir);
+            cfg.workspaces.set_layout(i, next);
+        }
+        &Field::WsWallpaper(i) => {
+            let all: Vec<String> = wallpaper_candidates().into_iter().map(|c| c.0).collect();
+            let cur = cfg.workspaces.wallpapers.get(i).cloned().unwrap_or_default();
+            let at = all.iter().position(|p| *p == cur).unwrap_or(0) as i32;
+            let next = all[(at + dir).rem_euclid(all.len() as i32) as usize].clone();
+            cfg.workspaces.set_wallpaper(i, &next);
         }
         _ => {}
     }

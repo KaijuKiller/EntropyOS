@@ -1,7 +1,10 @@
 //! Under niri: follows niri's IPC event stream and keeps the window list
 //! that the Pinnacle config writes under Pinnacle
 //! (`$XDG_RUNTIME_DIR/entropy/windows`, `1<TAB>app id` for a window on a
-//! workspace shown on its output, `0<TAB>app id` otherwise).
+//! workspace shown on its output, `0<TAB>app id` otherwise), and the
+//! outputs file (`entropy/outputs`, see `entropy_shell::workspace`): each
+//! monitor, whether it has focus, and its active workspace. niri has no
+//! layouts, so that column stays empty.
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
@@ -15,8 +18,19 @@ use serde_json::Value;
 pub struct State {
     /// Window id → (app id, workspace id).
     windows: BTreeMap<u64, (String, Option<u64>)>,
-    /// Workspace id → (output, active on that output).
-    workspaces: BTreeMap<u64, (Option<String>, bool)>,
+    /// Workspace id → where it is and whether it shows.
+    workspaces: BTreeMap<u64, Ws>,
+}
+
+#[derive(Default, Debug, Clone)]
+struct Ws {
+    output: Option<String>,
+    /// Its place on its output, from 1.
+    idx: usize,
+    /// Shown on its output.
+    active: bool,
+    /// The focused workspace (one across all outputs).
+    focused: bool,
 }
 
 impl State {
@@ -49,19 +63,30 @@ impl State {
                     .flatten()
                     .filter_map(|w| {
                         let id = w["id"].as_u64()?;
-                        let output = w["output"].as_str().map(String::from);
-                        Some((id, (output, w["is_active"].as_bool().unwrap_or(false))))
+                        Some((
+                            id,
+                            Ws {
+                                output: w["output"].as_str().map(String::from),
+                                idx: w["idx"].as_u64().unwrap_or(0) as usize,
+                                active: w["is_active"].as_bool().unwrap_or(false),
+                                focused: w["is_focused"].as_bool().unwrap_or(false),
+                            },
+                        ))
                     })
                     .collect();
             }
             "WorkspaceActivated" => {
                 let Some(id) = body["id"].as_u64() else { return false };
-                let Some(output) = self.workspaces.get(&id).map(|w| w.0.clone()) else {
+                let focused = body["focused"].as_bool().unwrap_or(false);
+                let Some(output) = self.workspaces.get(&id).map(|w| w.output.clone()) else {
                     return false;
                 };
-                for (wid, (out, active)) in self.workspaces.iter_mut() {
-                    if *out == output {
-                        *active = *wid == id;
+                for (wid, w) in self.workspaces.iter_mut() {
+                    if w.output == output {
+                        w.active = *wid == id;
+                    }
+                    if focused {
+                        w.focused = *wid == id;
                     }
                 }
             }
@@ -77,10 +102,29 @@ impl State {
             .map(|(app_id, ws)| {
                 let here = ws
                     .and_then(|ws| self.workspaces.get(&ws))
-                    .is_some_and(|w| w.1);
+                    .is_some_and(|w| w.active);
                 format!("{}\t{}\n", here as u8, app_id.replace(['\t', '\n'], " "))
             })
             .collect()
+    }
+}
+
+impl State {
+    /// The outputs file: per monitor, focus and active workspace.
+    pub fn outputs(&self) -> Vec<entropy_shell::workspace::OutputState> {
+        let mut out: BTreeMap<&str, entropy_shell::workspace::OutputState> = BTreeMap::new();
+        for w in self.workspaces.values() {
+            let Some(name) = w.output.as_deref() else { continue };
+            let o = out.entry(name).or_insert_with(|| entropy_shell::workspace::OutputState {
+                name: name.to_string(),
+                ..Default::default()
+            });
+            o.focused |= w.focused;
+            if w.active {
+                o.active = w.idx;
+            }
+        }
+        out.into_values().collect()
     }
 }
 
@@ -93,13 +137,16 @@ fn window(w: &Value) -> Option<(u64, (String, Option<u64>))> {
 /// Starts following niri in the background, if this is a niri session.
 pub fn spawn(path: PathBuf) {
     let Some(socket) = std::env::var_os("NIRI_SOCKET") else { return };
-    // A list left by a Pinnacle session would be wrong here.
+    let outputs = path.with_file_name("outputs");
+    // Lists left by a Pinnacle session would be wrong here.
     let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(&outputs);
     std::thread::spawn(move || {
         if let Err(e) = follow(Path::new(&socket), &path) {
             eprintln!("entropy-dock: niri event stream: {e}; all dots filled");
         }
         let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&outputs);
     });
 }
 
@@ -114,6 +161,7 @@ fn follow(socket: &Path, path: &Path) -> std::io::Result<()> {
     }
     let mut state = State::default();
     let mut written = None;
+    let mut outputs_written = None;
     for line in lines {
         let Ok(event) = serde_json::from_str::<Value>(&line?) else { continue };
         if !state.apply(&event) {
@@ -123,6 +171,11 @@ fn follow(socket: &Path, path: &Path) -> std::io::Result<()> {
         if written.as_ref() != Some(&text) {
             write(path, &text)?;
             written = Some(text);
+        }
+        let outputs = state.outputs();
+        if outputs_written.as_ref() != Some(&outputs) {
+            entropy_shell::workspace::write(&outputs)?;
+            outputs_written = Some(outputs);
         }
     }
     Ok(())
@@ -167,5 +220,12 @@ mod tests {
         assert_eq!(s.text(), "0\tcom.mitchellh.ghostty\n1\tfoot\n1\tos.entropy.app_killer\n");
 
         assert!(!s.apply(&ev(r#"{"KeyboardLayoutsChanged":{}}"#)));
+
+        // Outputs: A shows its second workspace and has focus; B its first.
+        let o = s.outputs();
+        assert_eq!(o.len(), 2);
+        assert_eq!((o[0].name.as_str(), o[0].focused, o[0].active), ("A", true, 2));
+        assert_eq!((o[1].name.as_str(), o[1].focused, o[1].active), ("B", false, 1));
+        assert!(o[0].layouts.is_empty());
     }
 }
