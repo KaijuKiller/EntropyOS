@@ -140,6 +140,12 @@ how things should look is [style-guide.md](style-guide.md).
 - [ ] The keyboard crate has two old clippy warnings (a collapsible `if`, a
       function with too many arguments)
 - [ ] "splash" appears twice on the ISO's kernel command line (harmless)
+- [ ] The VM tests run Pinnacle nested in sway, so its own display path (DRM,
+      as on hardware) isn't covered by them. Checked by hand on 18 December:
+      the live ISO boots to the desktop under UEFI on a GPU without 3D, after
+      patching Pinnacle to start on software rendering
+      (`pinnacle-software-render.patch`). A test that boots Pinnacle on the
+      VM's own display would catch this kind of failure
 - [ ] Icons are one scalable drawing each; at 16 px the small details (the
       agent badge, play_killer's buttons) blur. Hand-drawn 16 and 24 px
       versions would fix it

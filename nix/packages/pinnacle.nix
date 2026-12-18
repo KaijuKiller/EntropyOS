@@ -41,6 +41,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # property) are offered to clients such as Monado instead of being used
     # as monitors. Follows niri's implementation.
     ../patches/pinnacle-drm-lease.patch
+    # Start without GPU acceleration too (software rendering, such as a VM
+    # without 3D): the device is then added under its primary node, which
+    # the primary GPU has to follow. niri does the same.
+    ../patches/pinnacle-software-render.patch
   ];
 
   cargoHash = "sha256-hM19RB2+ejC+OFU4keH+PKWYf5NRUXJ1W33eSUhKR/g=";

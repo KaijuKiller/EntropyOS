@@ -1,0 +1,32 @@
+diff --git a/src/backend/udev.rs b/src/backend/udev.rs
+index 2e0f50e..b4a211e 100644
+--- a/src/backend/udev.rs
++++ b/src/backend/udev.rs
+@@ -474,7 +474,8 @@ impl Udev {
+ 
+                 pinnacle.shm_state.update_formats(
+                     udev.gpu_manager
+-                        .single_renderer(&primary_gpu)?
++                        // The current one: adding a device can move it.
++                        .single_renderer(&udev.primary_gpu)?
+                         .shm_formats(),
+                 );
+ 
+@@ -895,6 +896,17 @@ impl Udev {
+         .and_then(|x| x.try_get_render_node().ok().flatten())
+         .unwrap_or(node);
+ 
++        // Without GPU acceleration (software rendering, such as a VM without
++        // 3D) EGL reports no render node and the device is added under its
++        // primary node. Follow it there, or the primary GPU, chosen by its
++        // render node, is never found and startup fails.
++        if render_node != self.primary_gpu
++            && node.node_with_type(NodeType::Render).and_then(|n| n.ok()) == Some(self.primary_gpu)
++        {
++            warn!(?node, "no EGL render node; rendering through the primary node");
++            self.primary_gpu = render_node;
++        }
++
+         self.gpu_manager
+             .as_mut()
+             .add_node(render_node, gbm.clone())
