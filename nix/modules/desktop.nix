@@ -41,7 +41,27 @@ in
     '';
   };
 
+  options.entropy.desktop.motionRate = lib.mkOption {
+    type = lib.types.enum [ "full" "half" ];
+    default = "full";
+    description = ''
+      The default frame rate of live wallpapers: full (Spiral and Descent at
+      20 fps, Signal at 30) or half, for half the processor time. Users
+      without their own choice get this; each can change it in Settings ›
+      Appearance (Frame rate), which saves it in their shell.toml.
+    '';
+  };
+
   config = lib.mkIf cfg.enable {
+    # System-wide shell defaults, read when a user has no shell.toml yet (and
+    # carried into theirs when Settings first saves). Only written when
+    # something differs from the built-in defaults.
+    environment.etc."entropy/shell.toml" = lib.mkIf (cfg.desktop.motionRate != "full") {
+      text = ''
+        [desktop]
+        motion_rate = "${cfg.desktop.motionRate}"
+      '';
+    };
     environment.etc = {
       "entropy/pinnacle".source = "${e.pinnacle-config}/share/entropy/pinnacle";
       "entropy/niri/config.kdl".source = "${e.theme}/share/entropy/theme/niri/config.kdl";

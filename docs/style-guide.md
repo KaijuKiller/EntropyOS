@@ -260,6 +260,10 @@ Pinnacle draws NeXT-style frames (`config/pinnacle/src/main.rs`):
 | `descent` | 5 s | scales 1→1.13636 and turns 0→−4° about the centre: one ring's step, so the loop is seamless. 20 fps |
 | `signal` | 7 s / 2.4 s | a 160-unit band sweeps down, clear above, `accent` at 7% to `bright` at 22% at its lower edge; two square rings (18 units, 2-unit edge) grow to 7× and fade from 0.9, 1.2 s apart; the centre dot dims to 0.45 and back. 30 fps |
 
+- **Frame rate**: the rates above are Full, the default. Half (Settings ›
+  Appearance, or `entropy.desktop.motionRate` for the whole system) plays every
+  motion at half its rate for half the processor time.
+
 ![Spiral](style-guide/media/live-spiral.gif) ![Vortex](style-guide/media/live-vortex.gif)
 ![Descent](style-guide/media/live-descent.gif) ![Signal](style-guide/media/live-signal.gif)
 

@@ -215,6 +215,9 @@ pub struct DesktopConfig {
     /// Play a live wallpaper's motion (Spiral turns, Descent falls, Signal
     /// scans). It holds still on battery and while the screen is locked.
     pub motion: bool,
+    /// How smoothly it plays: full rate (Spiral and Descent at 20 fps,
+    /// Signal at 30) or half, for half the processor time.
+    pub motion_rate: MotionRate,
 }
 
 impl Default for DesktopConfig {
@@ -223,6 +226,34 @@ impl Default for DesktopConfig {
             wallpaper: String::new(),
             fit: Fit::default(),
             motion: true,
+            motion_rate: MotionRate::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum MotionRate {
+    #[default]
+    Full,
+    Half,
+}
+
+impl MotionRate {
+    pub const ALL: [MotionRate; 2] = [MotionRate::Full, MotionRate::Half];
+
+    /// A live wallpaper's frame rate at this setting, from its full rate.
+    pub fn fps(self, full: u32) -> u32 {
+        match self {
+            MotionRate::Full => full,
+            MotionRate::Half => (full / 2).max(1),
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            MotionRate::Full => "Full (20 fps)",
+            MotionRate::Half => "Half (10 fps)",
         }
     }
 }

@@ -372,7 +372,8 @@ impl App {
         if self.hold || b.pending || b.fade.is_some() {
             return;
         }
-        let gap = Duration::from_secs_f64(1.0 / live.motion_fps() as f64);
+        let fps = self.cfg.desktop.motion_rate.fps(live.motion_fps());
+        let gap = Duration::from_secs_f64(1.0 / fps as f64);
         let wait = b
             .last_frame
             .map_or(Duration::ZERO, |t| gap.saturating_sub(t.elapsed()));

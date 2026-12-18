@@ -25,6 +25,7 @@ pub enum Field {
     Wallpaper,
     WallpaperFit,
     WallpaperMotion,
+    MotionRate,
     Bright,
     Mark,
     MenuItem(usize),
@@ -417,6 +418,14 @@ pub fn appearance(ctx: &Ctx) -> Vec<Row> {
         "Spiral turns, Descent falls, Signal scans. Holds still on battery".into(),
     ));
     rows.push(Row::Note("and while the screen is locked.".into()));
+    rows.push(Row::Choice {
+        label: "Frame rate".into(),
+        value: d.motion_rate.label().into(),
+        field: Field::MotionRate,
+    });
+    rows.push(Row::Note(
+        "Half uses about half the processor time; Signal goes from 30 to 15.".into(),
+    ));
     rows.push(Row::Blank);
     rows.push(Row::Head("MARK".into(), "←→ next mark".into()));
     if let Some(g) = ctx.marks {
@@ -756,6 +765,9 @@ pub fn cycle(cfg: &mut ShellConfig, field: &Field, dir: i32) {
         Field::DockBlock => d.block = step(&[40, 48, 56, 64, 72], d.block, dir),
         Field::DockMargin => d.margin = step(&[0, 2, 4, 6, 8, 12, 16], d.margin, dir),
         Field::WallpaperFit => cfg.desktop.fit = step(&Fit::ALL, cfg.desktop.fit, dir),
+        Field::MotionRate => {
+            cfg.desktop.motion_rate = step(&config::MotionRate::ALL, cfg.desktop.motion_rate, dir)
+        }
         Field::Mark => {
             let ids: Vec<&str> = config::MARKS.iter().map(|(m, _)| *m).collect();
             let cur = ids

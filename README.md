@@ -248,6 +248,10 @@ and the dock reloads when it changes.
   on battery and while swaylock runs, and follows the compositor's frame
   callbacks. Spiral and Descent run at 20 fps and cost about a quarter of one
   core at 1080p in software; Signal runs at 30 fps for well under a tenth.
+  "Frame rate" in Appearance halves that (Half: 10 fps, Signal 15) for about
+  half the processor time; it's saved with your settings, and
+  `entropy.desktop.motionRate = "half"` makes Half the system-wide default
+  for users who haven't chosen.
 - **Settings** (`entropy-settings`, in the terminal): Appearance (the six themes,
   Entropy first, a Bright switch for the louder version of each, which apps follow them, the wallpaper, and the mark, drawn in a grid in kitty and Ghostty), Dock, Step menu (main steps, Settings categories,
   favorites), Workspaces (count, names, and each one's default layout and

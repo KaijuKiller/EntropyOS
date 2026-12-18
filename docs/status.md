@@ -5,13 +5,7 @@ waiting on a decision. Tick items as they land and move them up. The longer
 list of apps to write or borrow is [software-checklist.md](software-checklist.md);
 how things should look is [style-guide.md](style-guide.md).
 
-*Last updated: 17 December 2026, on the `nixos-port` branch.*
-
-## Waiting on a decision
-
-- [ ] **Live wallpaper cost.** Spiral and Descent use about a quarter of one core
-      at 1080p (software rendering, 20 fps). Fine as is, lower the rate, or
-      move them to the GPU later?
+*Last updated: 18 December 2026, on the `nixos-port` branch.*
 
 ## Done
 
@@ -46,6 +40,9 @@ how things should look is [style-guide.md](style-guide.md).
       black (decided 16 December)
 - [x] Live wallpapers: Spiral turns, Descent falls, Signal scans; holds still on
       battery and when locked; Motion switch in Settings › Appearance
+- [x] Live wallpaper frame rate: Full (20 fps) by default, Half (10 fps) in
+      Settings › Appearance for half the processor time, and a system default
+      (`entropy.desktop.motionRate`) (decided 18 December)
 - [x] Step menu: status lines, favorites, applications, settings, session,
       right-click actions, opens beside the dock or at the pointer
 - [x] Dock: blocks in an L around a corner, under windows by default, the
