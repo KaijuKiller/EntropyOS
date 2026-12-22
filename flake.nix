@@ -54,6 +54,7 @@
           plymouth-theme = self'.callPackage ./nix/packages/plymouth-theme.nix { };
           cursor-theme = self'.callPackage ./nix/packages/cursor-theme.nix { };
           icon-theme = self'.callPackage ./nix/packages/icon-theme.nix { };
+          ladybird = self'.callPackage ./nix/packages/ladybird.nix { inherit (final) ladybird; };
         });
       };
 

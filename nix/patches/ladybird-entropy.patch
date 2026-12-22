@@ -1,0 +1,1288 @@
+--- a/Libraries/LibWebView/Settings.cpp
++++ b/Libraries/LibWebView/Settings.cpp
+@@ -138,7 +138,7 @@
+         .name = "ui.window.use_client_side_decorations"sv,
+         .title = "Use client-side window decorations"sv,
+         .description = "Use custom title bar and window controls instead of the system window frame."sv,
+-        .default_value = true,
++        .default_value = false,
+         .array_element_type = {},
+     },
+     {
+--- a/UI/Qt/AllTabsPopover.cpp
++++ b/UI/Qt/AllTabsPopover.cpp
+@@ -26,7 +26,7 @@
+ 
+ static constexpr int POPOVER_WIDTH = 384;
+ static constexpr int ROW_HEIGHT = 30;
+-static constexpr int ROW_RADIUS = 6;
++static constexpr int ROW_RADIUS = 0;
+ static constexpr int ROW_HORIZONTAL_PADDING = 10;
+ static constexpr int ROW_ICON_SIZE = 16;
+ static constexpr int ROW_GAP = 10;
+@@ -143,7 +143,7 @@
+ 
+             if (entry.is_current || static_cast<int>(row) == m_highlighted_row) {
+                 QPainterPath path;
+-                path.addRoundedRect(QRectF(rect), ROW_RADIUS, ROW_RADIUS);
++                path.addRoundedRect(QRectF(rect), 0, 0);
+                 painter.fillPath(path, static_cast<int>(row) == m_highlighted_row && !entry.is_current ? panel.pressed : panel.control);
+             }
+ 
+--- a/UI/Qt/Autocomplete.cpp
++++ b/UI/Qt/Autocomplete.cpp
+@@ -48,12 +48,12 @@
+ // The suggestions float in a card a little below the address field, as wide as the field.
+ static constexpr int POPUP_ANCHOR_GAP = 4;
+ static constexpr int POPUP_PADDING = 6;
+-static constexpr int POPUP_CORNER_RADIUS = 12;
++static constexpr int POPUP_CORNER_RADIUS = 0;
+ // The card's shadow is drawn in a window of its own, with this much room around the card.
+ // NB: The shadow falls downward, so it needs less room above the card.
+ static constexpr QMargins POPUP_SHADOW_MARGINS { 60, 36, 60, 90 };
+ static constexpr int ROW_HEIGHT = 34;
+-static constexpr int ROW_CORNER_RADIUS = 6;
++static constexpr int ROW_CORNER_RADIUS = 0;
+ static constexpr int CELL_HORIZONTAL_PADDING = 12;
+ static constexpr int CELL_ICON_SIZE = 16;
+ static constexpr int CELL_SPACING = 12;
+@@ -92,7 +92,7 @@
+         auto const& panel = Theme::panel();
+         painter.setBrush(panel.surface);
+         painter.setPen(QPen(opaque_pixels_only ? ChromeStyle::opaque_panel_edge() : panel.edge, 1));
+-        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), POPUP_CORNER_RADIUS, POPUP_CORNER_RADIUS);
++        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 0, 0);
+     }
+ };
+ 
+@@ -292,7 +292,7 @@
+         if (selected || hovered) {
+             painter->setPen(Qt::NoPen);
+             painter->setBrush(selected ? Theme::selected_row() : panel.control);
+-            painter->drawRoundedRect(QRectF(row_rect), ROW_CORNER_RADIUS, ROW_CORNER_RADIUS);
++            painter->drawRoundedRect(QRectF(row_rect), 0, 0);
+         }
+ 
+         auto text_color = selected ? QColor(Qt::white) : panel.text;
+--- a/UI/Qt/BookmarksBar.cpp
++++ b/UI/Qt/BookmarksBar.cpp
+@@ -39,7 +39,7 @@
+ static constexpr int BOOKMARK_BUTTON_MAX_WIDTH = 168;
+ static constexpr int BOOKMARK_BUTTON_ICON_SIZE = 14;
+ static constexpr int BOOKMARK_BUTTON_HEIGHT = 24;
+-static constexpr int BOOKMARK_BUTTON_CORNER_RADIUS = 6;
++static constexpr int BOOKMARK_BUTTON_CORNER_RADIUS = 0;
+ static constexpr int BOOKMARK_BUTTON_LEFT_PADDING = 6;
+ static constexpr int BOOKMARK_BUTTON_RIGHT_PADDING = 8;
+ static constexpr int BOOKMARK_TITLE_PIXEL_SIZE = 12;
+--- a/UI/Qt/BrowserWindow.cpp
++++ b/UI/Qt/BrowserWindow.cpp
+@@ -242,7 +242,7 @@
+     QRectF pill = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+     painter.setPen(QPen(QColor(255, 255, 255, 26), 1));
+     painter.setBrush(QColor(28, 28, 30));
+-    painter.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2);
++    painter.drawRoundedRect(pill, 0, 0);
+ 
+     auto x = FULLSCREEN_TOAST_PADDING;
+     auto draw_text = [&](QString const& text, QFont const& font, QColor const& color) {
+--- a/UI/Qt/ChromeStyle.cpp
++++ b/UI/Qt/ChromeStyle.cpp
+@@ -233,7 +233,7 @@
+     color: {0};
+     background: {1};
+     border: 0;
+-    border-radius: 6px;
++    border-radius: 0;
+     min-width: 28px;
+     max-width: 28px;
+     min-height: 22px;
+@@ -289,7 +289,7 @@
+     color: {4};
+     background: transparent;
+     border: 0;
+-    border-radius: 6px;
++    border-radius: 0;
+     min-width: 30px;
+     min-height: 28px;
+     padding: 0;
+@@ -389,7 +389,7 @@
+     color: {5};
+     background: transparent;
+     border: 1px solid transparent;
+-    border-radius: 6px;
++    border-radius: 0;
+     padding: 4px 9px;
+ }}
+ 
+@@ -496,7 +496,7 @@
+     color: {4};
+     background: {0};
+     border: 1px solid {2};
+-    border-radius: {18}px;
++    border-radius: 0; /* {18} */
+     min-height: 26px;
+     max-height: 26px;
+     padding: 0 8px;
+@@ -523,7 +523,7 @@
+ QToolButton#LadybirdLocationIcon {{
+     background: transparent;
+     border: 0;
+-    border-radius: 5px;
++    border-radius: 0;
+     padding: 0;
+ }}
+ 
+@@ -539,7 +539,7 @@
+     color: {9};
+     background: {10};
+     border: 0;
+-    border-radius: 5px;
++    border-radius: 0;
+     padding: 0 8px;
+     font-size: 12px;
+     font-weight: 500;
+@@ -557,7 +557,7 @@
+     color: {13};
+     background: {14};
+     border: 0;
+-    border-radius: 5px;
++    border-radius: 0;
+     padding: 0 8px;
+     font-size: 12px;
+ }}
+@@ -574,7 +574,7 @@
+     color: {13};
+     background: {14};
+     border: 0;
+-    border-radius: 5px;
++    border-radius: 0;
+     padding: 0 8px;
+     font-size: 12px;
+ }}
+@@ -629,7 +629,7 @@
+     color: {2};
+     background: transparent;
+     border: 1px solid transparent;
+-    border-radius: {6}px;
++    border-radius: 0; /* {6} */
+ }}
+ 
+ QToolBar#LadybirdBookmarksBar QToolButton:hover {{
+@@ -660,7 +660,7 @@
+     return qformatted(R"(
+ QWidget#LadybirdFindInPageField {{
+     background: {0};
+-    border-radius: 7px;
++    border-radius: 0;
+ }}
+ 
+ QWidget#LadybirdFindInPageField QLineEdit {{
+@@ -689,7 +689,7 @@
+     color: {3};
+     background: transparent;
+     border: 0;
+-    border-radius: 6px;
++    border-radius: 0;
+     font-size: 12px;
+     font-weight: 600;
+ }}
+@@ -753,7 +753,7 @@
+     color: {0};
+     background: {4};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     padding: 0 9px;
+     selection-background-color: {8};
+@@ -771,7 +771,7 @@
+     color: {0};
+     background: {4};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     padding: 0 16px;
+ }}
+@@ -798,7 +798,7 @@
+ 
+ QFrame#LadybirdJavaScriptDialogPanel QScrollBar::handle:vertical {{
+     background: {3};
+-    border-radius: 4px;
++    border-radius: 0;
+     min-height: 20px;
+ }}
+ 
+@@ -846,7 +846,7 @@
+     color: {6};
+     background: {1};
+     border: 1px solid transparent;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 26px;
+     padding: 2px 9px;
+     selection-background-color: {7};
+@@ -879,7 +879,7 @@
+     color: {6};
+     background: {0};
+     border: 1px solid {4};
+-    border-radius: 8px;
++    border-radius: 0;
+     padding: 4px;
+     outline: 0;
+ }}
+@@ -887,7 +887,7 @@
+ QDialog#LadybirdBookmarkDialog QComboBox QAbstractItemView::item {{
+     min-height: 26px;
+     padding: 2px 9px;
+-    border-radius: 6px;
++    border-radius: 0;
+ }}
+ 
+ QDialog#LadybirdBookmarkDialog QComboBox QAbstractItemView::item:selected {{
+@@ -899,7 +899,7 @@
+     color: {6};
+     background: {1};
+     border: 1px solid {4};
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 26px;
+     min-width: 72px;
+     padding: 2px 12px;
+@@ -939,7 +939,7 @@
+     color: {3};
+     background: {0};
+     border: 1px solid transparent;
+-    border-radius: 7px;
++    border-radius: 0;
+     selection-background-color: {5};
+     selection-color: {6};
+ }}
+@@ -965,7 +965,7 @@
+ QWidget#LadybirdReportReview QFrame#ReportDetails {{
+     background: {0};
+     border: 1px solid {1};
+-    border-radius: 8px;
++    border-radius: 0;
+ }}
+ 
+ QWidget#LadybirdReportReview QPushButton#WebCompatReportShowReportButton {{
+@@ -1014,7 +1014,7 @@
+ 
+ QWidget#LadybirdDevToolsBanner QPushButton {{
+     border: 1px solid transparent;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 26px;
+     padding: 2px 9px;
+ }}
+@@ -1102,7 +1102,7 @@
+     color: {4};
+     background: transparent;
+     border: 1px solid transparent;
+-    border-radius: 11px;
++    border-radius: 0;
+     padding: 0;
+ }}
+ 
+@@ -1206,7 +1206,7 @@
+     color: {0};
+     background: {1};
+     border: 1px solid {2};
+-    border-radius: 12px;
++    border-radius: 0;
+ }}
+ 
+ QScrollArea#LadybirdDownloadsPopoverScroll,
+@@ -1237,7 +1237,7 @@
+ QFrame#LadybirdDownloadRow {{
+     background: transparent;
+     border: 0;
+-    border-radius: 6px;
++    border-radius: 0;
+ }}
+ 
+ QFrame#LadybirdDownloadRow:hover {{
+@@ -1247,14 +1247,14 @@
+ QProgressBar#LadybirdDownloadProgress {{
+     background: {4};
+     border: 0;
+-    border-radius: 2px;
++    border-radius: 0;
+     min-height: 4px;
+     max-height: 4px;
+ }}
+ 
+ QProgressBar#LadybirdDownloadProgress::chunk {{
+     background: {8};
+-    border-radius: 2px;
++    border-radius: 0;
+ }}
+ 
+ QFrame#LadybirdPopoverSeparator {{
+@@ -1266,7 +1266,7 @@
+     color: {5};
+     background: transparent;
+     border: 0;
+-    border-radius: 5px;
++    border-radius: 0;
+     padding: 4px 6px;
+     font-size: 12px;
+ }}
+@@ -1280,7 +1280,7 @@
+     color: {0};
+     background: transparent;
+     border: 0;
+-    border-radius: 6px;
++    border-radius: 0;
+     min-height: 32px;
+     padding: 0 10px;
+     text-align: left;
+@@ -1289,7 +1289,7 @@
+ QToolButton#LadybirdDownloadAction {{
+     background: transparent;
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+ }}
+ 
+ QToolButton#LadybirdDownloadAction:hover {{
+@@ -1314,7 +1314,7 @@
+     color: {0};
+     background: {1};
+     border: 1px solid {2};
+-    border-radius: 12px;
++    border-radius: 0;
+ }}
+ 
+ QLabel#LadybirdMessagePopoverTitle {{
+@@ -1324,7 +1324,7 @@
+ 
+ QLabel#LadybirdMessagePopoverIcon {{
+     background: {9};
+-    border-radius: 8px;
++    border-radius: 0;
+ }}
+ 
+ QLabel#LadybirdMessagePopoverBody {{
+@@ -1336,7 +1336,7 @@
+     color: {0};
+     background: {4};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     padding: 0 14px;
+ }}
+@@ -1350,7 +1350,7 @@
+     color: #ffffff;
+     background: {6};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     padding: 0 14px;
+     font-weight: 500;
+@@ -1378,7 +1378,7 @@
+     color: {0};
+     background: {1};
+     border: 1px solid {2};
+-    border-radius: 12px;
++    border-radius: 0;
+ }}
+ 
+ QFrame#LadybirdBookmarkPopover QLabel {{
+@@ -1400,7 +1400,7 @@
+     color: {0};
+     background: {4};
+     border: 1px solid transparent;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     max-height: 28px;
+     padding: 0 8px;
+@@ -1416,7 +1416,7 @@
+     color: {0};
+     background: {5};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     max-height: 28px;
+     padding: 0 9px;
+@@ -1436,7 +1436,7 @@
+     color: {0};
+     background: {5};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     padding: 0 12px;
+     font-size: 13px;
+@@ -1450,7 +1450,7 @@
+     color: #ffffff;
+     background: {6};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     padding: 0 16px;
+     font-size: 13px;
+@@ -1476,7 +1476,7 @@
+     color: {0};
+     background: {1};
+     border: 1px solid {2};
+-    border-radius: 12px;
++    border-radius: 0;
+ }}
+ 
+ QLabel#LadybirdPermissionPromptTitle {{
+@@ -1486,7 +1486,7 @@
+ 
+ QLabel#LadybirdPermissionPromptIcon {{
+     background: {3};
+-    border-radius: 8px;
++    border-radius: 0;
+ }}
+ 
+ QLabel#LadybirdPermissionPromptHint {{
+@@ -1500,7 +1500,7 @@
+     color: {0};
+     background: {5};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     padding: 0 14px;
+     font-size: 13px;
+@@ -1535,7 +1535,7 @@
+     color: {0};
+     background: {1};
+     border: 1px solid {2};
+-    border-radius: 12px;
++    border-radius: 0;
+ }}
+ 
+ QFrame#ScreenshotSelectionInstructions QLabel {{
+@@ -1549,7 +1549,7 @@
+     color: {0};
+     background: {3};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     max-height: 28px;
+     padding: 0 12px;
+@@ -1591,7 +1591,7 @@
+     color: #ffffff;
+     background: rgba(0, 0, 0, 180);
+     border: 1px solid rgba(255, 255, 255, 40);
+-    border-radius: 12px;
++    border-radius: 0;
+     padding: 4px 12px;
+ }
+ 
+@@ -1599,7 +1599,7 @@
+     color: #ffffff;
+     background: rgba(0, 0, 0, 180);
+     border: 1px solid rgba(255, 255, 255, 64);
+-    border-radius: 6px;
++    border-radius: 0;
+     padding: 5px 12px;
+ }
+ 
+@@ -1621,7 +1621,7 @@
+     color: {0};
+     background: {1};
+     border: 1px solid {2};
+-    border-radius: 12px;
++    border-radius: 0;
+ }}
+ 
+ QFrame#LadybirdSiteSettingsPopover QLabel {{
+@@ -1632,7 +1632,7 @@
+ QLabel#LadybirdSiteSettingsFavicon {{
+     background: #ffffff;
+     border: 1px solid #d0d0d6;
+-    border-radius: 6px;
++    border-radius: 0;
+ }}
+ 
+ QLabel#LadybirdSiteSettingsHost {{
+@@ -1658,7 +1658,7 @@
+     color: {0};
+     background: {7};
+     border: 0;
+-    border-radius: 6px;
++    border-radius: 0;
+     min-height: 24px;
+     max-height: 24px;
+     padding: 0 6px 0 9px;
+@@ -1674,7 +1674,7 @@
+     color: {5};
+     background: transparent;
+     border: 0;
+-    border-radius: 5px;
++    border-radius: 0;
+     padding: 6px;
+     font-size: 12px;
+ }}
+@@ -1690,7 +1690,7 @@
+ QPushButton#LadybirdPopoverRow {{
+     background: transparent;
+     border: 0;
+-    border-radius: 6px;
++    border-radius: 0;
+ }}
+ 
+ QPushButton#LadybirdPopoverRow:hover,
+@@ -1706,7 +1706,7 @@
+ QToolButton#LadybirdPopoverIconButton {{
+     background: transparent;
+     border: 0;
+-    border-radius: 6px;
++    border-radius: 0;
+ }}
+ )",
+         style_sheet_color(panel.text), style_sheet_color(panel.surface), style_sheet_color(over(panel.edge, panel.surface)), style_sheet_color(panel.muted),
+@@ -1721,14 +1721,14 @@
+     color: {0};
+     background: {1};
+     border: 1px solid {2};
+-    border-radius: 12px;
++    border-radius: 0;
+ }}
+ 
+ QLineEdit#LadybirdAllTabsSearch {{
+     color: {0};
+     background: {3};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     max-height: 28px;
+     padding: 0 6px 0 2px;
+@@ -1763,7 +1763,7 @@
+     color: {0};
+     background: {1};
+     border: 1px solid {2};
+-    border-radius: 12px;
++    border-radius: 0;
+ }}
+ 
+ QLabel#LadybirdZoomLevel {{
+@@ -1775,7 +1775,7 @@
+ QPushButton#LadybirdZoomButton {{
+     background: {3};
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+ }}
+ 
+ QPushButton#LadybirdZoomButton:pressed {{
+@@ -1786,7 +1786,7 @@
+     color: {5};
+     background: transparent;
+     border: 0;
+-    border-radius: 5px;
++    border-radius: 0;
+     padding: 4px 6px;
+     font-size: 12px;
+ }}
+@@ -1809,11 +1809,11 @@
+ // A menu's rows are 26 px tall, their text inset 10 px from each side of the row. Shortcuts and submenu chevrons end at
+ // that same inset on the right, so the menu has one right edge.
+ static constexpr int MENU_PADDING = 6;
+-static constexpr int MENU_RADIUS = 10;
++static constexpr int MENU_RADIUS = 0;
+ static constexpr int MENU_ROW_HEIGHT = 26;
+ static constexpr int SELECT_DROPDOWN_ROW_HEIGHT = 22;
+ static constexpr int MENU_ROW_INSET = 10;
+-static constexpr int MENU_ROW_RADIUS = 6;
++static constexpr int MENU_ROW_RADIUS = 0;
+ static constexpr int MENU_SEPARATOR_HEIGHT = 11;
+ static constexpr int MENU_SEPARATOR_INSET = 8;
+ static constexpr int MENU_ICON_SIZE = 16;
+@@ -1845,7 +1845,7 @@
+     if (selected) {
+         painter.setPen(Qt::NoPen);
+         painter.setBrush(Theme::selected_row());
+-        painter.drawRoundedRect(QRectF(rect), MENU_ROW_RADIUS, MENU_ROW_RADIUS);
++        painter.drawRoundedRect(QRectF(rect), 0, 0);
+     }
+ 
+     auto text_color = !enabled ? Theme::chrome().disabled : (selected ? QColor(Qt::white) : panel.text);
+@@ -1923,7 +1923,7 @@
+             painter->setRenderHint(QPainter::Antialiasing, !widget || !shows_opaque_pixels_only(*widget));
+             painter->setPen(QPen(over(panel.edge, panel.surface), 1));
+             painter->setBrush(panel.surface);
+-            painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), MENU_RADIUS - 0.5, MENU_RADIUS - 0.5);
++            painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), 0, 0);
+             painter->restore();
+             return;
+         }
+@@ -2003,7 +2003,7 @@
+     color: #ffffff;
+     background: {0};
+     border: 0;
+-    border-radius: 8px;
++    border-radius: 0;
+     min-height: 32px;
+     padding: 0 16px;
+     font-weight: 500;
+@@ -2029,7 +2029,7 @@
+     color: {0};
+     background: {1};
+     border: 0;
+-    border-radius: 12px;
++    border-radius: 0;
+ }}
+ 
+ QFrame#LadybirdRestoreSessionCard QLabel {{
+@@ -2048,7 +2048,7 @@
+ 
+ QFrame#LadybirdRestoreSessionCard QPushButton {{
+     border: 0;
+-    border-radius: 7px;
++    border-radius: 0;
+     min-height: 28px;
+     padding: 0 14px;
+     font-size: 13px;
+@@ -2154,9 +2154,9 @@
+     painter.setRenderHint(QPainter::Antialiasing, true);
+     painter.setBrush(Qt::NoBrush);
+     painter.setPen(QPen(Theme::focus_ring(), 2));
+-    painter.drawRoundedRect(rect.adjusted(-2, -2, 2, 2), radius + 2, radius + 2);
++    painter.drawRoundedRect(rect.adjusted(-2, -2, 2, 2), 0, 0);
+     painter.setPen(QPen(Theme::focus_edge(), 1));
+-    painter.drawRoundedRect(rect.adjusted(-0.5, -0.5, 0.5, 0.5), radius + 0.5, radius + 0.5);
++    painter.drawRoundedRect(rect.adjusted(-0.5, -0.5, 0.5, 0.5), 0, 0);
+     painter.restore();
+ }
+ 
+@@ -2180,7 +2180,7 @@
+     painter.setRenderHint(QPainter::Antialiasing, true);
+     painter.setPen(Qt::NoPen);
+     painter.setBrush(colors->background);
+-    painter.drawRoundedRect(QRectF(button.rect()), CONTROL_FRAME_RADIUS, CONTROL_FRAME_RADIUS);
++    painter.drawRoundedRect(QRectF(button.rect()), 0, 0);
+     painter.restore();
+ }
+ 
+--- a/UI/Qt/ChromeStyle.h
++++ b/UI/Qt/ChromeStyle.h
+@@ -21,7 +21,7 @@
+ 
+ namespace Ladybird::ChromeStyle {
+ 
+-constexpr inline int LOCATION_EDIT_CORNER_RADIUS = 7;
++constexpr inline int LOCATION_EDIT_CORNER_RADIUS = 0;
+ // One turn of the loading ring.
+ constexpr inline int LOADING_RING_PERIOD_MS = 900;
+ // Before the site responds, the ring turns more slowly, at half opacity.
+@@ -120,7 +120,7 @@
+     QColor border;
+ };
+ // The corner radius of a button's frame on the chrome.
+-constexpr inline qreal CONTROL_FRAME_RADIUS = 6;
++constexpr inline qreal CONTROL_FRAME_RADIUS = 0;
+ // The colors of a button's frame in the button's current state, or nothing while it shows no frame.
+ Optional<ControlFrameColors> control_frame_colors(QAbstractButton const&, ControlFrameStyle = ControlFrameStyle::InteractionOnly);
+ void paint_control_frame(QPainter&, QAbstractButton const&, ControlFrameStyle = ControlFrameStyle::InteractionOnly);
+--- a/UI/Qt/FindInPageWidget.cpp
++++ b/UI/Qt/FindInPageWidget.cpp
+@@ -49,7 +49,7 @@
+ // view the page is presented in, while the keyboard stays within the browser window.
+ static constexpr int BAR_WIDTH = 430;
+ static constexpr int BAR_HEIGHT = 40;
+-static constexpr int BAR_CORNER_RADIUS = 10;
++static constexpr int BAR_CORNER_RADIUS = 0;
+ static constexpr int PAGE_EDGE_INSET = 16;
+ static constexpr int PAGE_TOP_INSET = 8;
+ 
+@@ -171,7 +171,7 @@
+ #else
+     painter.setBrush(panel.surface);
+     painter.setPen(QPen(panel.edge, 1));
+-    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), BAR_CORNER_RADIUS, BAR_CORNER_RADIUS);
++    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 0, 0);
+ #endif
+ }
+ 
+--- a/UI/Qt/Icon.cpp
++++ b/UI/Qt/Icon.cpp
+@@ -65,7 +65,7 @@
+         painter.setPen(Qt::NoPen);
+         painter.setBrush(QBrush(image));
+         auto radius = image.width() * FAVICON_CORNER_RADIUS_FRACTION;
+-        painter.drawRoundedRect(QRectF(image.rect()), radius, radius);
++        painter.drawRoundedRect(QRectF(image.rect()), 0, 0);
+     }
+     rounded.setDevicePixelRatio(favicon.devicePixelRatio());
+     return QPixmap::fromImage(rounded);
+@@ -647,7 +647,7 @@
+ {
+     static constexpr qreal LINE_START = 2.5;
+     static constexpr qreal LINE_END = 13.5;
+-    static constexpr qreal KNOB_RADIUS = 1.6;
++    static constexpr qreal KNOB_RADIUS = 0;
+     static constexpr qreal KNOB_GAP = 2;
+     static constexpr qreal KNOB_TRAVEL = 5;
+ 
+--- a/UI/Qt/JavaScriptDialog.cpp
++++ b/UI/Qt/JavaScriptDialog.cpp
+@@ -47,7 +47,7 @@
+ static constexpr int DIALOG_MARGIN = 24;
+ static constexpr int PANEL_HORIZONTAL_PADDING = 20;
+ #if defined(AK_OS_MACOS)
+-static constexpr int PANEL_CORNER_RADIUS = 12;
++static constexpr int PANEL_CORNER_RADIUS = 0;
+ #endif
+ static constexpr int OPENING_SLIDE_DISTANCE = 12;
+ 
+--- a/UI/Qt/LadybirdButton.cpp
++++ b/UI/Qt/LadybirdButton.cpp
+@@ -24,7 +24,7 @@
+ namespace Ladybird {
+ 
+ static constexpr int TILE_HEIGHT = 26;
+-static constexpr qreal TILE_RADIUS = 7;
++static constexpr qreal TILE_RADIUS = 0;
+ // NB: The button is as tall as the tab row it sits in on the strip.
+ static constexpr int TILE_VERTICAL_MARGIN = 4;
+ // The tile holds the mark and a menu chevron, padded a little more before the mark than after the chevron.
+@@ -176,10 +176,10 @@
+     QRectF tile_rect { this->tile_rect() };
+     painter.setPen(Qt::NoPen);
+     painter.setBrush(fill_color);
+-    painter.drawRoundedRect(tile_rect, TILE_RADIUS, TILE_RADIUS);
++    painter.drawRoundedRect(tile_rect, 0, 0);
+     painter.setPen(QPen(hairline_color, 1));
+     painter.setBrush(Qt::NoBrush);
+-    painter.drawRoundedRect(tile_rect.adjusted(0.5, 0.5, -0.5, -0.5), TILE_RADIUS - 0.5, TILE_RADIUS - 0.5);
++    painter.drawRoundedRect(tile_rect.adjusted(0.5, 0.5, -0.5, -0.5), 0, 0);
+ 
+     auto mark_center = QPointF(tile_rect.left() + TILE_LEADING_PADDING + (mark_width(m_is_private) / 2), tile_rect.center().y());
+     if (is_private) {
+--- a/UI/Qt/LocationEdit.cpp
++++ b/UI/Qt/LocationEdit.cpp
+@@ -42,7 +42,7 @@
+ 
+ namespace Ladybird {
+ 
+-static constexpr qreal LOCATION_BUTTON_RADIUS = 5;
++static constexpr qreal LOCATION_BUTTON_RADIUS = 0;
+ static constexpr int SITE_SETTINGS_KNOB_SLIDE_DURATION_MS = 240;
+ 
+ class LocationActionButton final : public QToolButton {
+@@ -80,7 +80,7 @@
+         if (isDown() || underMouse()) {
+             painter.setPen(Qt::NoPen);
+             painter.setBrush(isDown() ? Theme::panel().pressed : Theme::chrome(*this).hover);
+-            painter.drawRoundedRect(QRectF(rect()), LOCATION_BUTTON_RADIUS, LOCATION_BUTTON_RADIUS);
++            painter.drawRoundedRect(QRectF(rect()), 0, 0);
+         }
+ 
+         auto icon_rect = QRect(
+@@ -156,11 +156,11 @@
+         auto outer_rect = field_rect.adjusted(-1 - (OUTER_RING_WIDTH / 2), -1 - (OUTER_RING_WIDTH / 2), 1 + (OUTER_RING_WIDTH / 2), 1 + (OUTER_RING_WIDTH / 2));
+         auto outer_radius = radius + 1 + (OUTER_RING_WIDTH / 2);
+         painter->setPen(QPen(Theme::focus_ring(), OUTER_RING_WIDTH));
+-        painter->drawRoundedRect(outer_rect, outer_radius, outer_radius);
++        painter->drawRoundedRect(outer_rect, 0, 0);
+ 
+         auto inner_rect = field_rect.adjusted(-0.5, -0.5, 0.5, 0.5);
+         painter->setPen(QPen(Theme::focus_edge(), 1));
+-        painter->drawRoundedRect(inner_rect, radius + 0.5, radius + 0.5);
++        painter->drawRoundedRect(inner_rect, 0, 0);
+         painter->restore();
+     }
+ 
+--- a/UI/Qt/Popover.cpp
++++ b/UI/Qt/Popover.cpp
+@@ -542,7 +542,7 @@
+         painter.setRenderHint(QPainter::Antialiasing);
+         painter.setPen(Qt::NoPen);
+         painter.setBrush(m_tone == FloatingShadowTone::Dark ? QColor(28, 28, 30) : Theme::panel().surface);
+-        painter.drawRoundedRect(QRectF(rect()), m_corner_radius, m_corner_radius);
++        painter.drawRoundedRect(QRectF(rect()), 0, 0);
+     }
+ 
+     qreal m_corner_radius { 0 };
+@@ -740,7 +740,7 @@
+     if (isChecked()) {
+         painter.setPen(Qt::NoPen);
+         painter.setBrush(Theme::accent());
+-        painter.drawRoundedRect(box, 4, 4);
++        painter.drawRoundedRect(box, 0, 0);
+         // The check is drawn on a 16 px grid, scaled into the middle of the box.
+         painter.save();
+         painter.translate(box.center());
+@@ -753,7 +753,7 @@
+     } else {
+         painter.setPen(QPen(panel.shortcut, 1.5));
+         painter.setBrush(panel.page);
+-        painter.drawRoundedRect(box.adjusted(0.75, 0.75, -0.75, -0.75), 3.25, 3.25);
++        painter.drawRoundedRect(box.adjusted(0.75, 0.75, -0.75, -0.75), 0, 0);
+     }
+     if (hasFocus() && m_has_keyboard_focus)
+         ChromeStyle::paint_focus_ring(painter, box, 4);
+@@ -774,7 +774,7 @@
+ 
+     painter.setPen(Qt::NoPen);
+     painter.setBrush(track_color);
+-    painter.drawRoundedRect(track, 9, 9);
++    painter.drawRoundedRect(track, 0, 0);
+ 
+     auto knob_x = isChecked() != (layoutDirection() == Qt::RightToLeft) ? track.right() - 16 : track.left() + 2;
+     painter.setBrush(QColor(0, 0, 0, 40));
+--- a/UI/Qt/ProcessManagerWindow.cpp
++++ b/UI/Qt/ProcessManagerWindow.cpp
+@@ -91,7 +91,7 @@
+ constexpr int TITLE_BAR_HEIGHT = 52;
+ constexpr int FOOTER_HEIGHT = 52;
+ constexpr int ROW_HEIGHT = 30;
+-constexpr qreal SELECTION_RADIUS = 6;
++constexpr qreal SELECTION_RADIUS = 0;
+ #if defined(AK_OS_MACOS)
+ // NB: The traffic lights sit in the title bar, and the title comes after them.
+ constexpr int TITLE_LEADING_MARGIN = 86;
+@@ -193,7 +193,7 @@
+             painter->setBrush(Theme::primary());
+             // NB: The row's rectangle leaves out the branch area before it, which the fill covers too.
+             QRectF row_rect(0, option.rect.top(), viewport()->width(), option.rect.height() - 1);
+-            painter->drawRoundedRect(row_rect, SELECTION_RADIUS, SELECTION_RADIUS);
++            painter->drawRoundedRect(row_rect, 0, 0);
+             painter->restore();
+         }
+         QTreeWidget::drawRow(painter, option, index);
+@@ -513,7 +513,7 @@
+     color: {3};
+     background: {4};
+     border: none;
+-    border-radius: 7px;
++    border-radius: 0;
+     padding: 0 8px;
+     selection-background-color: {5};
+ }}
+@@ -528,7 +528,7 @@
+     color: {3};
+     background: {4};
+     border: none;
+-    border-radius: 7px;
++    border-radius: 0;
+     padding: 0 14px;
+ }}
+ QPushButton#LadybirdTaskManagerEndButton:pressed {{
+--- a/UI/Qt/RestoreSessionCard.cpp
++++ b/UI/Qt/RestoreSessionCard.cpp
+@@ -24,7 +24,7 @@
+ 
+ // The card is a native child of the tab, so it stacks above the native view the page is presented in.
+ static constexpr int CARD_WIDTH = 580;
+-static constexpr int CARD_CORNER_RADIUS = 12;
++static constexpr int CARD_CORNER_RADIUS = 0;
+ static constexpr int PAGE_TOP_INSET = 22;
+ 
+ RestoreSessionCard::RestoreSessionCard(QWidget& parent, QWidget& page, size_t tab_count)
+--- a/UI/Qt/ScreenshotViewer.cpp
++++ b/UI/Qt/ScreenshotViewer.cpp
+@@ -22,7 +22,7 @@
+ static constexpr int SIDE_MARGIN = 32;
+ static constexpr int CHROME_MARGIN = 64;
+ static constexpr int CHROME_INSET = 16;
+-static constexpr qreal CORNER_RADIUS = 6;
++static constexpr qreal CORNER_RADIUS = 0;
+ static constexpr int SHADOW_SIZE = 16;
+ static constexpr int BACKDROP_ALPHA = 200;
+ static constexpr qreal DRAG_THRESHOLD = 4;
+@@ -166,12 +166,12 @@
+         painter.save();
+         painter.setClipRegion(around);
+         for (int step = SHADOW_SIZE; step > 0; --step)
+-            painter.drawRoundedRect(target.adjusted(-step, -step + 4, step, step + 4), CORNER_RADIUS + step, CORNER_RADIUS + step);
++            painter.drawRoundedRect(target.adjusted(-step, -step + 4, step, step + 4), 0, 0);
+         painter.restore();
+     }
+ 
+     QPainterPath corners;
+-    corners.addRoundedRect(target, CORNER_RADIUS, CORNER_RADIUS);
++    corners.addRoundedRect(target, 0, 0);
+     painter.save();
+     painter.setClipPath(corners);
+     painter.drawPixmap(target.topLeft(), pixmap_for(target.size()));
+@@ -179,7 +179,7 @@
+ 
+     painter.setBrush(Qt::NoBrush);
+     painter.setPen(QPen(QColor(255, 255, 255, 48), 1));
+-    painter.drawRoundedRect(target.adjusted(0.5, 0.5, -0.5, -0.5), CORNER_RADIUS, CORNER_RADIUS);
++    painter.drawRoundedRect(target.adjusted(0.5, 0.5, -0.5, -0.5), 0, 0);
+ }
+ 
+ void ScreenshotViewer::mousePressEvent(QMouseEvent* event)
+--- a/UI/Qt/Tab.cpp
++++ b/UI/Qt/Tab.cpp
+@@ -77,7 +77,7 @@
+ 
+ namespace Ladybird {
+ 
+-static constexpr int HOVER_TEXT_CORNER_RADIUS = 4;
++static constexpr int HOVER_TEXT_CORNER_RADIUS = 0;
+ 
+ static constexpr int BOOKMARKS_BAR_HOVER_COLLAPSE_POLL_INTERVAL_MS = 250;
+ 
+@@ -190,7 +190,7 @@
+                 painter.setRenderHint(QPainter::Antialiasing, true);
+                 painter.setPen(Qt::NoPen);
+                 painter.setBrush(Theme::chrome(palette()).hover);
+-                painter.drawRoundedRect(QRectF(rect()), ChromeStyle::CONTROL_FRAME_RADIUS, ChromeStyle::CONTROL_FRAME_RADIUS);
++                painter.drawRoundedRect(QRectF(rect()), 0, 0);
+                 painter.setRenderHint(QPainter::Antialiasing, false);
+             }
+             auto mode = isEnabled() ? icon_mode() : (m_icon_motion_is_hovered && underMouse() ? QIcon::Active : QIcon::Normal);
+@@ -699,7 +699,7 @@
+         auto const& panel = Theme::panel();
+         painter.setBrush(panel.page);
+         painter.setPen(QPen(panel.separator, 1));
+-        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
++        painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 0, 0);
+ 
+         auto font = this->font();
+         font.setPixelSize(8);
+@@ -1775,7 +1775,7 @@
+                 "#qt_calendar_navigationbar { background: transparent; }"
+                 "#qt_calendar_navigationbar QToolButton { background: transparent; border: none; padding: 2px 6px; font-weight: 600; }"
+                 "#qt_calendar_navigationbar QToolButton::menu-indicator { image: none; width: 0; }"
+-                "#qt_calendar_navigationbar QToolButton:hover { background: palette(midlight); border-radius: 4px; }"
++                "#qt_calendar_navigationbar QToolButton:hover { background: palette(midlight); border-radius: 0; }"
+                 "QCalendarWidget QAbstractItemView { selection-background-color: palette(accent); selection-color: palette(highlighted-text); }");
+             if (auto* previous_month = calendar->findChild<QToolButton*>("qt_calendar_prevmonth"))
+                 previous_month->setIcon(calendar_month_chevron_icon(*calendar, ChevronDirection::Left));
+--- a/UI/Qt/TabBar.cpp
++++ b/UI/Qt/TabBar.cpp
+@@ -118,8 +118,8 @@
+ static constexpr int PINNED_TABS_SEPARATOR_HEIGHT = 15;
+ // Rows in the sidebar are 30 px, a point apart.
+ static constexpr int VERTICAL_TAB_HEIGHT = 31;
+-static constexpr qreal VERTICAL_TAB_RADIUS = 6;
+-static constexpr qreal COLLAPSED_VERTICAL_TAB_RADIUS = 7;
++static constexpr qreal VERTICAL_TAB_RADIUS = 0;
++static constexpr qreal COLLAPSED_VERTICAL_TAB_RADIUS = 0;
+ static constexpr int VERTICAL_TABS_COLLAPSED_WIDTH = browser_chrome_layout_policy().collapsed_sidebar_width;
+ static constexpr int VERTICAL_TABS_DEFAULT_EXPANDED_WIDTH = browser_chrome_layout_policy().expanded_sidebar_width;
+ static constexpr int VERTICAL_TABS_MIN_EXPANDED_WIDTH = 190;
+@@ -149,11 +149,11 @@
+ static constexpr int HORIZONTAL_TAB_CARD_SHAPE_BOTTOM_INSET = 1;
+ // The selected tab fills its whole tab, with rounded top corners, and joins the toolbar with an inverted curve at the
+ // foot of each side.
+-static constexpr qreal HORIZONTAL_SELECTED_TAB_RADIUS = 8;
++static constexpr qreal HORIZONTAL_SELECTED_TAB_RADIUS = 0;
+ // The selected tab's top sits this far below the top of the other tabs, 5 px down the strip, while its contents stay
+ // centered with theirs.
+ static constexpr int HORIZONTAL_SELECTED_TAB_TOP_INSET = 4;
+-static constexpr qreal HORIZONTAL_TAB_FOOT_RADIUS = 8;
++static constexpr qreal HORIZONTAL_TAB_FOOT_RADIUS = 0;
+ // A dragged tab is drawn as a card with a shadow. Its image leaves room for the shadow.
+ static constexpr int TAB_DRAG_IMAGE_MARGIN = 48;
+ // A tab starts to be dragged once the mouse has moved this far with the button down.
+@@ -177,7 +177,7 @@
+ // NB: The new tab button takes clicks from around its fill as well.
+ static constexpr int HORIZONTAL_NEW_TAB_BUTTON_HIT_SIZE = 32;
+ static constexpr int HORIZONTAL_NEW_TAB_BUTTON_ICON_SIZE = 14;
+-static constexpr qreal HORIZONTAL_NEW_TAB_BUTTON_RADIUS = 6;
++static constexpr qreal HORIZONTAL_NEW_TAB_BUTTON_RADIUS = 0;
+ // The strip always keeps this much free after the new tab button, before the window controls or the window's edge, so
+ // there is somewhere to grab the window by however many tabs are open.
+ static constexpr int HORIZONTAL_TAB_STRIP_DRAG_SPACE = 44;
+@@ -213,7 +213,7 @@
+ static constexpr QSize TAB_CLOSE_BUTTON_HIT_SIZE { 20, 28 };
+ static constexpr int TAB_AUDIO_BUTTON_SIZE = 20;
+ static constexpr int TAB_BUTTON_ICON_SIZE = 14;
+-static constexpr qreal TAB_BUTTON_RADIUS = 4;
++static constexpr qreal TAB_BUTTON_RADIUS = 0;
+ static constexpr int DROP_PREVIEW_DURATION_MS = 150;
+ static constexpr int TAB_TITLE_FADE_WIDTH = 24;
+ // In the sidebar's rows, the speaker is a larger button with a larger icon, so that it matches the close button's weight.
+@@ -434,10 +434,10 @@
+     if (Theme::is_dark(palette)) {
+         painter.setPen(Qt::NoPen);
+         painter.setBrush(QColor(255, 255, 255, 38));
+-        painter.drawRoundedRect(shape_rect, radius, radius);
++        painter.drawRoundedRect(shape_rect, 0, 0);
+         painter.setPen(QPen(QColor(255, 255, 255, 26), 1));
+         painter.setBrush(Qt::NoBrush);
+-        painter.drawRoundedRect(shape_rect.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
++        painter.drawRoundedRect(shape_rect.adjusted(0.5, 0.5, -0.5, -0.5), 0, 0);
+         return;
+     }
+ 
+@@ -448,12 +448,12 @@
+     // NB: The shadow falls 1 px down and blurs 2 px, drawn as two layers.
+     auto shadow_rect = shape_rect.translated(0, 1);
+     painter.setBrush(QColor(shadow.red(), shadow.green(), shadow.blue(), shadow.alpha() / 2));
+-    painter.drawRoundedRect(shadow_rect.adjusted(-1, -1, 1, 1), radius + 1, radius + 1);
+-    painter.drawRoundedRect(shadow_rect, radius, radius);
++    painter.drawRoundedRect(shadow_rect.adjusted(-1, -1, 1, 1), 0, 0);
++    painter.drawRoundedRect(shadow_rect, 0, 0);
+     painter.setBrush(outline);
+-    painter.drawRoundedRect(shape_rect.adjusted(-1, -1, 1, 1), radius + 1, radius + 1);
++    painter.drawRoundedRect(shape_rect.adjusted(-1, -1, 1, 1), 0, 0);
+     painter.setBrush(Theme::chrome(palette).toolbar);
+-    painter.drawRoundedRect(shape_rect, radius, radius);
++    painter.drawRoundedRect(shape_rect, 0, 0);
+ }
+ 
+ static QRectF collapsed_vertical_tab_shape_rect(QRectF const& rect)
+@@ -519,7 +519,7 @@
+         //     like the tabs above it.
+         auto radius = is_horizontal_new_tab_button ? HORIZONTAL_NEW_TAB_BUTTON_RADIUS : (expanded ? VERTICAL_TAB_RADIUS : COLLAPSED_VERTICAL_TAB_RADIUS);
+         QPainterPath tab_path;
+-        tab_path.addRoundedRect(shape_rect, radius, radius);
++        tab_path.addRoundedRect(shape_rect, 0, 0);
+         // NB: Hovered and pressed, the button looks like the toolbar's buttons, though in the shape of a tab.
+         auto hovered = underMouse() && rect().contains(mapFromGlobal(QCursor::pos()));
+         if (auto colors = ChromeStyle::control_frame_colors(*this); colors.has_value()) {
+@@ -614,13 +614,13 @@
+         outer_rect.adjust(0, 0, -1, -1);
+ 
+         QPainterPath outer_path;
+-        outer_path.addRoundedRect(outer_rect, 7, 7);
++        outer_path.addRoundedRect(outer_rect, 0, 0);
+         painter.fillPath(outer_path, m_background);
+ 
+         if (!m_pixmap.isNull()) {
+             auto image_rect = rect().adjusted(1, 1, -1, -1);
+             QPainterPath image_path;
+-            image_path.addRoundedRect(image_rect, 6, 6);
++            image_path.addRoundedRect(image_rect, 0, 0);
+ 
+             painter.save();
+             painter.setClipPath(image_path);
+@@ -717,7 +717,7 @@
+ QFrame#LadybirdTabPreviewCard {{
+     background: {};
+     border: 1px solid {};
+-    border-radius: 10px;
++    border-radius: 0;
+ }}
+ 
+ QLabel#LadybirdTabPreviewTitle {{
+@@ -1217,7 +1217,7 @@
+         // NB: The closing tab narrows from its end, which is rounded like the top corners of a tab. Its bottom reaches
+         //     past the clip's rounded corners, as the selected tab joins the toolbar there.
+         QPainterPath clip;
+-        clip.addRoundedRect(QRectF(rect).adjusted(0, 0, 0, HORIZONTAL_SELECTED_TAB_RADIUS), HORIZONTAL_SELECTED_TAB_RADIUS, HORIZONTAL_SELECTED_TAB_RADIUS);
++        clip.addRoundedRect(QRectF(rect).adjusted(0, 0, 0, HORIZONTAL_SELECTED_TAB_RADIUS), 0, 0);
+         painter.setClipPath(clip);
+         // The closing tab fades out well before the gap it leaves closes, so none of it is seen cut short.
+         painter.setOpacity(max(0.0, 1.0 - (m_layout_animation_progress / CLOSING_TAB_FADE_PORTION)));
+@@ -1299,7 +1299,7 @@
+             tab_path = horizontal_selected_tab_path(horizontal_body_rect);
+         auto vertical_tab_radius = is_collapsed_vertical ? COLLAPSED_VERTICAL_TAB_RADIUS : VERTICAL_TAB_RADIUS;
+         if (is_vertical)
+-            tab_path.addRoundedRect(shape_rect, vertical_tab_radius, vertical_tab_radius);
++            tab_path.addRoundedRect(shape_rect, 0, 0);
+ 
+         // Horizontal tabs are divided by lines, except around the selected tab and the hovered one, and between pinned
+         // tabs. The last tab has none after it.
+@@ -2234,14 +2234,14 @@
+         QPainter painter(&card);
+         painter.setRenderHint(QPainter::Antialiasing);
+         QPainterPath shape;
+-        shape.addRoundedRect(QRectF(QPointF(), tab_rect.size()), HORIZONTAL_SELECTED_TAB_RADIUS, HORIZONTAL_SELECTED_TAB_RADIUS);
++        shape.addRoundedRect(QRectF(QPointF(), tab_rect.size()), 0, 0);
+         painter.setClipPath(shape);
+         painter.fillPath(shape, Theme::chrome(*this).toolbar);
+         const_cast<TabBar&>(*this).render(&painter, QPoint(), QRegion(tab_rect), QWidget::DrawChildren);
+         painter.setClipping(false);
+         painter.setPen(QPen(dark ? QColor(255, 255, 255, 26) : QColor(0, 0, 0, 36), 1));
+         painter.setBrush(Qt::NoBrush);
+-        painter.drawRoundedRect(QRectF(QPointF(), tab_rect.size()).adjusted(0.5, 0.5, -0.5, -0.5), HORIZONTAL_SELECTED_TAB_RADIUS - 0.5, HORIZONTAL_SELECTED_TAB_RADIUS - 0.5);
++        painter.drawRoundedRect(QRectF(QPointF(), tab_rect.size()).adjusted(0.5, 0.5, -0.5, -0.5), 0, 0);
+     }
+ 
+     // The card casts a tight shadow and a wider, softer one beneath it.
+@@ -5029,7 +5029,7 @@
+             painter.setPen(Qt::NoPen);
+             painter.setBrush(isDown() ? Theme::panel().pressed : Theme::chrome(*this).hover);
+             QRectF square { (width() - TAB_CLOSE_BUTTON_SIZE) / 2.0, (height() - TAB_CLOSE_BUTTON_SIZE) / 2.0, TAB_CLOSE_BUTTON_SIZE, TAB_CLOSE_BUTTON_SIZE };
+-            painter.drawRoundedRect(square, TAB_BUTTON_RADIUS, TAB_BUTTON_RADIUS);
++            painter.drawRoundedRect(square, 0, 0);
+         }
+     } else {
+         ChromeStyle::paint_control_frame(painter, *this);
+--- a/UI/Qt/Theme.cpp
++++ b/UI/Qt/Theme.cpp
+@@ -17,10 +17,8 @@
+ 
+ bool is_dark()
+ {
+-    auto color_scheme = QGuiApplication::styleHints()->colorScheme();
+-    if (color_scheme != Qt::ColorScheme::Unknown)
+-        return color_scheme == Qt::ColorScheme::Dark;
+-    return QGuiApplication::palette().color(QPalette::Window).lightness() < 128;
++    // Entropy_OS is dark only.
++    return true;
+ }
+ 
+ bool has_increased_contrast()
+@@ -62,25 +60,25 @@
+ };
+ 
+ static ChromeColors const dark_chrome {
+-    .strip = rgb(0x141416),
+-    .toolbar = rgb(0x2e2e31),
+-    .sidebar = rgb(0x2e2e31),
+-    .field = rgba(255, 255, 255, 0.08),
+-    .field_focused = rgb(0x3a3a3e),
+-    .text = rgb(0xf2f2f5),
+-    .muted = rgb(0xacacb4),
+-    .tab_title = rgb(0xacacb4),
+-    .icon = rgb(0xdcdce1),
+-    .disabled = rgb(0x5b5b61),
+-    .hover = rgba(255, 255, 255, 0.06),
+-    .row_title = rgb(0xcfcfd6),
+-    .separator = rgb(0x3d3d42),
+-    .divider = rgb(0x0a0a0c),
+-    .warning = rgb(0xf2a33a),
+-    .warning_fill = rgb(0x4f3416),
+-    .warning_ink = rgb(0xffc46e),
+-    .frame = rgba(255, 255, 255, 0.10),
+-    .field_edge = Qt::transparent,
++    .strip = rgb(0x000000),
++    .toolbar = rgb(0x110e0f),
++    .sidebar = rgb(0x110e0f),
++    .field = rgb(0x000000),
++    .field_focused = rgb(0x0b0a0a),
++    .text = rgb(0xd8d0d0),
++    .muted = rgb(0x857b7d),
++    .tab_title = rgb(0xaa9fa1),
++    .icon = rgb(0xd8d0d0),
++    .disabled = rgb(0x4a3436),
++    .hover = rgb(0x1c1819),
++    .row_title = rgb(0xaa9fa1),
++    .separator = rgb(0x3b0a10),
++    .divider = rgb(0x3b0a10),
++    .warning = rgb(0xd9a441),
++    .warning_fill = rgb(0x3b2a0a),
++    .warning_ink = rgb(0xf5c56b),
++    .frame = rgb(0x8a1420),
++    .field_edge = rgb(0x3b0a10),
+     .active_tab_edge = Qt::transparent,
+ };
+ 
+@@ -173,22 +171,22 @@
+ };
+ 
+ static PanelColors const dark_panel {
+-    .surface = rgb(0x333336),
+-    .text = rgb(0xf2f2f5),
+-    .body = rgb(0xdcdce1),
+-    .muted = rgb(0xacacb4),
+-    .shortcut = rgb(0x9a9aa2),
+-    .separator = rgb(0x3d3d42),
+-    .separator_soft = rgb(0x333337),
+-    .control = rgba(255, 255, 255, 0.10),
+-    .pressed = rgba(255, 255, 255, 0.14),
+-    .page = rgb(0x1c1c1e),
+-    .edge = rgba(255, 255, 255, 0.12),
+-    .link = rgb(0x6aa8ff),
+-    .warning = rgb(0xf2a33a),
+-    .badge_background = rgba(150, 110, 255, 0.22),
+-    .badge_text = rgb(0xc9b5ff),
+-    .information = rgba(10, 122, 255, 0.22),
++    .surface = rgb(0x110e0f),
++    .text = rgb(0xd8d0d0),
++    .body = rgb(0xd8d0d0),
++    .muted = rgb(0x857b7d),
++    .shortcut = rgb(0x857b7d),
++    .separator = rgb(0x3b0a10),
++    .separator_soft = rgb(0x1c1819),
++    .control = rgb(0x1c1819),
++    .pressed = rgb(0x3b0a10),
++    .page = rgb(0x0b0a0a),
++    .edge = rgb(0x8a1420),
++    .link = rgb(0xff3d4f),
++    .warning = rgb(0xd9a441),
++    .badge_background = rgb(0x3b0a10),
++    .badge_text = rgb(0xff3d4f),
++    .information = rgba(212, 31, 47, 0.22),
+ };
+ 
+ ChromeColors const& chrome()
+@@ -286,8 +284,7 @@
+ 
+ QColor accent()
+ {
+-    auto const& accent = system_accent_color();
+-    return is_dark() ? accent.dark : accent.light;
++    return rgb(0xd41f2f);
+ }
+ 
+ // On the dark appearance, the focus ring is a lighter tint of the accent, as the accent itself is too deep there.
+@@ -324,18 +321,18 @@
+ 
+ QColor primary()
+ {
+-    return rgb(0x0a66d0);
++    return rgb(0xd41f2f);
+ }
+ 
+ // A selected row is filled with the primary blue, a little softer on the dark appearance.
+ QColor selected_row()
+ {
+-    return is_dark() ? rgb(0x2463b8) : primary();
++    return rgb(0x8a1420);
+ }
+ 
+ QColor brand()
+ {
+-    return is_dark() ? rgb(0x7a4ce6) : rgb(0x6a39db);
+-}
+-
+-}
++    return rgb(0xd41f2f);
++}
++
++}
+--- a/UI/Qt/WebCompatReportReview.cpp
++++ b/UI/Qt/WebCompatReportReview.cpp
+@@ -33,7 +33,7 @@
+ using namespace ReportReview;
+ 
+ static constexpr QSize SCREENSHOT_PREVIEW_SIZE { 150, 184 };
+-static constexpr qreal SCREENSHOT_PREVIEW_RADIUS = 8;
++static constexpr qreal SCREENSHOT_PREVIEW_RADIUS = 0;
+ static constexpr qreal SCREENSHOT_BADGE_SIZE = 44;
+ static constexpr qreal SCREENSHOT_SIZE_MARGIN = 0.9;
+ static constexpr int MAXIMUM_SCREENSHOT_ENCODINGS = 4;
+@@ -75,7 +75,7 @@
+         QRectF bounds = rect();
+ 
+         QPainterPath corners;
+-        corners.addRoundedRect(bounds, SCREENSHOT_PREVIEW_RADIUS, SCREENSHOT_PREVIEW_RADIUS);
++        corners.addRoundedRect(bounds, 0, 0);
+         painter.setClipPath(corners);
+         painter.drawPixmap(0, 0, m_pixmap);
+ 
+@@ -101,7 +101,7 @@
+         auto inset = pen.widthF() / 2;
+         painter.setPen(pen);
+         painter.setBrush(Qt::NoBrush);
+-        painter.drawRoundedRect(bounds.adjusted(inset, inset, -inset, -inset), SCREENSHOT_PREVIEW_RADIUS, SCREENSHOT_PREVIEW_RADIUS);
++        painter.drawRoundedRect(bounds.adjusted(inset, inset, -inset, -inset), 0, 0);
+     }
+ 
+ private:
+--- a/UI/Qt/WindowControlButton.cpp
++++ b/UI/Qt/WindowControlButton.cpp
+@@ -96,7 +96,7 @@
+         glyph.lineTo(8.5, 5);
+         break;
+     case WindowControlButtonType::Maximize:
+-        glyph.addRoundedRect(QRectF(1.5, 1.5, 7, 7), 1.5, 1.5);
++        glyph.addRoundedRect(QRectF(1.5, 1.5, 7, 7), 0, 0);
+         break;
+     case WindowControlButtonType::Close:
+         glyph.moveTo(1.5, 1.5);

@@ -96,7 +96,7 @@ in
       xwayland-satellite # X11 apps under niri
       # Both browsers, whichever is the default (entropy.browser.default).
       # Ladybird is pre-alpha: many sites still break in it.
-      ladybird
+      e.ladybird # the Entropy-styled build (nix/packages/ladybird.nix)
       firefox
       # The default terminal (Super+Return, the step menu, the dock). It
       # draws the marks in Settings; alacritty stays as a lighter choice.

@@ -53,6 +53,15 @@ let
     mkdir -p ~/.config/entropy
     printf '[workspaces]\nwallpapers = ["", "%s"]\n' ${builtinWallpaper} > ~/.config/entropy/shell.toml
   '';
+  # The titlebar turned off, then back on with the Accent bar colours, as
+  # Settings writes them (apps/shell/common/src/config.rs).
+  titlebarOff = pkgs.writeShellScript "titlebar-off" ''
+    mkdir -p ~/.config/entropy
+    printf 'confirm_session=0\ntitlebar=off\n' > ~/.config/entropy/compositor
+  '';
+  titlebarRed = pkgs.writeShellScript "titlebar-red" ''
+    printf 'confirm_session=0\ntitlebar=bar\ntitlebar_focused_bar=#d41f2f\ntitlebar_unfocused_bar=#8a1420\ntitlebar_close=#8a1420\n' > ~/.config/entropy/compositor
+  '';
   typeHiOk = testLib.taps "type-hi-ok" [ "Shift" "h" "i" "Shift" "1" "Space" "o" "k" "Enter" ];
   outerDisplay = pkgs.writeText "outer-sway.conf" ''
     output * bg #202020 solid_color
@@ -436,5 +445,20 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("test $(journalctl -b --no-pager -o cat _UID=1000 | grep -c '^wallpaper ${builtinWallpaper}') -ge 2", timeout=60)
         machine.sleep(5)
         machine.screenshot("wallpaper")
+
+    with subtest("Ladybird opens in the Entropy style, in our frame"):
+        spawn("Ladybird about:blank")
+        machine.wait_until_succeeds(f"grep -qP '^1\\torg.ladybird.Ladybird$' {windows}", timeout=180)
+        machine.sleep(20)
+        machine.screenshot("ladybird")
+
+    with subtest("the titlebar can be turned off and recoloured"):
+        machine.succeed(as_alice("${titlebarOff}"))
+        machine.sleep(5)
+        machine.screenshot("titlebar-off")
+        machine.succeed(as_alice("${titlebarRed}"))
+        machine.sleep(5)
+        machine.screenshot("titlebar-red")
+        machine.succeed("pkill -u alice -f Ladybird || true")
   '';
 }

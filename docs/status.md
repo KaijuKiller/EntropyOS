@@ -57,6 +57,12 @@ how things should look is [style-guide.md](style-guide.md).
       in Settings › Default apps (17 December)
 - [x] Ghostty closes without "are you sure?" and shows the Entropy terminal
       icon (`>_` on a screen) instead of its own (22 December)
+- [x] Ladybird in the Entropy style: its tabs, toolbar, address bar and
+      menus in the palette with square corners, in our frame instead of its
+      own window buttons (`nix/packages/ladybird.nix`, patch made by
+      `nix/patches/ladybird-entropy.py`). Built from source, about 45 min on
+      4 cores; web pages untouched. Stays Entropy red under other themes
+      (22 December)
 - [x] Window titlebar drawn by our Pinnacle config: square maximise and
       close buttons, Dark colours by default; Settings › Appearance turns it
       off (border only) or picks Accent bar, Deep or Black, in the current
