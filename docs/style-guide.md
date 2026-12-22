@@ -219,9 +219,18 @@ tuigreet in Ghostty, under a niri kiosk (`nix/modules/greeter.nix`).
 
 ## OS3. Window frames
 
-Pinnacle draws NeXT-style frames (`config/pinnacle/src/main.rs`):
+Pinnacle draws NeXT-style frames (`config/pinnacle/src/frame.rs`):
 
-- 2 px border and an 18 px titlebar; `accent` when focused, `border` when not.
+- 2 px border and an 18 px titlebar with the title on the left and two
+  square 18 px buttons on the right: maximise (an outline) and close (a
+  cross). No minimise: Pinnacle has none.
+- Default colours ("Dark"): focused bar `surface`, text `text`, edge and
+  close button `accent`, close hover `bright`; unfocused bar `base`, text
+  `muted`, edge `dim`, close button in the bar colour.
+- Settings › Appearance › Window titlebar: Bar or Off (border only), and
+  the colours as Dark, Accent bar, Deep accent bar or Black, each in the
+  current theme. Settings writes them to `~/.config/entropy/compositor`
+  and open windows change within a second.
 - Server-side decorations; square corners; 6 px gaps.
 - Focus follows the mouse.
 

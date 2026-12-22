@@ -27,6 +27,8 @@ pub enum Field {
     WallpaperFit,
     WallpaperMotion,
     MotionRate,
+    Titlebar,
+    TitlebarColours,
     Bright,
     Mark,
     MenuItem(usize),
@@ -433,6 +435,23 @@ pub fn appearance(ctx: &Ctx) -> Vec<Row> {
         "Half uses about half the processor time; Signal goes from 30 to 15.".into(),
     ));
     rows.push(Row::Blank);
+    rows.push(Row::Head("WINDOW TITLEBAR".into(), "←→ change".into()));
+    let a = &ctx.cfg.appearance;
+    rows.push(Row::Choice {
+        label: "Titlebar".into(),
+        value: a.titlebar.label().into(),
+        field: Field::Titlebar,
+    });
+    rows.push(Row::Choice {
+        label: "Colours".into(),
+        value: a.titlebar_colours.label().into(),
+        field: Field::TitlebarColours,
+    });
+    rows.push(Row::Note(
+        "Follow the theme. With the titlebar off: Super+Q closes, Super+M".into(),
+    ));
+    rows.push(Row::Note("maximises, Super+drag moves. Pinnacle session only.".into()));
+    rows.push(Row::Blank);
     rows.push(Row::Head("MARK".into(), "←→ next mark".into()));
     if let Some(g) = ctx.marks {
         mark_tiles(&mut rows, g, &ctx.cfg.appearance.mark);
@@ -451,10 +470,10 @@ pub fn appearance(ctx: &Ctx) -> Vec<Row> {
     ));
     rows.push(Row::Blank);
     rows.push(Row::Note(
-        "The desktop, dock, step menu and Settings change at once. Window".into(),
+        "The desktop, dock, step menu, window frames and Settings change at".into(),
     ));
     rows.push(Row::Note(
-        "borders, GTK and Qt apps and the login screen stay Entropy for now.".into(),
+        "once. GTK and Qt apps and the login screen stay Entropy for now.".into(),
     ));
     rows
 }
@@ -768,6 +787,13 @@ pub fn cycle(cfg: &mut ShellConfig, field: &Field, dir: i32) {
         Field::DockBlock => d.block = step(&[40, 48, 56, 64, 72], d.block, dir),
         Field::DockMargin => d.margin = step(&[0, 2, 4, 6, 8, 12, 16], d.margin, dir),
         Field::WallpaperFit => cfg.desktop.fit = step(&Fit::ALL, cfg.desktop.fit, dir),
+        Field::Titlebar => {
+            cfg.appearance.titlebar = step(&config::Titlebar::ALL, cfg.appearance.titlebar, dir)
+        }
+        Field::TitlebarColours => {
+            cfg.appearance.titlebar_colours =
+                step(&config::TitlebarColours::ALL, cfg.appearance.titlebar_colours, dir)
+        }
         Field::MotionRate => {
             cfg.desktop.motion_rate = step(&config::MotionRate::ALL, cfg.desktop.motion_rate, dir)
         }

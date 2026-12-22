@@ -12,6 +12,10 @@ window-padding-color = background
 window-decoration = server
 gtk-titlebar = false
 
+# Close windows and tabs without "are you sure?" (Entropy's session prompts
+# are off by default too). Set to true in your own config to bring it back.
+confirm-close-surface = false
+
 background = #0b0a0a
 foreground = #d8d0d0
 cursor-color = #d41f2f

@@ -235,6 +235,81 @@ impl Default for DesktopConfig {
     }
 }
 
+/// Window frames under Pinnacle: a titlebar or a border alone.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum Titlebar {
+    #[default]
+    Bar,
+    Off,
+}
+
+impl Titlebar {
+    pub const ALL: [Titlebar; 2] = [Titlebar::Bar, Titlebar::Off];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Titlebar::Bar => "Bar (title, maximise, close)",
+            Titlebar::Off => "Off (border only)",
+        }
+    }
+}
+
+/// The titlebar's colours, as presets in the current theme.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum TitlebarColours {
+    #[default]
+    Dark,
+    Red,
+    Deep,
+    Black,
+}
+
+impl TitlebarColours {
+    pub const ALL: [TitlebarColours; 4] = [
+        TitlebarColours::Dark,
+        TitlebarColours::Red,
+        TitlebarColours::Deep,
+        TitlebarColours::Black,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TitlebarColours::Dark => "Dark, accent edge",
+            TitlebarColours::Red => "Accent bar",
+            TitlebarColours::Deep => "Deep accent bar",
+            TitlebarColours::Black => "Black",
+        }
+    }
+
+    /// `titlebar_*` lines for the compositor file, in palette `p`.
+    pub fn lines(self, p: &crate::palette::Palette) -> String {
+        // focused bar, text, edge; unfocused bar, text, edge; close, close hover, hover
+        let c = match self {
+            TitlebarColours::Dark => [p.surface, p.text, p.accent, p.base, p.muted, p.dim, p.accent, p.bright, p.raised],
+            TitlebarColours::Red => [p.accent, p.text, p.accent, p.mid, p.text2, p.mid, p.mid, p.bright, p.mid],
+            TitlebarColours::Deep => [p.deep, p.text, p.accent, p.base, p.muted, p.dim, p.accent, p.bright, p.mid],
+            TitlebarColours::Black => [p.void, p.text, p.accent, p.void, p.muted, p.raised, p.accent, p.bright, p.raised],
+        };
+        let keys = [
+            "focused_bar",
+            "focused_text",
+            "focused_edge",
+            "unfocused_bar",
+            "unfocused_text",
+            "unfocused_edge",
+            "close",
+            "close_hover",
+            "hover",
+        ];
+        keys.iter()
+            .zip(c)
+            .map(|(k, c)| format!("titlebar_{k}={}\n", c.hex()))
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum MotionRate {
@@ -678,6 +753,9 @@ pub struct Appearance {
     /// The mark on the dock's corner block and the step menu, one of
     /// [`MARKS`]. Boot, login and About always show the official mark.
     pub mark: String,
+    /// Window frames under Pinnacle.
+    pub titlebar: Titlebar,
+    pub titlebar_colours: TitlebarColours,
 }
 
 impl Default for Appearance {
@@ -687,6 +765,8 @@ impl Default for Appearance {
             bright: false,
             apply_to: Vec::new(),
             mark: OFFICIAL_MARK.into(),
+            titlebar: Titlebar::Bar,
+            titlebar_colours: TitlebarColours::Dark,
         }
     }
 }
@@ -812,7 +892,19 @@ impl ShellConfig {
     /// The `compositor` side file the Pinnacle config reads (it has no TOML
     /// parser): `key=value` lines.
     pub fn compositor_file(&self) -> String {
-        format!("confirm_session={}\n", self.menu.confirm_session as u8)
+        let a = &self.appearance;
+        let palette = crate::palette::theme(&a.theme)
+            .unwrap_or(&crate::palette::THEMES[0])
+            .palette(a.bright);
+        format!(
+            "confirm_session={}\ntitlebar={}\n{}",
+            self.menu.confirm_session as u8,
+            match a.titlebar {
+                Titlebar::Bar => "bar",
+                Titlebar::Off => "off",
+            },
+            a.titlebar_colours.lines(&palette)
+        )
     }
 
     pub fn toggle_favorite(&mut self, id: &str) {
@@ -868,6 +960,20 @@ pub fn write_atomic(path: &std::path::Path, text: &str) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compositor_file_has_frame_colours() {
+        let mut cfg = ShellConfig::default();
+        let text = cfg.compositor_file();
+        assert!(text.contains("confirm_session=0\ntitlebar=bar\n"));
+        assert!(text.contains("titlebar_focused_edge=#d41f2f\n"));
+        assert_eq!(text.lines().filter(|l| l.starts_with("titlebar_")).count(), 9);
+        cfg.appearance.titlebar = Titlebar::Off;
+        cfg.appearance.theme = "cobalt".into();
+        let text = cfg.compositor_file();
+        assert!(text.contains("titlebar=off\n"));
+        assert!(!text.contains("#d41f2f"));
+    }
 
     #[test]
     fn empty_file_gives_defaults() {

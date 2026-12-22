@@ -17,14 +17,15 @@ use pinnacle_api::output;
 use pinnacle_api::pinnacle::{self, Backend};
 use pinnacle_api::process::Command;
 use pinnacle_api::signal::{OutputSignal, TagSignal, WindowSignal};
-use pinnacle_api::snowcap::{BindOverlay, ConfigCrashedMessage, FocusBorder, QuitPrompt};
+use pinnacle_api::snowcap::{BindOverlay, ConfigCrashedMessage, QuitPrompt};
 use pinnacle_api::tag;
 use pinnacle_api::util::{Axis, Batch, Direction};
-use pinnacle_api::window::{self, DecorationMode};
+use pinnacle_api::window;
 use snowcap_api::widget::font::{Family, Font};
 
 #[path = "../../../theme/generated/rust/palette.rs"]
 mod palette;
+mod frame;
 
 use palette::{bg, red, ui};
 
@@ -33,7 +34,6 @@ const TERMINAL: &str = "ghostty";
 const STEP_MENU: &str = "entropy-menu";
 const LAUNCHER: &str = "fuzzel";
 const LOCKER: &str = "swaylock";
-const TITLEBAR_HEIGHT: u32 = 18;
 /// Keys for workspaces 1–9, in order.
 const TAG_KEYS: [char; 9] = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -72,7 +72,7 @@ async fn config() {
     media_binds();
     workspaces(mod_key);
     input_devices();
-    decorations();
+    frame::start();
     focus_follows_mouse();
     publish_windows_on_change();
 
@@ -414,7 +414,7 @@ impl Workspaces {
 /// A `key=value` line of `~/.config/entropy/compositor`, which Settings
 /// writes (read when needed, so a change applies at once).
 fn compositor_setting(key: &str) -> Option<String> {
-    let text = std::fs::read_to_string(config_dir().join("entropy/compositor")).ok()?;
+    let text = std::fs::read_to_string(compositor_file()).ok()?;
     text.lines()
         .filter_map(|l| l.split_once('='))
         .find(|(k, _)| k.trim() == key)
@@ -423,6 +423,11 @@ fn compositor_setting(key: &str) -> Option<String> {
 
 fn home() -> std::path::PathBuf {
     std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+}
+
+/// `~/.config/entropy/compositor`, written by Settings.
+fn compositor_file() -> std::path::PathBuf {
+    config_dir().join("entropy/compositor")
 }
 
 /// `$XDG_CONFIG_HOME`, else `~/.config`.
@@ -658,24 +663,6 @@ fn input_devices() {
             device.set_disable_while_typing(true);
         }
     });
-}
-
-/// NeXT-style frames: a thin border plus a titlebar, red when focused.
-fn decorations() {
-    fn decorate(win: &window::WindowHandle) {
-        win.set_decoration_mode(DecorationMode::ServerSide);
-        let mut border = FocusBorder::new_with_titlebar(win);
-        border.thickness = ui::BORDER_WIDTH;
-        border.titlebar_height = TITLEBAR_HEIGHT;
-        border.focused_color = sc(red::PRIMARY);
-        border.unfocused_color = sc(bg::LINE);
-        let _ = border.decorate();
-    }
-
-    for win in window::get_all() {
-        decorate(&win);
-    }
-    window::add_window_rule(|win| decorate(&win));
 }
 
 /// Keeps `$XDG_RUNTIME_DIR/entropy/windows` up to date for the dock: one line
