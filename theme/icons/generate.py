@@ -151,14 +151,8 @@ ICONS = {
     # --- apps ---------------------------------------------------------------
     ('apps', 'utilities-terminal'): (icon(
         SCREEN, stroke('M68 96l36 32l-36 32'), box(122, 150, 62, 14, LIGHT)),
-        ['Alacritty', 'terminal', 'org.gnome.Console', 'org.gnome.Terminal', 'foot', 'kitty']),
-    # Ghostty: the terminal screen with a block ghost inside (two eyes cut
-    # out, a ragged hem).
-    ('apps', 'com.mitchellh.ghostty'): (icon(
-        SCREEN,
-        fill('M98 84h60v24h12v68h-12v-10h-12v10h-12v-10h-12v10h-12v-10h-12v10h-12v-68h12z'),
-        box(110, 108, 12, 16, BASE), box(134, 108, 12, 16, BASE)),
-        ['ghostty']),
+        ['Alacritty', 'terminal', 'org.gnome.Console', 'org.gnome.Terminal', 'foot', 'kitty',
+         'com.mitchellh.ghostty', 'ghostty']),
     ('apps', 'preferences-system'): (icon(
         SCREEN, *[stroke(f'M60 {y}h136', LIGHT, 6) for y in (96, 128, 160)],
         *[box(x, y - 13, 20, 26) for x, y in ((88, 96), (150, 128), (110, 160))]),

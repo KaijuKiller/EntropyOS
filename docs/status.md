@@ -55,8 +55,8 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] Ghostty is the default terminal (Super+Return, step menu, dock), in
       the palette's colours; alacritty, foot, kitty and wezterm can be chosen
       in Settings › Default apps (17 December)
-- [x] Ghostty closes without "are you sure?" and has its own icon in the
-      Entropy set: the screen with a block ghost (22 December)
+- [x] Ghostty closes without "are you sure?" and shows the Entropy terminal
+      icon (`>_` on a screen) instead of its own (22 December)
 - [x] Window titlebar drawn by our Pinnacle config: square maximise and
       close buttons, Dark colours by default; Settings › Appearance turns it
       off (border only) or picks Accent bar, Deep or Black, in the current
