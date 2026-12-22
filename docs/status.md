@@ -43,6 +43,8 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] Live wallpaper frame rate: Full (20 fps) by default, Half (10 fps) in
       Settings › Appearance for half the processor time, and a system default
       (`entropy.desktop.motionRate`) (decided 18 December)
+- [x] Settings lists the built-in wallpapers by name, the live ones first and
+      marked "live" (found missing on the GPD Win Mini, 22 December)
 - [x] Step menu: status lines, favorites, applications, settings, session,
       right-click actions, opens beside the dock or at the pointer
 - [x] Dock: blocks in an L around a corner, under windows by default, the
@@ -91,6 +93,8 @@ how things should look is [style-guide.md](style-guide.md).
 ### Settings (`entropy-settings`)
 - [x] Appearance: theme, Bright switch, apps that follow it, wallpaper, fit, motion, mark
 - [x] Dock, Step menu, Workspaces, Default apps, Keyboard, About
+- [x] Log out, reboot and power off go straight through; "are you sure?" is
+      a switch in Settings › Step menu, off by default (also Super+Shift+Q)
 - [x] Displays (arrangement, mode, scale, rotation, position, keep-or-go-back
       after 15 s, night light), Sound, Network (Wi-Fi, wired, WireGuard)
 - [x] Bluetooth: off and not installed by default; the page says so and

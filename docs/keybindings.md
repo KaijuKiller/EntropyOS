@@ -54,7 +54,7 @@ layout for about a second.
 
 | Keys | Action |
 |---|---|
-| `Super+Shift+Q` | Log out (asks first) |
+| `Super+Shift+Q` | Log out (asks first only if Settings › Step menu says so) |
 | `Super+Ctrl+Shift+Q` | Log out immediately |
 | `Super+Ctrl+R` | Reload the Pinnacle config |
 

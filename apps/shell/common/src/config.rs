@@ -37,6 +37,9 @@ pub struct MenuConfig {
     pub right_click: bool,
     /// Torn-off steps left open, reopened at login.
     pub panels: Vec<MenuPanel>,
+    /// Ask "are you sure?" before logging out, rebooting or powering off
+    /// (from the menu, and Super+Shift+Q). Off by default.
+    pub confirm_session: bool,
 }
 
 /// A step torn off the menu: which one, and where (output coordinates).
@@ -82,6 +85,7 @@ impl Default for MenuConfig {
             status: true,
             right_click: true,
             panels: Vec::new(),
+            confirm_session: false,
         }
     }
 }
@@ -329,6 +333,58 @@ pub fn wallpaper_dirs() -> Vec<PathBuf> {
         dirs.push(PathBuf::from(d).join("wallpapers"));
     }
     dirs
+}
+
+/// The built-in wallpapers' names, by file stem.
+const BUILTIN_WALLPAPERS: &[(&str, &str)] = &[
+    ("ascii-spiral", "Spiral"),
+    ("ascii-vortex", "Vortex"),
+    ("descent", "Descent"),
+    ("signal", "Signal"),
+    ("entropy-field", "Entropy field"),
+    ("glow-grid", "Glow grid"),
+    ("lattice", "Lattice"),
+];
+
+/// Whether a wallpaper moves: an SVG with `data-entropy-motion` on its root
+/// (looked for near the start of the file).
+pub fn wallpaper_is_live(path: &std::path::Path) -> bool {
+    use std::io::Read;
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
+    {
+        return false;
+    }
+    let mut head = Vec::new();
+    let Ok(f) = std::fs::File::open(path) else {
+        return false;
+    };
+    let _ = f.take(4096).read_to_end(&mut head);
+    String::from_utf8_lossy(&head).contains("data-entropy-motion=")
+}
+
+/// How Settings shows a wallpaper: the built-ins by name, others by file
+/// name; " · live" when it moves.
+pub fn wallpaper_display_name(path: &std::path::Path) -> String {
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let in_builtins = path
+        .parent()
+        .is_some_and(|d| d.ends_with("backgrounds/entropy"));
+    let name = BUILTIN_WALLPAPERS
+        .iter()
+        .find(|(s, _)| in_builtins && *s == stem)
+        .map(|(_, n)| n.to_string())
+        .unwrap_or_else(|| {
+            path.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        });
+    if wallpaper_is_live(path) {
+        format!("{name} · live")
+    } else {
+        name
+    }
 }
 
 /// Images in [`wallpaper_dirs`] (and one level of subfolders), without duplicates.
@@ -749,7 +805,14 @@ impl ShellConfig {
             &dir.join("themed-apps"),
             &(self.appearance.apply_to.join("\n") + "\n"),
         )?;
+        write_atomic(&dir.join("compositor"), &self.compositor_file())?;
         Ok(())
+    }
+
+    /// The `compositor` side file the Pinnacle config reads (it has no TOML
+    /// parser): `key=value` lines.
+    pub fn compositor_file(&self) -> String {
+        format!("confirm_session={}\n", self.menu.confirm_session as u8)
     }
 
     pub fn toggle_favorite(&mut self, id: &str) {

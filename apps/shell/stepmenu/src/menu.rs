@@ -353,26 +353,25 @@ impl Catalog {
                 ));
                 rows
             }
-            Sub::Session => vec![
-                Row::Item(Item::new(Icon::None, "Lock", Act::Lock)),
-                Row::Item(Item::new(
-                    Icon::None,
-                    "Log out",
-                    Act::Sub(Sub::Confirm("Log out", Box::new(Act::LogOut))),
-                )),
-                Row::Item(Item::new(Icon::None, "Suspend", Act::Suspend)),
-                Row::Sep,
-                Row::Item(Item::new(
-                    Icon::None,
-                    "Reboot",
-                    Act::Sub(Sub::Confirm("Reboot", Box::new(Act::Reboot))),
-                )),
-                Row::Item(Item::new(
-                    Icon::None,
-                    "Power off",
-                    Act::Sub(Sub::Confirm("Power off", Box::new(Act::PowerOff))),
-                )),
-            ],
+            Sub::Session => {
+                // "Are you sure?" only when asked for (Settings › Step menu).
+                let ask = self.cfg.menu.confirm_session;
+                let act = |what: &'static str, act: Act| {
+                    if ask {
+                        Act::Sub(Sub::Confirm(what, Box::new(act)))
+                    } else {
+                        act
+                    }
+                };
+                vec![
+                    Row::Item(Item::new(Icon::None, "Lock", Act::Lock)),
+                    Row::Item(Item::new(Icon::None, "Log out", act("Log out", Act::LogOut))),
+                    Row::Item(Item::new(Icon::None, "Suspend", Act::Suspend)),
+                    Row::Sep,
+                    Row::Item(Item::new(Icon::None, "Reboot", act("Reboot", Act::Reboot))),
+                    Row::Item(Item::new(Icon::None, "Power off", act("Power off", Act::PowerOff))),
+                ]
+            }
             Sub::Confirm(what, act) => vec![
                 Row::Head(format!("{what}?")),
                 Row::Item(Item::new(Icon::None, "No", Act::Back)),

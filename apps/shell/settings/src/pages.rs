@@ -20,6 +20,7 @@ pub enum Field {
     DockItem(bool, usize),
     MenuStatus,
     MenuRightClick,
+    ConfirmSession,
     KeyboardButton,
     /// The wallpaper image: Enter picks, ←→ steps through the found ones, Del clears.
     Wallpaper,
@@ -297,6 +298,11 @@ pub fn menu(ctx: &Ctx) -> Vec<Row> {
             label: "Right-click on the empty desktop opens the menu".into(),
             on: m.right_click,
             field: Field::MenuRightClick,
+        },
+        Row::Check {
+            label: "Ask before logging out, rebooting or powering off".into(),
+            on: m.confirm_session,
+            field: Field::ConfirmSession,
         },
     ];
     for (i, id) in m.items.iter().enumerate() {
@@ -697,10 +703,7 @@ pub fn wallpaper_label(path: &str) -> String {
     if p.is_empty() {
         return "None (theme colour)".into();
     }
-    std::path::Path::new(p)
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| p.into())
+    config::wallpaper_display_name(std::path::Path::new(&expand_tilde(p)))
 }
 
 /// `path` with the home folder written as `~`.
@@ -734,15 +737,15 @@ pub fn wallpaper_path_ok(path: &str) -> bool {
     })
 }
 
-/// Wallpaper choices for the picker: (path, label), "None" first.
+/// Wallpaper choices for the picker: (path, label), "None" first, then the
+/// live ones, then the rest, each in the order found.
 pub fn wallpaper_candidates() -> Vec<(String, String)> {
     let mut out = vec![(String::new(), "None (theme colour only)".into())];
-    for p in config::find_wallpapers() {
-        let name = p
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        out.push((tilde(&p), name));
+    let (live, still): (Vec<_>, Vec<_>) = config::find_wallpapers()
+        .into_iter()
+        .partition(|p| config::wallpaper_is_live(p));
+    for p in live.into_iter().chain(still) {
+        out.push((tilde(&p), config::wallpaper_display_name(&p)));
     }
     out
 }
@@ -815,6 +818,7 @@ pub fn toggle(cfg: &mut ShellConfig, field: &Field) {
         Field::DockEnabled => cfg.dock.enabled = !cfg.dock.enabled,
         Field::MenuStatus => cfg.menu.status = !cfg.menu.status,
         Field::MenuRightClick => cfg.menu.right_click = !cfg.menu.right_click,
+        Field::ConfirmSession => cfg.menu.confirm_session = !cfg.menu.confirm_session,
         Field::KeyboardButton => cfg.keyboard.button = !cfg.keyboard.button,
         Field::WallpaperMotion => cfg.desktop.motion = !cfg.desktop.motion,
         Field::Bright => cfg.appearance.bright = !cfg.appearance.bright,

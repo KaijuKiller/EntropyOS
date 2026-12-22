@@ -160,6 +160,11 @@ fn session_binds(mod_key: Mod) {
 
     input::keybind(mod_key | Mod::SHIFT, 'q')
         .on_press(|| {
+            // Asks first only when chosen in Settings › Step menu.
+            if !compositor_setting("confirm_session").is_some_and(|v| v == "1") {
+                pinnacle_api::pinnacle::quit();
+                return;
+            }
             let mut prompt = QuitPrompt::new();
             prompt.background_color = sc(bg::SURFACE.with_alpha(0.95));
             prompt.border_color = sc(red::PRIMARY);
@@ -169,7 +174,7 @@ fn session_binds(mod_key: Mod) {
             prompt.show();
         })
         .group("Session")
-        .description("Log out (asks first)");
+        .description("Log out");
 
     input::keybind(mod_key | Mod::CTRL | Mod::SHIFT, 'q')
         .set_as_quit()
@@ -406,18 +411,33 @@ impl Workspaces {
     }
 }
 
+/// A `key=value` line of `~/.config/entropy/compositor`, which Settings
+/// writes (read when needed, so a change applies at once).
+fn compositor_setting(key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(config_dir().join("entropy/compositor")).ok()?;
+    text.lines()
+        .filter_map(|l| l.split_once('='))
+        .find(|(k, _)| k.trim() == key)
+        .map(|(_, v)| v.trim().to_string())
+}
+
 fn home() -> std::path::PathBuf {
     std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+}
+
+/// `$XDG_CONFIG_HOME`, else `~/.config`.
+fn config_dir() -> std::path::PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home().join(".config"))
 }
 
 /// Workspace names and default layouts from Settings
 /// (`~/.config/entropy/workspaces`: `NAME <TAB> LAYOUT` lines, at most nine;
 /// older files have names only), else 1–9.
 fn workspace_settings() -> Vec<(String, String)> {
-    let dir = std::env::var_os("XDG_CONFIG_HOME")
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .unwrap_or_else(|| home().join(".config"));
+    let dir = config_dir();
     let mut list: Vec<(String, String)> = std::fs::read_to_string(dir.join("entropy/workspaces"))
         .unwrap_or_default()
         .lines()
