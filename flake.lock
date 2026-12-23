@@ -1,5 +1,44 @@
 {
   "nodes": {
+    "app_killer": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797420816,
+        "narHash": "sha256-l1LsTcDIKCzSmtsGIH3Ryfh/s0fcPdtCx5UdJz8QRqQ=",
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.7.1.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.7.1.tar.gz"
+      }
+    },
+    "chat_killer": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797410343,
+        "narHash": "sha256-VFGJCtLg1Ea3zMQ0tTiPLF1MHxGl2ZUXWELqKD6ESZs=",
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/chat_killer/archive/refs/tags/v0.7.2.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/chat_killer/archive/refs/tags/v0.7.2.tar.gz"
+      }
+    },
+    "file_killer": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797987617,
+        "narHash": "sha256-oAEmLeZPXtdjtiiRt/H3lhHrU+EhFZcydD3YMXC5roU=",
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/file_killer/archive/refs/tags/v0.3.1.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/file_killer/archive/refs/tags/v0.3.1.tar.gz"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797089183,
@@ -31,10 +70,69 @@
         "url": "https://github.com/pinnacle-comp/pinnacle"
       }
     },
+    "play_killer": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796975226,
+        "narHash": "sha256-I9Apodt79YNtE4mihf2e/11wSe8k1V8Ty3DTbks/1ng=",
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/play_killer/archive/refs/tags/v1.1.0.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/play_killer/archive/refs/tags/v1.1.0.tar.gz"
+      }
+    },
     "root": {
       "inputs": {
+        "app_killer": "app_killer",
+        "chat_killer": "chat_killer",
+        "file_killer": "file_killer",
         "nixpkgs": "nixpkgs",
-        "pinnacle": "pinnacle"
+        "pinnacle": "pinnacle",
+        "play_killer": "play_killer",
+        "text_killer": "text_killer",
+        "top_killer": "top_killer",
+        "video_killer": "video_killer"
+      }
+    },
+    "text_killer": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797573801,
+        "narHash": "sha256-dJ/8Mi9ql5kEDSfJevxsqPWoDuT6R9WqTmhp+k4ol8I=",
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/text_killer/archive/refs/tags/v1.4.2.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/text_killer/archive/refs/tags/v1.4.2.tar.gz"
+      }
+    },
+    "top_killer": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798009286,
+        "narHash": "sha256-GrrS4/zsZI/tnBXdA+N1x3SabcHCcDl80Uv3YVRuXhw=",
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/top_killer/archive/refs/tags/v0.1.3.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/top_killer/archive/refs/tags/v0.1.3.tar.gz"
+      }
+    },
+    "video_killer": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798017135,
+        "narHash": "sha256-YTgtMIM8iS/Wx5E8h9kgvefNaSCif2bQ15DNlb2PfHc=",
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/video_killer/archive/refs/tags/v0.4.0.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/video_killer/archive/refs/tags/v0.4.0.tar.gz"
       }
     }
   },

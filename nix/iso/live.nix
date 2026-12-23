@@ -3,9 +3,18 @@
 # until then `sudo nixos-install` works from the live session.
 {
   lib,
+  pkgs,
+  options,
   modulesPath,
   ...
 }:
+let
+  # NixOS's boot menu recoloured: same layout and logo (boot-theme.py).
+  bootTheme = pkgs.callPackage ../packages/boot-theme.nix {
+    biosSplash = options.isoImage.splashImage.default;
+    efiSplash = options.isoImage.efiSplashImage.default;
+  };
+in
 {
   imports = [ "${modulesPath}/installer/cd-dvd/installation-cd-base.nix" ];
 
@@ -15,6 +24,37 @@
     volumeID = lib.mkForce "ENTROPY_OS";
     # e.g. entropy-os-26.11-x86_64-linux.iso
     edition = lib.mkForce "entropy";
+
+    # UEFI (GRUB) and BIOS (syslinux) boot menus in Entropy colours.
+    grubTheme = "${bootTheme}/grub-theme";
+    efiSplashImage = "${bootTheme}/efi-background.png";
+    splashImage = "${bootTheme}/bios-boot.png";
+    # NixOS's syslinux menu with its colours swapped: light text on the dark
+    # splash, a red selection.
+    syslinuxTheme = ''
+      MENU TITLE NixOS
+      MENU RESOLUTION 800 600
+      MENU CLEAR
+      MENU ROWS 6
+      MENU CMDLINEROW -4
+      MENU TIMEOUTROW -3
+      MENU TABMSGROW  -2
+      MENU HELPMSGROW -1
+      MENU HELPMSGENDROW -1
+      MENU MARGIN 0
+
+      #                                FG:AARRGGBB  BG:AARRGGBB   shadow
+      MENU COLOR BORDER       30;40      #00000000    #00000000   none
+      MENU COLOR SCREEN       37;40      #FFD8D0D0    #00000000   none
+      MENU COLOR TABMSG       31;40      #80AA9FA1    #00000000   none
+      MENU COLOR TIMEOUT      1;37;40    #FFD8D0D0    #00000000   none
+      MENU COLOR TIMEOUT_MSG  37;40      #FFD8D0D0    #00000000   none
+      MENU COLOR CMDMARK      1;31;40    #FFD41F2F    #00000000   none
+      MENU COLOR CMDLINE      37;40      #FFD8D0D0    #00000000   none
+      MENU COLOR TITLE        1;31;40    #00000000    #00000000   none
+      MENU COLOR UNSEL        37;40      #FFAA9FA1    #00000000   none
+      MENU COLOR SEL          7;37;41    #FFFFFFFF    #FF8A1420   std
+    '';
   };
   image.baseName = lib.mkForce "entropy-os-x86_64-linux";
 

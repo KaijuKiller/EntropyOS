@@ -12,6 +12,16 @@
       url = "git+https://github.com/pinnacle-comp/pinnacle?rev=c41cae17df9f2d7acb3f51d6309952ad45687cd1&shallow=1";
       flake = false;
     };
+
+    # The killer apps, each at its latest release tag. `nix flake update`
+    # (Settings > Update now) keeps the tag; bump the tag here for a new release.
+    app_killer = { url = "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.7.1.tar.gz"; flake = false; };
+    chat_killer = { url = "https://github.com/KaijuKiller/chat_killer/archive/refs/tags/v0.7.2.tar.gz"; flake = false; };
+    file_killer = { url = "https://github.com/KaijuKiller/file_killer/archive/refs/tags/v0.3.1.tar.gz"; flake = false; };
+    play_killer = { url = "https://github.com/KaijuKiller/play_killer/archive/refs/tags/v1.1.0.tar.gz"; flake = false; };
+    text_killer = { url = "https://github.com/KaijuKiller/text_killer/archive/refs/tags/v1.4.2.tar.gz"; flake = false; };
+    top_killer = { url = "https://github.com/KaijuKiller/top_killer/archive/refs/tags/v0.1.3.tar.gz"; flake = false; };
+    video_killer = { url = "https://github.com/KaijuKiller/video_killer/archive/refs/tags/v0.4.0.tar.gz"; flake = false; };
   };
 
   outputs =
@@ -19,7 +29,8 @@
       self,
       nixpkgs,
       pinnacle,
-    }:
+      ...
+    }@inputs:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
@@ -55,6 +66,20 @@
           cursor-theme = self'.callPackage ./nix/packages/cursor-theme.nix { };
           icon-theme = self'.callPackage ./nix/packages/icon-theme.nix { };
           ladybird = self'.callPackage ./nix/packages/ladybird.nix { inherit (final) ladybird; };
+          # The killer apps, at the release tags pinned in inputs.
+          killer = self'.callPackage ./nix/packages/killer.nix {
+            srcs = {
+              inherit (inputs)
+                app_killer
+                chat_killer
+                file_killer
+                play_killer
+                text_killer
+                top_killer
+                video_killer
+                ;
+            };
+          };
         });
       };
 

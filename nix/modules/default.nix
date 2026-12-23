@@ -8,6 +8,7 @@
   imports = [
     ./theme.nix
     ./desktop.nix
+    ./apps.nix
     ./greeter.nix
     ./boot.nix
     ./system-settings.nix
