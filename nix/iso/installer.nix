@@ -40,6 +40,8 @@ let
     text = ''
       export PATH="$PATH:/run/current-system/sw/bin"
       die() { echo "ERROR $*"; echo "$*" >&2; exit 1; }
+      # Anything else that fails: say what, for the installer's screen.
+      trap 'echo "ERROR This failed: $BASH_COMMAND"' ERR
       step() { echo "STEP $1 $2"; }
       part() { echo "/dev/disk/by-partlabel/$1"; }
 
@@ -150,12 +152,15 @@ let
           root=/dev/mapper/entropy-root
         fi
         mkfs.ext4 -q -F -L entropy "$root"
+        mkdir -p /mnt
         mount "$root" /mnt
         mkdir -p /mnt/boot
         mount -o fmask=0077,dmask=0077 "$(part entropy-boot)" /mnt/boot
 
         step 4 "Copying Entropy_OS"
-        nixos-install --system "$system" --root /mnt --no-root-passwd --no-channel-copy
+        # A few paths at a time: USB sticks are slow at many small reads.
+        nixos-install --system "$system" --root /mnt --no-root-passwd --no-channel-copy \
+          --option max-substitution-jobs 4
 
         step 5 "Setting up $user"
         mkdir -p /mnt/etc/nixos

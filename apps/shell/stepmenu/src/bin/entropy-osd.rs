@@ -46,7 +46,14 @@ use wayland_client::{
     protocol::{wl_output, wl_shm, wl_surface},
 };
 
-const SHOW: Duration = Duration::from_secs(2);
+/// How long it shows; ENTROPY_OSD_SHOW_MS changes it (the VM test, whose
+/// screenshots can't be that quick).
+fn show_for() -> Duration {
+    std::env::var("ENTROPY_OSD_SHOW_MS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .map_or(Duration::from_secs(2), Duration::from_millis)
+}
 /// One pixel of the pixel font, in screen pixels.
 const U: i32 = 4;
 /// The dark edge round every lit pixel.
@@ -345,7 +352,7 @@ fn show(level: Level) -> anyhow::Result<()> {
         .map_err(|e| anyhow::anyhow!("wayland source: {e}"))?;
     event_loop
         .handle()
-        .insert_source(Timer::from_duration(SHOW), |_, _, app| {
+        .insert_source(Timer::from_duration(show_for()), |_, _, app| {
             app.exit = true;
             TimeoutAction::Drop
         })

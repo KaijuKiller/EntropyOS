@@ -73,9 +73,16 @@ pkgs.testers.runNixOSTest {
       # No ISO here, so nothing to put on one.
       isoImage.storeContents = lib.mkForce [ ];
       virtualisation.useEFIBoot = true;
-      # Its own root on a small second disk, so /dev/vda is the target.
+      # The store on a disk image, as on the USB stick. (Shared from the host
+      # over virtiofs, copying the system runs out of file handles: virtiofsd
+      # holds one per file, and the build's limit is 20,000.)
+      virtualisation.useNixStoreImage = true;
+      virtualisation.mountHostNixStore = false;
+      # Registered in the Nix database, so nixos-install can copy from it.
+      virtualisation.writableStore = true;
+      # Its own root on a small third disk, so /dev/vda is the target.
       virtualisation.emptyDiskImages = [ 1024 ];
-      virtualisation.rootDevice = "/dev/vdb";
+      virtualisation.rootDevice = "/dev/vdc"; # vdb: the store image
       virtualisation.fileSystems."/".autoFormat = true;
       virtualisation.additionalPaths = [
         (installed false)

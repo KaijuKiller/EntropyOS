@@ -34,7 +34,8 @@ rustPlatform.buildRustPackage {
   cargoRoot = "apps/shell";
   buildAndTestSubdir = "apps/shell";
 
-  cargoHash = "sha256-7g9R+cEZ2sFnkfDcsguTbVHwnA0oHBosRsHwJRRpJjM=";
+  # Each crate fetched on its own, so Cargo.lock changes need no new hash.
+  cargoLock.lockFile = ../../apps/shell/Cargo.lock;
 
   env.ENTROPY_SHELL_FONT = "${terminus_font_ttf}/share/fonts/truetype/TerminusTTF.ttf";
 

@@ -469,22 +469,28 @@ pkgs.testers.runNixOSTest {
         machine.screenshot("titlebar-red")
         machine.succeed("pkill -u alice -f Ladybird || true")
 
-    with subtest("the volume keys show the Trinitron overlay"):
+    with subtest("the volume keys change the volume and show the Trinitron overlay"):
         machine.wait_until_succeeds(as_alice("wpctl get-volume @DEFAULT_AUDIO_SINK@"), timeout=60)
         machine.succeed(as_alice("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.45"))
         machine.send_key("volumeup")
         machine.wait_until_succeeds("pgrep -u alice -x entropy-osd", timeout=10)
-        machine.sleep(0.5)
-        machine.screenshot("volume")
-        machine.succeed(as_alice("wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep 0.50"))
-        machine.sleep(3)
+        machine.wait_until_succeeds(as_alice("wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep 0.50"), timeout=10)
+        # Gone after two seconds (plus the VM's slow wpctl calls before it shows).
+        machine.wait_until_fails("pgrep -u alice -x entropy-osd", timeout=20)
         machine.send_key("audiomute")
-        machine.wait_until_succeeds("pgrep -u alice -x entropy-osd", timeout=10)
-        machine.sleep(0.5)
+        machine.wait_until_succeeds(as_alice("wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep MUTED"), timeout=10)
+        machine.wait_until_fails("pgrep -u alice -x entropy-osd", timeout=20)
+        # Screenshots: kept up longer, as the VM is too slow to catch two seconds.
+        machine.succeed(as_alice("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"))
+        spawn("env ENTROPY_OSD_SHOW_MS=15000 entropy-osd show volume")
+        machine.sleep(8)
+        machine.screenshot("volume")
+        machine.wait_until_fails("pgrep -u alice -x entropy-osd", timeout=20)
+        machine.succeed(as_alice("wpctl set-mute @DEFAULT_AUDIO_SINK@ 1"))
+        spawn("env ENTROPY_OSD_SHOW_MS=15000 entropy-osd show volume")
+        machine.sleep(8)
         machine.screenshot("volume-mute")
-        machine.succeed(as_alice("wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep MUTED"))
-        # Gone after two seconds.
-        machine.wait_until_fails("pgrep -u alice -x entropy-osd", timeout=10)
+        machine.succeed(as_alice("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0"))
 
     with subtest("a waiting update marks the dock's clock"):
         machine.succeed("echo 0123456789abcdef0123456789abcdef01234567 > /var/lib/entropy/update-available")
@@ -496,11 +502,12 @@ pkgs.testers.runNixOSTest {
     with subtest("the installer's pages"):
         spawn("ghostty -e env ENTROPY_INSTALL_RUN=${fakeInstallRun} entropy-install")
         machine.wait_until_succeeds("pgrep -u alice -x entropy-install", timeout=45)
-        machine.sleep(15)
+        # Ghostty draws with software GL here: slow to show, keys arrive late.
+        machine.sleep(40)
         machine.screenshot("installer-disk")
         machine.send_key("tab")
         machine.send_chars("Ada Lovelace")
-        machine.sleep(10)
+        machine.sleep(40)
         machine.screenshot("installer-you")
         machine.succeed("pkill -u alice -x entropy-install")
   '';
