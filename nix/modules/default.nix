@@ -9,6 +9,8 @@
     ./theme.nix
     ./desktop.nix
     ./apps.nix
+    ./disk.nix
+    ./updates.nix
     ./greeter.nix
     ./boot.nix
     ./system-settings.nix

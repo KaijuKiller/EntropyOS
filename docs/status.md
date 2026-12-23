@@ -5,7 +5,7 @@ waiting on a decision. Tick items as they land and move them up. The longer
 list of apps to write or borrow is [software-checklist.md](software-checklist.md);
 how things should look is [style-guide.md](style-guide.md).
 
-*Last updated: 18 December 2026, on the `nixos-port` branch.*
+*Last updated: 23 December 2026, on the `nixos-port` branch.*
 
 ## Done
 
@@ -116,9 +116,30 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] Backups & updates: update now, system versions, remove old versions
 - [x] `/etc/nixos/entropy.json` for whole-computer choices, read by the
       installed flake (`templates/system`); `entropy-system` helper via pkexec
-- [ ] Left for later: backups with btrbk (needs the installer's btrfs layout),
-      daily update check and channel (needs the release pipeline), user
+- [x] Daily update check (`entropy-update-check`): compares the commit the
+      system was built from with the repo's branch; a red mark on the dock's
+      clock and a line in Backups & updates when one is waiting;
+      `entropy-update` in a terminal. Needs the repo to be public
+- [ ] Left for later: backups (the installer uses ext4 for now), user
       pictures, guest session
+
+### Apps, installer, boot menu (23 December)
+- [x] The killer apps are installed and are the default apps: text_killer
+      (text, code, documents), video_killer (audio, video), file_killer
+      (folders), plus app_killer, chat_killer, chat_killer-agent, play_killer
+      and top_killer. Built from source at their release tags
+      (`flake.nix` inputs); chat_killer on llama.cpp's Vulkan backend;
+      play_killer's controller rules and uinput
+- [x] Installer (`entropy-install`): first in the live USB's dock and
+      Favorites. Disk (erase, or next to Windows in free space; optional
+      encryption), account, time zone, browser. Offline and quick: the
+      installed systems are on the USB ready-made (`nix/modules/disk.nix`
+      finds partitions by name, so one system fits every computer), and
+      /etc/nixos gets the flake that builds the same system for updates.
+      UEFI only. VM test: erase, alongside, encrypted (`tests/installer.nix`)
+- [x] USB boot menu (GRUB and syslinux) in Entropy colours, same layout and
+      NixOS logo (`nix/packages/boot-theme.py`)
+- [x] Volume and brightness overlay in the Trinitron style (`entropy-osd`)
 
 ## In progress
 
@@ -134,13 +155,12 @@ how things should look is [style-guide.md](style-guide.md).
 
 ## Later
 
-- [ ] **Installer:** Calamares with systemd-boot, btrfs, edition choice, offline
-      install; its browser page (Ladybird or Firefox); installer slideshow
+- [ ] Installer, later: keyboard layout and language pages; resizing
+      Windows from the installer (for now it uses free space made in
+      Windows' Disk Management); btrfs with snapshots; maybe Calamares
 - [ ] **Distribution:** release pipeline and binary cache
 - [ ] **VR:** test the DRM-lease patch on a headset; output chooser
-- [ ] **Bundled apps:** flakes for the Entropy apps (chat_killer, text_killer,
-      app_killer, play_killer, video_killer and the rest), added to their
-      editions; bring each up to the style guide
+- [ ] Bring each killer app up to the style guide
 - [ ] Apps from the [software checklist](software-checklist.md): updates and
       rollback, backups, archive tool, password manager, and more
 

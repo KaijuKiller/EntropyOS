@@ -108,6 +108,8 @@ let
           need_flake
           nix --extra-experimental-features 'nix-command flakes' flake update --flake "$flake"
           rebuild
+          # The new system knows its own commit now.
+          rm -f /var/lib/entropy/update-available
           echo "Done."
           ;;
         useradd)

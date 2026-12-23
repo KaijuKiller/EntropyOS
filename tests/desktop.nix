@@ -68,6 +68,10 @@ let
     default_border none
     exec /run/current-system/sw/bin/entropy-session
   '';
+  # Stands in for the installer's root helper: two disks, no installing.
+  fakeInstallRun = pkgs.writeShellScript "fake-install-run" ''
+    echo '[{"path":"/dev/nvme0n1","size":512110190592,"model":"Samsung 980","tran":"nvme","removable":false,"boot_medium":false,"gpt":true,"parts":4,"os":"Windows","free":128849018880},{"path":"/dev/sda","size":30752000000,"model":"SanDisk Ultra","tran":"usb","removable":true,"boot_medium":true,"gpt":false,"parts":2,"os":"other","free":0}]'
+  '';
 in
 
 pkgs.testers.runNixOSTest {
@@ -147,6 +151,10 @@ pkgs.testers.runNixOSTest {
         qemu.options = [
           "-vga none"
           "-device virtio-gpu-pci"
+          # A sound card, so the volume keys have something to change.
+          "-audiodev none,id=snd0"
+          "-device intel-hda"
+          "-device hda-output,audiodev=snd0"
         ];
       };
     };
@@ -460,5 +468,40 @@ pkgs.testers.runNixOSTest {
         machine.sleep(5)
         machine.screenshot("titlebar-red")
         machine.succeed("pkill -u alice -f Ladybird || true")
+
+    with subtest("the volume keys show the Trinitron overlay"):
+        machine.wait_until_succeeds(as_alice("wpctl get-volume @DEFAULT_AUDIO_SINK@"), timeout=60)
+        machine.succeed(as_alice("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.45"))
+        machine.send_key("volumeup")
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-osd", timeout=10)
+        machine.sleep(0.5)
+        machine.screenshot("volume")
+        machine.succeed(as_alice("wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep 0.50"))
+        machine.sleep(3)
+        machine.send_key("audiomute")
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-osd", timeout=10)
+        machine.sleep(0.5)
+        machine.screenshot("volume-mute")
+        machine.succeed(as_alice("wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep MUTED"))
+        # Gone after two seconds.
+        machine.wait_until_fails("pgrep -u alice -x entropy-osd", timeout=10)
+
+    with subtest("a waiting update marks the dock's clock"):
+        machine.succeed("echo 0123456789abcdef0123456789abcdef01234567 > /var/lib/entropy/update-available")
+        # The clock redraws each minute.
+        machine.sleep(65)
+        machine.screenshot("dock-update")
+        machine.succeed("rm /var/lib/entropy/update-available")
+
+    with subtest("the installer's pages"):
+        spawn("ghostty -e env ENTROPY_INSTALL_RUN=${fakeInstallRun} entropy-install")
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-install", timeout=45)
+        machine.sleep(15)
+        machine.screenshot("installer-disk")
+        machine.send_key("tab")
+        machine.send_chars("Ada Lovelace")
+        machine.sleep(10)
+        machine.screenshot("installer-you")
+        machine.succeed("pkill -u alice -x entropy-install")
   '';
 }

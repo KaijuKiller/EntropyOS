@@ -466,6 +466,7 @@ dependencies = [
  "crossterm",
  "entropy-shell",
  "ratatui",
+ "rustix",
  "serde",
  "serde_json",
  "toml",

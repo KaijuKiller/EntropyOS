@@ -59,4 +59,7 @@ layout for about a second.
 | `Super+Ctrl+R` | Reload the Pinnacle config |
 
 Media, volume and brightness keys work in both sessions, including on the
-lock screen.
+lock screen. Volume, mute, microphone mute and brightness show a moment's
+overlay at the bottom of the screen in the style of an old Trinitron TV
+(`entropy-osd`): the title and the sound device above a row of bars and the
+level. `entropy-osd show volume` shows it without changing anything.

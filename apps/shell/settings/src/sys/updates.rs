@@ -100,9 +100,15 @@ pub fn rows(st: &Option<State>) -> Vec<Row> {
             note: "fetches the newest Entropy_OS and rebuilds".into(),
             field: Field::Sys("update".into()),
         });
-        rows.push(Row::Note(
-            "Automatic checks come once Entropy_OS has a release server.".into(),
-        ));
+        match entropy_shell::status::update_waiting() {
+            Some(rev) => rows.push(Row::Info(
+                "Waiting".into(),
+                format!("a newer Entropy_OS ({})", &rev[..rev.len().min(7)]),
+            )),
+            None => rows.push(Row::Note(
+                "Checked daily; a red mark on the dock's clock means an update is waiting.".into(),
+            )),
+        }
     } else {
         rows.push(Row::Note(
             "Updates need an installed system (/etc/nixos with the Entropy_OS".into(),

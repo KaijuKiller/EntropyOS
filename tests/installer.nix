@@ -1,0 +1,182 @@
+# The installer, for real: entropy-install-run partitions a blank disk,
+# copies the ready-made system and makes the first user; then a second VM
+# boots that disk with UEFI (systemd-boot) and the user must exist with the
+# right password, time zone and /etc/nixos.
+#
+#   nix build .#checks.x86_64-linux.installer -L
+#
+# Three installs on the same disk, as people would do them:
+#   1. erase the whole disk
+#   2. next to another system: a GPT disk with a partition already on it
+#      and free space after it, which must survive
+#   3. erase and encrypt; the disk password is typed at boot
+#
+# The installed systems here are the real ones plus NixOS's test
+# instrumentation (the shell the test drives them through); the installer
+# itself is unchanged.
+{
+  pkgs,
+  entropyModule,
+  installerModule,
+  installed,
+}:
+let
+  plan =
+    {
+      mode,
+      encrypt ? false,
+    }:
+    pkgs.writeText "plan-${mode}${if encrypt then "-encrypted" else ""}.json" (
+      builtins.toJSON {
+        disk = "/dev/vda";
+        inherit mode encrypt;
+        passphrase = if encrypt then "disk pass" else "";
+        fullname = "Ada O'Lovelace";
+        user = "ada";
+        password = "ada's pass";
+        timezone = "Europe/Berlin";
+        browser = "firefox";
+      }
+    );
+  # Exit 0 if USER's password is PASS (libc crypt, so yescrypt works).
+  checkPassword = pkgs.writeScript "check-password" ''
+    #!${pkgs.perl}/bin/perl
+    my ($user, $pass) = @ARGV;
+    my $h = (getpwnam($user))[1];
+    exit(crypt($pass, $h) eq $h ? 0 : 1);
+  '';
+  common = {
+    # Both VMs use the same disk: the installer writes it, the target boots it.
+    virtualisation.diskImage = "./target.qcow2";
+    virtualisation.diskSize = 24 * 1024;
+    virtualisation.memorySize = 3072;
+    virtualisation.cores = 4;
+  };
+in
+pkgs.testers.runNixOSTest {
+  name = "entropy-installer";
+
+  nodes.installer =
+    { lib, ... }:
+    {
+      imports = [
+        common
+        entropyModule
+        installerModule
+      ];
+      # Only the installer's tools, not the desktop.
+      entropy.enable = false;
+      entropy.installer.systems = {
+        plain = installed false;
+        encrypted = installed true;
+      };
+      # No ISO here, so nothing to put on one.
+      isoImage.storeContents = lib.mkForce [ ];
+      virtualisation.useEFIBoot = true;
+      # Its own root on a small second disk, so /dev/vda is the target.
+      virtualisation.emptyDiskImages = [ 1024 ];
+      virtualisation.rootDevice = "/dev/vdb";
+      virtualisation.fileSystems."/".autoFormat = true;
+      virtualisation.additionalPaths = [
+        (installed false)
+        (installed true)
+      ];
+    };
+
+  nodes.target = {
+    imports = [ common ];
+    virtualisation.useBootLoader = true;
+    virtualisation.useEFIBoot = true;
+    virtualisation.useDefaultFilesystems = false;
+    virtualisation.efi.keepVariables = false;
+    virtualisation.fileSystems."/" = {
+      device = "/dev/disk/by-label/not-used";
+      fsType = "ext4";
+    };
+  };
+
+  # isoImage.storeContents exists only with the ISO module.
+  defaults =
+    { lib, ... }:
+    {
+      options.isoImage.storeContents = lib.mkOption {
+        type = lib.types.listOf lib.types.package;
+        default = [ ];
+      };
+    };
+
+  testScript = ''
+    import time
+
+    def install(plan):
+        installer.start()
+        installer.wait_for_unit("multi-user.target")
+        out = installer.succeed(f"entropy-install-run install < {plan} 2>&1")
+        print(out)
+        assert "DONE" in out, out
+        installer.shutdown()
+
+    def check_target(encrypted=False):
+        target.start()
+        if encrypted:
+            # The splash asks for the disk password on the screen; type it
+            # until the system is up.
+            for attempt in range(8):
+                time.sleep(15)
+                target.send_chars("disk pass\n")
+                try:
+                    target.wait_for_unit("multi-user.target", timeout=45)
+                    break
+                except Exception:
+                    print(f"not up yet (attempt {attempt + 1})")
+        target.wait_for_unit("multi-user.target")
+        target.succeed("id ada")
+        target.succeed("id -nG ada | grep -w wheel")
+        # The name and password, apostrophes and all, survived.
+        target.succeed("getent passwd ada | grep \"Ada O'Lovelace\"")
+        target.succeed("""${checkPassword} ada "ada's pass" """)
+        target.fail("""${checkPassword} ada "wrong" """)
+        target.succeed("readlink /etc/localtime | grep Europe/Berlin")
+        target.succeed("grep -q 'entropy.disk' /etc/nixos/hardware-configuration.nix")
+        target.succeed("grep -q 'encrypted = " + ("true" if encrypted else "false") + "' /etc/nixos/hardware-configuration.nix")
+        target.succeed("grep -q github:KaijuKiller/EntropyOS /etc/nixos/flake.nix")
+        target.succeed("grep -q firefox.desktop /home/ada/.config/mimeapps.list")
+        target.succeed("test \"$(stat -c %U /home/ada/.config)\" = ada")
+        target.succeed("bootctl status | grep -i systemd-boot")
+        if encrypted:
+            target.succeed("findmnt -no SOURCE / | grep mapper/entropy-root")
+        else:
+            target.succeed("test \"$(findmnt -no SOURCE /)\" = \"$(readlink -f /dev/disk/by-partlabel/entropy-root)\"")
+        target.shutdown()
+
+    with subtest("erase the whole disk"):
+        install("${plan { mode = "erase"; }}")
+        check_target()
+
+    with subtest("next to another system, which survives"):
+        installer.start()
+        installer.wait_for_unit("multi-user.target")
+        # A GPT disk with one 'other system' partition and free space after it.
+        installer.succeed(
+            "${pkgs.gptfdisk}/bin/sgdisk --zap-all /dev/vda",
+            "${pkgs.gptfdisk}/bin/sgdisk -n1:0:+2G -t1:0700 -c1:windows /dev/vda",
+            "udevadm settle",
+            "mkfs.ext4 -q -L keepme /dev/vda1",
+            "mount /dev/vda1 /mnt && echo precious > /mnt/file && umount /mnt",
+        )
+        probe = installer.succeed("entropy-install-run probe")
+        print(probe)
+        assert '"gpt":true' in probe.replace(" ", ""), probe
+        installer.shutdown()
+        install("${plan { mode = "free"; }}")
+        installer.start()
+        installer.wait_for_unit("multi-user.target")
+        installer.succeed("mount /dev/disk/by-label/keepme /mnt && grep precious /mnt/file && umount /mnt")
+        installer.shutdown()
+        check_target()
+
+    with subtest("erase and encrypt"):
+        install("${plan { mode = "erase"; encrypt = true; }}")
+        check_target(encrypted=True)
+  '';
+}

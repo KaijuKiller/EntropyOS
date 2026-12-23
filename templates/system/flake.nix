@@ -1,5 +1,5 @@
-# An installed Entropy_OS system. Lives in /etc/nixos with this machine's
-# hardware-configuration.nix; the installer writes it.
+# An installed Entropy_OS system. The installer puts it in /etc/nixos with
+# hardware-configuration.nix (the disk layout) and configuration.nix.
 #
 #   sudo nixos-rebuild switch --flake /etc/nixos
 #

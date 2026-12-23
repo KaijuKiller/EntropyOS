@@ -88,3 +88,12 @@ pub fn volume() -> Option<String> {
         if muted { " muted" } else { "" }
     ))
 }
+
+/// The Entropy_OS commit an update would bring, when the daily check found
+/// one (nix/modules/updates.nix).
+pub fn update_waiting() -> Option<String> {
+    std::fs::read_to_string("/var/lib/entropy/update-available")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}

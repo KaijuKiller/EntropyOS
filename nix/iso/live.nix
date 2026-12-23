@@ -1,6 +1,6 @@
 # The Entropy_OS live ISO: boots straight into the Entropy desktop as the
-# "nixos" live user (no password). The graphical installer arrives in Phase 4;
-# until then `sudo nixos-install` works from the live session.
+# "nixos" live user (no password). The installer (installer.nix) is first in
+# the dock and in Favorites.
 {
   lib,
   pkgs,

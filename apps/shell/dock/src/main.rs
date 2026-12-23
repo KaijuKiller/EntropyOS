@@ -770,6 +770,11 @@ impl App {
                     .collect::<Vec<_>>()
                     .join(" ");
                 label(self, cv, &day, p.muted);
+                // An update is waiting: a small red square in the corner.
+                if entropy_shell::status::update_waiting().is_some() {
+                    let m = 6 * s;
+                    cv.fill(x + size - m - 3 * s, y + 3 * s, m, m, p.bright);
+                }
             }
             Kind::Workspaces => {
                 let ws: Vec<(bool, bool)> = self

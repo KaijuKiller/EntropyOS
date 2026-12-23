@@ -261,18 +261,20 @@ fn window_binds(mod_key: Mod) {
     }
 }
 
+/// Volume and brightness keys go through entropy-osd, which makes the
+/// change and shows the Trinitron-style overlay.
 fn media_binds() {
     let binds: [(Keysym, &'static str, &str); 10] = [
-        (Keysym::XF86_AudioRaiseVolume, "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+", "Volume up"),
-        (Keysym::XF86_AudioLowerVolume, "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-", "Volume down"),
-        (Keysym::XF86_AudioMute, "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", "Mute"),
-        (Keysym::XF86_AudioMicMute, "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", "Mute microphone"),
+        (Keysym::XF86_AudioRaiseVolume, "entropy-osd volume up", "Volume up"),
+        (Keysym::XF86_AudioLowerVolume, "entropy-osd volume down", "Volume down"),
+        (Keysym::XF86_AudioMute, "entropy-osd volume mute", "Mute"),
+        (Keysym::XF86_AudioMicMute, "entropy-osd mic mute", "Mute microphone"),
         (Keysym::XF86_AudioPlay, "playerctl play-pause", "Play / pause"),
         (Keysym::XF86_AudioStop, "playerctl stop", "Stop"),
         (Keysym::XF86_AudioNext, "playerctl next", "Next track"),
         (Keysym::XF86_AudioPrev, "playerctl previous", "Previous track"),
-        (Keysym::XF86_MonBrightnessUp, "brightnessctl --class=backlight set +10%", "Brightness up"),
-        (Keysym::XF86_MonBrightnessDown, "brightnessctl --class=backlight set 10%-", "Brightness down"),
+        (Keysym::XF86_MonBrightnessUp, "entropy-osd brightness up", "Brightness up"),
+        (Keysym::XF86_MonBrightnessDown, "entropy-osd brightness down", "Brightness down"),
     ];
     for (key, script, desc) in binds {
         input::keybind(Mod::empty(), key)

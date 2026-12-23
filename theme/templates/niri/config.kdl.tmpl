@@ -149,14 +149,14 @@ binds {
     Mod+Shift+9 { move-column-to-workspace 9; }
 
     // Media (work on the lock screen too)
-    XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1.0" "@DEFAULT_AUDIO_SINK@" "5%+"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
-    XF86AudioMute        allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
-    XF86AudioMicMute     allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "entropy-osd" "volume" "up"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "entropy-osd" "volume" "down"; }
+    XF86AudioMute        allow-when-locked=true { spawn "entropy-osd" "volume" "mute"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn "entropy-osd" "mic" "mute"; }
     XF86AudioPlay        allow-when-locked=true { spawn "playerctl" "play-pause"; }
     XF86AudioStop        allow-when-locked=true { spawn "playerctl" "stop"; }
     XF86AudioNext        allow-when-locked=true { spawn "playerctl" "next"; }
     XF86AudioPrev        allow-when-locked=true { spawn "playerctl" "previous"; }
-    XF86MonBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "+10%"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "10%-"; }
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "entropy-osd" "brightness" "up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "entropy-osd" "brightness" "down"; }
 }

@@ -11,6 +11,7 @@
   python3,
   cmake,
   shaderc,
+  spirv-headers,
   vulkan-headers,
   vulkan-loader,
   sdl3,
@@ -70,8 +71,13 @@ let
         vulkan-headers
         vulkan-loader
       ];
-      # cargo drives llama.cpp's CMake build itself.
+      # cargo drives llama.cpp's CMake build itself. Its build script empties
+      # CMAKE_PREFIX_PATH, but CMake also looks next to each PATH entry, which
+      # is how it finds SPIRV-Headers.
       dontUseCmakeConfigure = true;
+      preBuild = ''
+        export PATH="$PATH:${spirv-headers}/bin"
+      '';
       postInstall = ''
         ${lib.optionalString agent "mv $out/bin/chat_killer $out/bin/chat_killer-agent"}
         rm -f $out/bin/chat_killer_launcher

@@ -34,19 +34,63 @@
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
+      # Each edition: its modules, and the same as Nix text for an installed
+      # system's configuration.nix.
+      editions = {
+        default = {
+          modules = [ ];
+          configuration = "";
+        };
+        gaming = {
+          modules = [ { entropy.profiles.gaming.enable = true; } ];
+          configuration = "entropy.profiles.gaming.enable = true;";
+        };
+      };
       pkgs = import nixpkgs {
         inherit system;
         overlays = [ self.overlays.default ];
       };
 
-      # One NixOS system per edition, each with the live-ISO settings on top.
+      # The system the installer puts on a computer: the same as an installed
+      # /etc/nixos (templates/system) builds, so the live USB carries it
+      # ready-made and installs it offline without building anything.
+      installedSystem =
+        modules: encrypted:
+        lib.nixosSystem {
+          modules = [
+            self.nixosModules.default
+            ./templates/system/configuration.nix
+            {
+              nixpkgs.hostPlatform = system;
+              networking.hostName = "entropy";
+              entropy.enable = true;
+              entropy.system.settings = { };
+              entropy.disk = {
+                enable = true;
+                inherit encrypted;
+              };
+            }
+          ]
+          ++ modules;
+        };
+
+      # One NixOS system per edition, each with the live-ISO settings on top
+      # and that edition's installed systems for the installer.
       liveSystem =
-        modules:
+        { modules, configuration }:
         lib.nixosSystem {
           modules = [
             self.nixosModules.default
             ./nix/iso/live.nix
-            { nixpkgs.hostPlatform = system; }
+            ./nix/iso/installer.nix
+            {
+              nixpkgs.hostPlatform = system;
+              entropy.installer.configuration = configuration;
+              entropy.installer.systems = {
+                plain = (installedSystem modules false).config.system.build.toplevel;
+                encrypted = (installedSystem modules true).config.system.build.toplevel;
+              };
+            }
           ]
           ++ modules;
         };
@@ -88,6 +132,8 @@
       nixosModules.default = {
         imports = [ ./nix/modules ];
         nixpkgs.overlays = [ self.overlays.default ];
+        # Which commit this is, so the system knows when there's a newer one.
+        entropy.updates.revision = self.rev or "unknown";
       };
 
       # An installed system's /etc/nixos:  nix flake init -t <this flake>#system
@@ -98,8 +144,10 @@
       templates.default = self.templates.system;
 
       nixosConfigurations = {
-        live = liveSystem [ ];
-        live-gaming = liveSystem [ { entropy.profiles.gaming.enable = true; } ];
+        live = liveSystem editions.default;
+        live-gaming = liveSystem editions.gaming;
+        # What the installer installs (also: what an installed /etc/nixos builds).
+        installed = installedSystem [ ] false;
       };
 
       packages.${system} = {
@@ -134,6 +182,26 @@
         boot-splash = import ./tests/boot-splash.nix {
           inherit pkgs;
           entropyModule = ./nix/modules;
+        };
+        # Installs on a blank disk three ways and boots each (see the file).
+        installer = import ./tests/installer.nix {
+          inherit pkgs;
+          entropyModule = ./nix/modules;
+          installerModule = ./nix/iso/installer.nix;
+          # The installed systems plus the test driver's shell.
+          installed =
+            encrypted:
+            (installedSystem [
+              (
+                { modulesPath, ... }:
+                {
+                  imports = [
+                    "${modulesPath}/testing/test-instrumentation.nix"
+                    "${modulesPath}/profiles/qemu-guest.nix"
+                  ];
+                }
+              )
+            ] encrypted).config.system.build.toplevel;
         };
         # Boots to the login screen and logs in with the on-screen keyboard.
         greeter = import ./tests/greeter.nix {
