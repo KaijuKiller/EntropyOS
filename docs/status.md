@@ -136,7 +136,11 @@ how things should look is [style-guide.md](style-guide.md).
       installed systems are on the USB ready-made (`nix/modules/disk.nix`
       finds partitions by name, so one system fits every computer), and
       /etc/nixos gets the flake that builds the same system for updates.
-      UEFI only. VM test: erase, alongside, encrypted (`tests/installer.nix`)
+      UEFI only. VM test (`tests/installer.nix`, passing): erase,
+      next to another system (which survives), and encrypted; each
+      installed disk then boots and its user, password, time zone and
+      /etc/nixos are checked. Not tested yet: that /etc/nixos rebuilds to
+      the same system on a real machine (first update)
 - [x] USB boot menu (GRUB and syslinux) in Entropy colours, same layout and
       NixOS logo (`nix/packages/boot-theme.py`)
 - [x] Volume and brightness overlay in the Trinitron style (`entropy-osd`)
