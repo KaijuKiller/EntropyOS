@@ -38,15 +38,16 @@ let
         browser = "firefox";
       }
     );
-  # Exit 0 if USER's password is PASS (libc crypt, so yescrypt works).
+  # Exit 0 if HASH is PASS's (libc crypt, so yescrypt works). Run by the test
+  # driver itself: the installed system has its own store, without this.
   checkPassword = pkgs.writeScript "check-password" ''
     #!${pkgs.perl}/bin/perl
-    my ($user, $pass) = @ARGV;
-    my $h = (getpwnam($user))[1];
+    my ($h, $pass) = @ARGV;
     exit(crypt($pass, $h) eq $h ? 0 : 1);
   '';
   common = {
-    # Both VMs use the same disk: the installer writes it, the target boots it.
+    # Both VMs use the same disk (NIX_DISK_IMAGE in the test script): the
+    # installer writes it, the target boots it.
     virtualisation.diskImage = "./target.qcow2";
     virtualisation.diskSize = 24 * 1024;
     virtualisation.memorySize = 3072;
@@ -113,7 +114,13 @@ pkgs.testers.runNixOSTest {
     };
 
   testScript = ''
+    import os
+    import subprocess
     import time
+
+    # One disk for both VMs: each would find its own ./target.qcow2 in its
+    # own state directory.
+    os.environ["NIX_DISK_IMAGE"] = os.path.abspath("target.qcow2")
 
     def install(plan):
         installer.start()
@@ -141,8 +148,9 @@ pkgs.testers.runNixOSTest {
         target.succeed("id -nG ada | grep -w wheel")
         # The name and password, apostrophes and all, survived.
         target.succeed("getent passwd ada | grep \"Ada O'Lovelace\"")
-        target.succeed("""${checkPassword} ada "ada's pass" """)
-        target.fail("""${checkPassword} ada "wrong" """)
+        shadow = target.succeed("getent shadow ada | cut -d: -f2").strip()
+        assert subprocess.run(["${checkPassword}", shadow, "ada's pass"]).returncode == 0, "password"
+        assert subprocess.run(["${checkPassword}", shadow, "wrong"]).returncode != 0, "wrong password"
         target.succeed("readlink /etc/localtime | grep Europe/Berlin")
         target.succeed("grep -q 'entropy.disk' /etc/nixos/hardware-configuration.nix")
         target.succeed("grep -q 'encrypted = " + ("true" if encrypted else "false") + "' /etc/nixos/hardware-configuration.nix")

@@ -83,7 +83,9 @@ let
         local plan disk mode encrypt user full tz browser system
         plan=$(cat)
         get() { jq -r --arg k "$1" '.[$k] // empty' <<<"$plan"; }
-        disk=$(get disk); mode=$(get mode); encrypt=$(get encrypt)
+        disk=$(get disk); mode=$(get mode)
+        # true or false, never empty (// would drop false): it goes into Nix.
+        if [ "$(jq -r '.encrypt == true' <<<"$plan")" = true ]; then encrypt=true; else encrypt=false; fi
         user=$(get user); full=$(get fullname); tz=$(get timezone); browser=$(get browser)
 
         step 1 "Checking"
