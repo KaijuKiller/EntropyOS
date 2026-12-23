@@ -6,10 +6,10 @@
 #   nix build .#checks.x86_64-linux.installer -L
 #
 # Three installs on the same disk, as people would do them:
-#   1. erase the whole disk
-#   2. next to another system: a GPT disk with a partition already on it
+#   1. erase and encrypt; the disk password is typed at boot
+#   2. erase the whole disk
+#   3. next to another system: a GPT disk with a partition already on it
 #      and free space after it, which must survive
-#   3. erase and encrypt; the disk password is typed at boot
 #
 # The installed systems here are the real ones plus NixOS's test
 # instrumentation (the shell the test drives them through); the installer
@@ -56,6 +56,8 @@ let
 in
 pkgs.testers.runNixOSTest {
   name = "entropy-installer";
+  # Three installs and three boots; without KVM each takes 15-25 minutes.
+  globalTimeout = 3 * 3600;
 
   nodes.installer =
     { lib, ... }:
@@ -133,16 +135,17 @@ pkgs.testers.runNixOSTest {
     def check_target(encrypted=False):
         target.start()
         if encrypted:
-            # The splash asks for the disk password on the screen; type it
-            # until the system is up.
-            for attempt in range(8):
-                time.sleep(15)
+            # The disk password, typed at the prompt. (The prompt has no line
+            # end, so wait for the line before it; then type until it's taken.)
+            target.wait_for_console_text("Starting Cryptography Setup for entropy-root")
+            for attempt in range(6):
+                time.sleep(10)
                 target.send_chars("disk pass\n")
                 try:
-                    target.wait_for_unit("multi-user.target", timeout=45)
+                    target.wait_for_console_text("Finished Cryptography Setup for entropy-root", timeout=60)
                     break
                 except Exception:
-                    print(f"not up yet (attempt {attempt + 1})")
+                    print(f"password not taken yet (attempt {attempt + 1})")
         target.wait_for_unit("multi-user.target")
         target.succeed("id ada")
         target.succeed("id -nG ada | grep -w wheel")
@@ -164,6 +167,10 @@ pkgs.testers.runNixOSTest {
             target.succeed("test \"$(findmnt -no SOURCE /)\" = \"$(readlink -f /dev/disk/by-partlabel/entropy-root)\"")
         target.shutdown()
 
+    with subtest("erase and encrypt (first: the slowest to go wrong)"):
+        install("${plan { mode = "erase"; encrypt = true; }}")
+        check_target(encrypted=True)
+
     with subtest("erase the whole disk"):
         install("${plan { mode = "erase"; }}")
         check_target()
@@ -175,8 +182,11 @@ pkgs.testers.runNixOSTest {
         installer.succeed(
             "${pkgs.gptfdisk}/bin/sgdisk --zap-all /dev/vda",
             "${pkgs.gptfdisk}/bin/sgdisk -n1:0:+2G -t1:0700 -c1:windows /dev/vda",
+            # As the installer does: have the kernel read the new table first.
+            "${pkgs.parted}/bin/partprobe /dev/vda",
             "udevadm settle",
             "mkfs.ext4 -q -L keepme /dev/vda1",
+            "udevadm settle",
             "mount /dev/vda1 /mnt && echo precious > /mnt/file && umount /mnt",
         )
         probe = installer.succeed("entropy-install-run probe")
@@ -190,8 +200,5 @@ pkgs.testers.runNixOSTest {
         installer.shutdown()
         check_target()
 
-    with subtest("erase and encrypt"):
-        install("${plan { mode = "erase"; encrypt = true; }}")
-        check_target(encrypted=True)
   '';
 }
