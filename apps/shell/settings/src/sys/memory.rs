@@ -141,7 +141,7 @@ pub fn rows(st: &Option<State>) -> Vec<Row> {
     }
     rows.push(Row::Info("Swap now".into(), swap));
     rows.push(Row::Info(
-        "Windows sees".into(),
+        "Wine sees".into(),
         format!("{}  RAM + page file", gb(st.ram + st.zram + st.disk)),
     ));
     rows.push(Row::Blank);
@@ -151,7 +151,7 @@ pub fn rows(st: &Option<State>) -> Vec<Row> {
     ));
     rows.push(Row::Blank);
     let set = st.setting();
-    let radio = |on: bool| if on { "(•)" } else { "( )" }.to_string();
+    let radio = |on: bool| if on { "(•) " } else { "( ) " }.to_string();
     rows.push(Row::Item {
         glyph: radio(set == Swap::Auto),
         name: "Automatic".into(),
