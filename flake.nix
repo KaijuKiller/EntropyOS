@@ -187,6 +187,32 @@
         inherit (pkgs.entropy) theme session keyboard;
         # The full desktop must evaluate and build as a NixOS system.
         system = self.nixosConfigurations.live.config.system.build.toplevel;
+        # Settings › Memory's choices become the system's swap (the VM tests
+        # can't show this: their VMs replace swapDevices).
+        memory-setting =
+          let
+            with_ =
+              swap:
+              (installedSystem [ { entropy.system.settings.swap = swap; } ] false).config;
+            custom = with_ 16;
+            none = with_ "none";
+            auto = with_ "auto";
+            files = cfg: map (d: { inherit (d) device size; }) cfg.swapDevices;
+            ok =
+              files custom == [
+                {
+                  device = "/var/lib/swapfile";
+                  size = 16384;
+                }
+              ]
+              && custom.zramSwap.enable
+              && !none.zramSwap.enable
+              && files none == [ ]
+              && auto.zramSwap.enable
+              && files auto == [ ];
+          in
+          assert lib.assertMsg ok "Settings › Memory's swap setting didn't become the expected swap";
+          pkgs.runCommand "memory-setting" { } "touch $out";
         # Boots a VM into the desktop and takes screenshots (see the file).
         desktop = import ./tests/desktop.nix {
           inherit pkgs;

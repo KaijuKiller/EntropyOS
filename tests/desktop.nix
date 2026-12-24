@@ -130,8 +130,6 @@ pkgs.testers.runNixOSTest {
       # (there is no one to type it).
       environment.etc."nixos/flake.nix".text = "# test system: reads ./entropy.json\n";
       entropy.system.rebuildCommand = "echo 'rebuild skipped in the test'";
-      # Settings › Memory's custom size: a swap file on disk as well.
-      entropy.system.settings.swap = 1;
       security.polkit.extraConfig = ''
         polkit.addRule(function (action, subject) {
           if (action.id == "org.entropyos.system" && subject.user == "alice") {
@@ -163,8 +161,6 @@ pkgs.testers.runNixOSTest {
       ];
       virtualisation = {
         memorySize = 4096;
-        # Room for Settings › Memory's 1 GB swap file (below).
-        diskSize = 4096;
         cores = 4;
         resolution = {
           x = 1600;
@@ -246,8 +242,6 @@ pkgs.testers.runNixOSTest {
         machine.succeed("pkill -u alice -x entropy-setting")
 
     with subtest("Settings' system pages"):
-        # Settings › Memory's custom size became a swap file.
-        machine.wait_until_succeeds("swapon --show=NAME --noheadings | grep -qx /var/lib/swapfile", timeout=60)
         for page in ["sound", "network", "power", "memory", "display", "users", "updates"]:
             spawn(f"foot entropy-settings --page {page}")
             machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=60)

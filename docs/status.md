@@ -163,8 +163,25 @@ how things should look is [style-guide.md](style-guide.md).
       `~/.config/entropy/screen-edges`. Checked in the desktop VM test and
       by hand on the live ISO's own display path in QEMU. Not yet: niri, the login screen and
       the boot screens (those draw before the desktop)
+- [x] Wi-Fi through iwd (as SteamOS) instead of wpa_supplicant, and the
+      non-free firmware NixOS leaves out (older Broadcom, Xbox dongle,
+      MacBook cameras; allowed one package at a time in the flake's module).
+      "Needs firmware" only when the kernel log shows a Wi-Fi firmware load
+      failing, naming the file
 - [ ] Why the live USB found no Wi-Fi on the test computer: waiting on its
-      `nmcli device`, `rfkill`, `lspci -nnk` and `lsusb` output
+      `nmcli device`, `lspci -nnk`, `lsusb` and kernel log output
+
+### Games (25 December)
+- [x] `/Games`, writable by every user (setgid, group users, default ACL):
+      Wine and Proton show the filesystem root as Z:, so Z:\Games works in
+      any installer, where it failed with permission errors before
+- [x] Settings › Memory: virtual memory as Windows programs see it (Wine
+      reports RAM + swap as RAM + page file). Automatic (compressed RAM), a
+      custom size (a swap file on disk as well) or none, as in Windows'
+      Virtual memory window; `swap` in entropy.json
+- [x] play_killer: a memory limit per game (Proton options › Performance &
+      overlay), a systemd user scope with MemoryMax. On play_killer's
+      `memory-limit` branch, carried here as a patch until it's released
 
 ## In progress
 
