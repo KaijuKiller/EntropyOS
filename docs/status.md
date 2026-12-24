@@ -150,6 +150,7 @@ how things should look is [style-guide.md](style-guide.md).
       prompt, r searches again, Tab skips), opens on Disk when the computer is
       already online. Wi-Fi joined there is copied to the new system
       (root-only, open to every user); checked in `tests/installer.nix`
+      (passing; it caught a bug that stopped the install when Wi-Fi was joined)
 - [x] Wi-Fi says why there are no networks, in Settings › Network and the
       installer: no adapter or no driver, switched off by a switch or key,
       turned off, adapter not ready (firmware), still searching
@@ -159,7 +160,8 @@ how things should look is [style-guide.md](style-guide.md).
       Enter keeps, Esc or 15 s without a key goes back). Pinnacle shrinks the
       whole picture, centred with black around it, and maps the pointer and
       touch to match (`pinnacle-screen-edges.patch`); saved per screen in
-      `~/.config/entropy/screen-edges`. Not yet: niri, the login screen and
+      `~/.config/entropy/screen-edges`. Checked in the desktop VM test and
+      by hand on the live ISO's own display path in QEMU. Not yet: niri, the login screen and
       the boot screens (those draw before the desktop)
 - [ ] Why the live USB found no Wi-Fi on the test computer: waiting on its
       `nmcli device`, `rfkill`, `lspci -nnk` and `lsusb` output
