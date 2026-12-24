@@ -193,7 +193,8 @@ let
         if [ -d "$nmdir" ]; then
           for f in "$nmdir"/*.nmconnection; do
             if ! { [ -f "$f" ] && grep -q '^type=wifi' "$f"; }; then continue; fi
-            install -D -m 600 -o root -g root /dev/null "/mnt$nmdir/$(basename "$f")"
+            # (`command`: this script's own install function would shadow it.)
+            command install -D -m 600 -o root -g root /dev/null "/mnt$nmdir/$(basename "$f")"
             grep -v '^permissions=' "$f" > "/mnt$nmdir/$(basename "$f")"
           done
         fi
