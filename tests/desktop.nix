@@ -69,6 +69,8 @@ let
     exec /run/current-system/sw/bin/entropy-session
   '';
   # Stands in for the installer's root helper: two disks, no installing.
+  # The adjust screen on the test's one output (its name has a space).
+  edgesWindow = pkgs.writeShellScript "edges-window" "exec entropy-edges 'Pinnacle Window'";
   # Wi-Fi as NetworkManager would list it, for the installer's Network page.
   fakeNmcli = pkgs.writeShellScriptBin "nmcli" ''
     case "$*" in
@@ -511,7 +513,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("screen edges shrink the whole picture"):
         edges = "/home/alice/.config/entropy/screen-edges"
-        spawn("entropy-edges 'Pinnacle Window'")
+        spawn("${edgesWindow}")
         machine.wait_until_succeeds("pgrep -u alice -x entropy-edges", timeout=30)
         machine.sleep(3)
         machine.screenshot("screen-edges-adjust")
@@ -519,7 +521,9 @@ pkgs.testers.runNixOSTest {
             machine.send_key("left")
         for _ in range(6):
             machine.send_key("up")
-        machine.sleep(2)
+        # Keys reach the nested Pinnacle late here (see Ghostty, below).
+        machine.wait_until_succeeds(f"grep -qx 'Pinnacle Window 950 970' {edges}", timeout=60)
+        machine.sleep(3)
         machine.screenshot("screen-edges-adjusting")
         machine.send_key("ret")
         machine.wait_until_fails("pgrep -u alice -x entropy-edges", timeout=30)
