@@ -132,7 +132,7 @@ pkgs.testers.runNixOSTest {
         assert "DONE" in out, out
         installer.shutdown()
 
-    def check_target(encrypted=False):
+    def check_target(encrypted=False, wifi=False):
         target.start()
         if encrypted:
             # The disk password, typed at the prompt. (The prompt has no line
@@ -161,6 +161,12 @@ pkgs.testers.runNixOSTest {
         target.succeed("grep -q firefox.desktop /home/ada/.config/mimeapps.list")
         target.succeed("test \"$(stat -c %U /home/ada/.config)\" = ada")
         target.succeed("bootctl status | grep -i systemd-boot")
+        if wifi:
+            conn = "/etc/NetworkManager/system-connections/Home-5G.nmconnection"
+            target.succeed(f"grep -q ssid=Home-5G {conn}")
+            target.fail(f"grep -q permissions= {conn}")
+            target.succeed(f"test \"$(stat -c %a:%U {conn})\" = 600:root")
+            target.fail("test -e /etc/NetworkManager/system-connections/Wired.nmconnection")
         if encrypted:
             target.succeed("findmnt -no SOURCE / | grep mapper/entropy-root")
         else:
@@ -172,8 +178,16 @@ pkgs.testers.runNixOSTest {
         check_target(encrypted=True)
 
     with subtest("erase the whole disk"):
+        # Wi-Fi joined in the live session goes to the new system.
+        installer.start()
+        installer.wait_for_unit("multi-user.target")
+        installer.succeed(
+            "mkdir -p /etc/NetworkManager/system-connections",
+            "printf '[connection]\\nid=Home-5G\\ntype=wifi\\npermissions=user:nixos;\\n[wifi]\\nssid=Home-5G\\n' > /etc/NetworkManager/system-connections/Home-5G.nmconnection",
+            "printf '[connection]\\nid=Wired\\ntype=ethernet\\n' > /etc/NetworkManager/system-connections/Wired.nmconnection",
+        )
         install("${plan { mode = "erase"; }}")
-        check_target()
+        check_target(wifi=True)
 
     with subtest("next to another system, which survives"):
         installer.start()

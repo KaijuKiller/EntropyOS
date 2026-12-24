@@ -5,7 +5,9 @@ pub mod desktop;
 pub mod icons;
 pub mod palette;
 pub mod render;
+pub mod screen_edges;
 pub mod status;
+pub mod wifi;
 pub mod workspace;
 
 pub use config::ShellConfig;

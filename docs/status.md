@@ -145,6 +145,25 @@ how things should look is [style-guide.md](style-guide.md).
       NixOS logo (`nix/packages/boot-theme.py`)
 - [x] Volume and brightness overlay in the Trinitron style (`entropy-osd`)
 
+### Live USB feedback (24 December)
+- [x] Installer Network step, first and optional: joins Wi-Fi (password
+      prompt, r searches again, Tab skips), opens on Disk when the computer is
+      already online. Wi-Fi joined there is copied to the new system
+      (root-only, open to every user); checked in `tests/installer.nix`
+- [x] Wi-Fi says why there are no networks, in Settings › Network and the
+      installer: no adapter or no driver, switched off by a switch or key,
+      turned off, adapter not ready (firmware), still searching
+      (`apps/shell/common/src/wifi.rs`)
+- [x] Screen edges, for screens that cut off the picture: Settings ›
+      Display › Screen edges opens `entropy-edges` (←→ width, ↑↓ height,
+      Enter keeps, Esc or 15 s without a key goes back). Pinnacle shrinks the
+      whole picture, centred with black around it, and maps the pointer and
+      touch to match (`pinnacle-screen-edges.patch`); saved per screen in
+      `~/.config/entropy/screen-edges`. Not yet: niri, the login screen and
+      the boot screens (those draw before the desktop)
+- [ ] Why the live USB found no Wi-Fi on the test computer: waiting on its
+      `nmcli device`, `rfkill`, `lspci -nnk` and `lsusb` output
+
 ## In progress
 
 - [ ] **Style guide** grows into the reference for the OS and the apps

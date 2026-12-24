@@ -1,0 +1,383 @@
+diff --git a/src/backend/udev.rs b/src/backend/udev.rs
+index b4a211e..765eb62 100644
+--- a/src/backend/udev.rs
++++ b/src/backend/udev.rs
+@@ -92,7 +92,8 @@ use crate::{
+     input::libinput::DeviceState,
+     output::{BlankingState, OutputMode, OutputName},
+     render::{
+-        CLEAR_COLOR, CLEAR_COLOR_LOCKED, OutputRenderElement, pointer::pointer_render_elements,
++        CLEAR_COLOR, CLEAR_COLOR_LOCKED, InsetRenderElement, OutputRenderElement, inset_elements,
++        pointer::pointer_render_elements,
+         take_presentation_feedback,
+     },
+     state::{FrameCallbackSequence, Pinnacle, State, WithState},
+@@ -117,7 +118,7 @@ pub type UdevRenderer<'a> = MultiRenderer<
+ >;
+ 
+ type UdevRenderFrameResult<'a> =
+-    RenderFrameResult<'a, GbmBuffer, GbmFramebuffer, OutputRenderElement<UdevRenderer<'a>>>;
++    RenderFrameResult<'a, GbmBuffer, GbmFramebuffer, InsetRenderElement<UdevRenderer<'a>>>;
+ 
+ /// Udev state attached to each [`Output`].
+ #[derive(Debug, PartialEq)]
+@@ -629,7 +630,7 @@ impl BackendData for Udev {
+             match render_surface.drm_output.use_mode(
+                 drm_mode,
+                 &mut renderer,
+-                &DrmOutputRenderElements::<_, OutputRenderElement<_>>::default(),
++                &DrmOutputRenderElements::<_, InsetRenderElement<_>>::default(),
+             ) {
+                 Ok(()) => {
+                     let mode = smithay::output::Mode::from(mode);
+@@ -1146,7 +1147,7 @@ impl Udev {
+                 &output,
+                 Some(planes),
+                 &mut renderer,
+-                &DrmOutputRenderElements::<_, OutputRenderElement<_>>::default(),
++                &DrmOutputRenderElements::<_, InsetRenderElement<_>>::default(),
+             ) {
+                 Ok(drm_output) => drm_output,
+                 Err(err) => {
+@@ -1639,11 +1640,15 @@ impl Udev {
+                 .collect();
+         }
+ 
+-        let clear_color = if pinnacle.lock_state.is_unlocked() {
++        let clear_color = if crate::screen_edges::is_inset(output) {
++            // Entropy_OS: the border around a shrunk picture is black.
++            [0.0, 0.0, 0.0, 1.0]
++        } else if pinnacle.lock_state.is_unlocked() {
+             CLEAR_COLOR
+         } else {
+             CLEAR_COLOR_LOCKED
+         };
++        let output_render_elements = inset_elements(output, output_render_elements);
+ 
+         // No overlay planes cuz they wonk
+         let mut frame_flags =
+diff --git a/src/backend/winit.rs b/src/backend/winit.rs
+index 22fa010..17cfa24 100644
+--- a/src/backend/winit.rs
++++ b/src/backend/winit.rs
+@@ -323,8 +323,15 @@ impl Winit {
+         // };
+         let age = 0;
+ 
++        // Screen edges: the whole picture smaller, black around it.
++        let inset = crate::screen_edges::is_inset(&self.output);
++        let output_render_elements =
++            crate::render::inset_elements(&self.output, output_render_elements);
++
+         let render_res = self.backend.bind().and_then(|(renderer, mut framebuffer)| {
+-            let clear_color = if pinnacle.lock_state.is_unlocked() {
++            let clear_color = if inset {
++                [0.0, 0.0, 0.0, 1.0].into()
++            } else if pinnacle.lock_state.is_unlocked() {
+                 CLEAR_COLOR
+             } else {
+                 CLEAR_COLOR_LOCKED
+diff --git a/src/input.rs b/src/input.rs
+index eaf7020..700ee76 100644
+--- a/src/input.rs
++++ b/src/input.rs
+@@ -696,6 +696,7 @@ impl State {
+         };
+ 
+         let pointer_loc = event.position_transformed(output_geo.size) + output_geo.loc.to_f64();
++        let pointer_loc = self.pinnacle.unmap_screen_edges(pointer_loc);
+         let serial = SERIAL_COUNTER.next_serial();
+ 
+         let new_contents = self.pinnacle.pointer_contents_under(pointer_loc);
+@@ -1286,7 +1287,27 @@ impl State {
+         let x = event.x_transformed(map_region.size.w as i32) + map_region.loc.x;
+         let y = event.y_transformed(map_region.size.h as i32) + map_region.loc.y;
+ 
+-        Some(Point::from((x, y)))
++        Some(self.pinnacle.unmap_screen_edges(Point::from((x, y))))
++    }
++}
++
++impl crate::state::Pinnacle {
++    /// Entropy_OS: a point touched on a screen whose picture is drawn smaller
++    /// ([`crate::screen_edges`]) is mapped to the point of the picture shown
++    /// there.
++    pub fn unmap_screen_edges(&self, p: Point<f64, Logical>) -> Point<f64, Logical> {
++        let Some(output) = self.space.output_under(p).next() else {
++            return p;
++        };
++        let Some(geo) = self.space.output_geometry(output) else {
++            return p;
++        };
++        crate::screen_edges::unmap(
++            output,
++            geo.loc.to_f64(),
++            (geo.size.w as f64, geo.size.h as f64),
++            p,
++        )
+     }
+ }
+ 
+diff --git a/src/lib.rs b/src/lib.rs
+index 4f36091..eb67fd0 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -14,6 +14,7 @@ pub mod output;
+ pub mod process;
+ pub mod protocol;
+ pub mod render;
++pub mod screen_edges;
+ pub mod session;
+ pub mod state;
+ pub mod tag;
+diff --git a/src/render.rs b/src/render.rs
+index 882d8a8..d1f796b 100644
+--- a/src/render.rs
++++ b/src/render.rs
+@@ -13,6 +13,7 @@ use smithay::{
+             self, AsRenderElements, RenderElementStates,
+             solid::SolidColorRenderElement,
+             surface::{WaylandSurfaceRenderElement, render_elements_from_surface_tree},
++            utils::{Relocate, RelocateRenderElement, RescaleRenderElement},
+         },
+         gles::GlesRenderer,
+     },
+@@ -55,6 +56,51 @@ pinnacle_render_elements! {
+     }
+ }
+ 
++pinnacle_render_elements! {
++    /// What is finally drawn on an output: [`OutputRenderElement`]s as they
++    /// are, or shrunk and centred for the screen's edges
++    /// ([`crate::screen_edges`]).
++    #[derive(Debug)]
++    pub enum InsetRenderElement<R> {
++        Plain = OutputRenderElement<R>,
++        Inset = RelocateRenderElement<RescaleRenderElement<OutputRenderElement<R>>>,
++    }
++}
++
++/// Shrinks and centres an output's elements if its screen edges say so.
++pub fn inset_elements<R: PRenderer>(
++    output: &Output,
++    elements: Vec<OutputRenderElement<R>>,
++) -> Vec<InsetRenderElement<R>> {
++    let (sx, sy) = crate::screen_edges::factors(output);
++    if (sx, sy) == (1.0, 1.0) {
++        return elements.into_iter().map(InsetRenderElement::from).collect();
++    }
++    let size = output
++        .current_mode()
++        .map(|mode| output.current_transform().transform_size(mode.size))
++        .unwrap_or_default();
++    let offset: Point<i32, Physical> = Point::from((
++        (size.w as f64 * (1.0 - sx) / 2.0).round() as i32,
++        (size.h as f64 * (1.0 - sy) / 2.0).round() as i32,
++    ));
++    elements
++        .into_iter()
++        .map(|elem| {
++            let scaled = RescaleRenderElement::from_element(
++                elem,
++                Point::from((0, 0)),
++                Scale::from((sx, sy)),
++            );
++            InsetRenderElement::Inset(RelocateRenderElement::from_element(
++                scaled,
++                offset,
++                Relocate::Relative,
++            ))
++        })
++        .collect()
++}
++
+ /// Trait to reduce bound specifications.
+ pub trait PRenderer
+ where
+diff --git a/src/screen_edges.rs b/src/screen_edges.rs
+new file mode 100644
+index 0000000..636a229
+--- /dev/null
++++ b/src/screen_edges.rs
+@@ -0,0 +1,167 @@
++//! Screen edges (Entropy_OS): for screens that cut off the picture's edges
++//! (TVs with overscan), each output can be drawn a little smaller, centred,
++//! with black around it. Everything goes through it: windows, layers, the
++//! cursor, fullscreen games. Absolute input (touch, tablets, absolute
++//! pointers) is mapped back through the same transform, so it still lines up.
++//!
++//! The sizes are read from `$XDG_CONFIG_HOME/entropy/screen-edges` (or
++//! `~/.config/entropy/screen-edges`), one screen per line:
++//!
++//! ```text
++//! # output   width  height   (per mille of the screen)
++//! HDMI-A-1   960    970
++//! ```
++//!
++//! The file is checked twice a second and re-read when it changes, so a
++//! settings app can adjust it live.
++
++use std::{
++    collections::HashMap,
++    path::PathBuf,
++    sync::{LazyLock, Mutex},
++    time::{Duration, SystemTime},
++};
++
++use smithay::{
++    output::Output,
++    reexports::calloop::{
++        LoopHandle,
++        timer::{TimeoutAction, Timer},
++    },
++    utils::{Logical, Point},
++};
++
++use crate::state::State;
++
++/// The smallest the picture may get, per mille.
++pub const MIN: u32 = 800;
++
++struct Edges {
++    modified: Option<SystemTime>,
++    sizes: HashMap<String, (u32, u32)>,
++}
++
++static EDGES: LazyLock<Mutex<Edges>> = LazyLock::new(|| {
++    Mutex::new(Edges {
++        modified: None,
++        sizes: HashMap::new(),
++    })
++});
++
++fn path() -> Option<PathBuf> {
++    let dir = std::env::var_os("XDG_CONFIG_HOME")
++        .filter(|d| !d.is_empty())
++        .map(PathBuf::from)
++        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
++    Some(dir.join("entropy").join("screen-edges"))
++}
++
++/// One line per screen: name, width, height (per mille). Anything else is
++/// skipped; sizes are kept between [`MIN`] and 1000.
++pub fn parse(text: &str) -> HashMap<String, (u32, u32)> {
++    let mut sizes = HashMap::new();
++    for line in text.lines() {
++        let line = line.split('#').next().unwrap_or("");
++        // The last two words are the size; the name (which can have spaces,
++        // like "Pinnacle Window") is the rest.
++        let mut f = line.trim().rsplitn(3, char::is_whitespace);
++        let (Some(h), Some(w), Some(name)) = (f.next(), f.next(), f.next()) else {
++            continue;
++        };
++        let name = name.trim();
++        let (Ok(w), Ok(h)) = (w.parse::<u32>(), h.parse::<u32>()) else {
++            continue;
++        };
++        sizes.insert(name.to_string(), (w.clamp(MIN, 1000), h.clamp(MIN, 1000)));
++    }
++    sizes
++}
++
++/// Re-reads the file if it changed; true if anything did.
++fn reload() -> bool {
++    let Some(path) = path() else {
++        return false;
++    };
++    let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
++    let mut edges = EDGES.lock().unwrap();
++    if modified == edges.modified {
++        return false;
++    }
++    edges.modified = modified;
++    let sizes = std::fs::read_to_string(&path)
++        .map(|t| parse(&t))
++        .unwrap_or_default();
++    let changed = sizes != edges.sizes;
++    edges.sizes = sizes;
++    changed
++}
++
++/// How much of the screen this output's picture fills, as fractions (1.0 is
++/// all of it).
++pub fn factors(output: &Output) -> (f64, f64) {
++    let edges = EDGES.lock().unwrap();
++    match edges.sizes.get(&output.name()) {
++        Some(&(w, h)) => (w as f64 / 1000.0, h as f64 / 1000.0),
++        None => (1.0, 1.0),
++    }
++}
++
++/// Is this output drawn smaller?
++pub fn is_inset(output: &Output) -> bool {
++    factors(output) != (1.0, 1.0)
++}
++
++/// Maps a point where the screen was touched (in the output's logical space,
++/// as if the picture filled the screen) to the point in the smaller picture
++/// that is shown there.
++pub fn unmap(
++    output: &Output,
++    output_loc: Point<f64, Logical>,
++    output_size: (f64, f64),
++    p: Point<f64, Logical>,
++) -> Point<f64, Logical> {
++    let (sx, sy) = factors(output);
++    if (sx, sy) == (1.0, 1.0) {
++        return p;
++    }
++    let (w, h) = output_size;
++    let rel = p - output_loc;
++    let x = (rel.x - w * (1.0 - sx) / 2.0) / sx;
++    let y = (rel.y - h * (1.0 - sy) / 2.0) / sy;
++    output_loc + Point::from((x.clamp(0.0, w - 1.0), y.clamp(0.0, h - 1.0)))
++}
++
++/// Reads the file now, then checks it twice a second; a change redraws
++/// every output.
++pub fn watch(loop_handle: &LoopHandle<'static, State>) {
++    reload();
++    let res = loop_handle.insert_source(
++        Timer::from_duration(Duration::from_millis(500)),
++        |_, _, state| {
++            if reload() {
++                for output in state.pinnacle.outputs.clone() {
++                    state.schedule_render(&output);
++                }
++            }
++            TimeoutAction::ToDuration(Duration::from_millis(500))
++        },
++    );
++    if let Err(err) = res {
++        tracing::warn!("screen edges: couldn't watch the settings file: {err}");
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn parses_and_clamps() {
++        let s = parse("# comment\nHDMI-A-1 960 970\neDP-1 100 2000 # odd\nbad line\nDP-1 x 900\n");
++        assert_eq!(s.get("HDMI-A-1"), Some(&(960, 970)));
++        assert_eq!(s.get("eDP-1"), Some(&(MIN, 1000)));
++        assert_eq!(s.len(), 2);
++        let s = parse("Pinnacle Window 900 950\n");
++        assert_eq!(s.get("Pinnacle Window"), Some(&(900, 950)));
++    }
++}
+diff --git a/src/state.rs b/src/state.rs
+index 785caf1..bf8db7c 100644
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -360,6 +360,9 @@ impl Pinnacle {
+             },
+         )?;
+ 
++        // Entropy_OS: per-screen picture size, for screens with overscan.
++        crate::screen_edges::watch(&loop_handle);
++
+         let mut seat_state = SeatState::new();
+ 
+         let mut seat = seat_state.new_wl_seat(&display_handle, seat_name);

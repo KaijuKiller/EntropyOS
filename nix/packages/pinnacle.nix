@@ -45,6 +45,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # without 3D): the device is then added under its primary node, which
     # the primary GPU has to follow. niri does the same.
     ../patches/pinnacle-software-render.patch
+    # Screen edges: draws an output's whole picture smaller and centred, for
+    # screens that cut off the edges (TV overscan). Sizes per output from
+    # ~/.config/entropy/screen-edges, written by Settings ▸ Display.
+    ../patches/pinnacle-screen-edges.patch
   ];
 
   cargoHash = "sha256-hM19RB2+ejC+OFU4keH+PKWYf5NRUXJ1W33eSUhKR/g=";

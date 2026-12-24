@@ -69,6 +69,16 @@ let
     exec /run/current-system/sw/bin/entropy-session
   '';
   # Stands in for the installer's root helper: two disks, no installing.
+  # Wi-Fi as NetworkManager would list it, for the installer's Network page.
+  fakeNmcli = pkgs.writeShellScriptBin "nmcli" ''
+    case "$*" in
+      *"WIFI-HW,WIFI radio"*) echo "enabled:enabled" ;;
+      *"TYPE,STATE device"*) echo "wifi:disconnected" ;;
+      *"TYPE,STATE,CONNECTION device"*) echo "wifi:disconnected:" ;;
+      *"wifi list"*) printf ':Home-5G:82:WPA2\n:Home-2.4:64:WPA2\n:Cafe Guest:40:\n:DIRECT-6F:20:WPA2\n' ;;
+      *) exit 1 ;;
+    esac
+  '';
   fakeInstallRun = pkgs.writeShellScript "fake-install-run" ''
     echo '[{"path":"/dev/nvme0n1","size":512110190592,"model":"Samsung 980","tran":"nvme","removable":false,"boot_medium":false,"gpt":true,"parts":4,"os":"Windows","free":128849018880},{"path":"/dev/sda","size":30752000000,"model":"SanDisk Ultra","tran":"usb","removable":true,"boot_medium":true,"gpt":false,"parts":2,"os":"other","free":0}]'
   '';
@@ -499,10 +509,33 @@ pkgs.testers.runNixOSTest {
         machine.screenshot("dock-update")
         machine.succeed("rm /var/lib/entropy/update-available")
 
+    with subtest("screen edges shrink the whole picture"):
+        edges = "/home/alice/.config/entropy/screen-edges"
+        spawn("entropy-edges 'Pinnacle Window'")
+        machine.wait_until_succeeds("pgrep -u alice -x entropy-edges", timeout=30)
+        machine.sleep(3)
+        machine.screenshot("screen-edges-adjust")
+        for _ in range(10):
+            machine.send_key("left")
+        for _ in range(6):
+            machine.send_key("up")
+        machine.sleep(2)
+        machine.screenshot("screen-edges-adjusting")
+        machine.send_key("ret")
+        machine.wait_until_fails("pgrep -u alice -x entropy-edges", timeout=30)
+        machine.succeed(f"grep -qx 'Pinnacle Window 950 970' {edges}")
+        machine.sleep(3)
+        machine.screenshot("screen-edges")
+        machine.succeed(f"rm {edges}")
+        machine.sleep(3)
+
     with subtest("the installer's pages"):
-        spawn("ghostty -e env ENTROPY_INSTALL_RUN=${fakeInstallRun} entropy-install")
+        spawn("ghostty -e env PATH=${fakeNmcli}/bin:/run/current-system/sw/bin ENTROPY_INSTALL_RUN=${fakeInstallRun} entropy-install")
         machine.wait_until_succeeds("pgrep -u alice -x entropy-install", timeout=45)
         # Ghostty draws with software GL here: slow to show, keys arrive late.
+        machine.sleep(40)
+        machine.screenshot("installer-network")
+        machine.send_key("tab")
         machine.sleep(40)
         machine.screenshot("installer-disk")
         machine.send_key("tab")

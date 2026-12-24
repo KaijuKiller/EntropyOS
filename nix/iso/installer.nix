@@ -187,6 +187,17 @@ let
           chown -R --reference="$home" "$home/.config"
         fi
 
+        # Wi-Fi joined in the live session (the installer's Network step):
+        # the new system joins it too. Only Wi-Fi, open to every user.
+        nmdir=/etc/NetworkManager/system-connections
+        if [ -d "$nmdir" ]; then
+          for f in "$nmdir"/*.nmconnection; do
+            [ -f "$f" ] && grep -q '^type=wifi' "$f" || continue
+            install -D -m 600 -o root -g root /dev/null "/mnt$nmdir/$(basename "$f")"
+            grep -v '^permissions=' "$f" > "/mnt$nmdir/$(basename "$f")"
+          done
+        fi
+
         step 6 "Finishing"
         sync
         umount -R /mnt

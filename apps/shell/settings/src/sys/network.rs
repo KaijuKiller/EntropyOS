@@ -36,6 +36,8 @@ pub struct State {
     pub ip: String,
     pub autoconnect: bool,
     pub metered: bool,
+    /// The Wi-Fi adapter, to say why no networks show.
+    pub adapter: entropy_shell::wifi::Adapter,
 }
 
 pub fn probe() -> State {
@@ -48,6 +50,7 @@ pub fn probe() -> State {
     let r = terse(radio.trim());
     let mut st = State {
         available: true,
+        adapter: entropy_shell::wifi::adapter(),
         ..Default::default()
     };
     st.wifi_on = r.first().is_some_and(|x| x == "enabled");
@@ -175,13 +178,7 @@ pub fn parse_wifi(list: &str, saved: &[Conn]) -> Vec<Wifi> {
     out
 }
 
-pub fn bars(signal: u32) -> &'static str {
-    match signal {
-        67.. => "▂▄▆",
-        34..67 => "▂▄ ",
-        _ => "▂  ",
-    }
-}
+pub use entropy_shell::wifi::bars;
 
 pub fn rows(st: &Option<State>) -> Vec<Row> {
     let mut rows = vec![Row::Blank];
@@ -243,8 +240,8 @@ pub fn rows(st: &Option<State>) -> Vec<Row> {
                 field: Field::Sys(format!("wifi:{}", w.ssid)),
             });
         }
-        if st.wifi_on && st.networks.is_empty() {
-            rows.push(Row::Note("No networks found yet.".into()));
+        if let Some(why) = entropy_shell::wifi::problem(&st.adapter, st.networks.len()) {
+            rows.push(Row::Note(why));
         }
         rows.push(Row::Item {
             glyph: String::new(),
@@ -253,6 +250,16 @@ pub fn rows(st: &Option<State>) -> Vec<Row> {
             note: "a hidden one, by name".into(),
             field: Field::Sys("hidden".into()),
         });
+    }
+
+    if !st.has_wifi {
+        // No Wi-Fi device: say so, rather than leave the section out.
+        rows.push(Row::Blank);
+        rows.push(Row::Head("WI-FI".into(), String::new()));
+        rows.push(Row::Blank);
+        if let Some(why) = entropy_shell::wifi::problem(&st.adapter, 0) {
+            rows.push(Row::Note(why));
+        }
     }
 
     if !st.wired.is_empty() {

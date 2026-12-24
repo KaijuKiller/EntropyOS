@@ -56,22 +56,7 @@ pub fn which(cmd: &str) -> Option<PathBuf> {
 
 /// Splits one line of `nmcli -t` / `bluetoothctl`-style terse output on `:`,
 /// honouring `\:` and `\\` escapes.
-pub fn terse(line: &str) -> Vec<String> {
-    let mut out = vec![String::new()];
-    let mut esc = false;
-    for ch in line.chars() {
-        match (esc, ch) {
-            (true, c) => {
-                out.last_mut().unwrap().push(c);
-                esc = false;
-            }
-            (false, '\\') => esc = true,
-            (false, ':') => out.push(String::new()),
-            (false, c) => out.last_mut().unwrap().push(c),
-        }
-    }
-    out
-}
+pub use entropy_shell::wifi::terse;
 
 /// Removes terminal colour codes and carriage returns (bluetoothctl's output).
 pub fn strip_ansi(s: &str) -> String {

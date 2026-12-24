@@ -397,6 +397,17 @@ pub fn rows(st: &Option<State>, night: &NightLight) -> Vec<Row> {
                         });
                     }
                 }
+                if o.enabled {
+                    let (w, h) = entropy_shell::screen_edges::get(&o.name);
+                    rows.push(Row::Choice {
+                        label: "Screen edges".into(),
+                        value: format!(
+                            "{} · Enter adjusts",
+                            entropy_shell::screen_edges::describe(w, h)
+                        ),
+                        field: Field::Sys("edges".into()),
+                    });
+                }
                 rows.push(Row::Note(if st.dirty() {
                     "Not applied yet: ^S applies, then you have 15 s to keep it.".into()
                 } else {
@@ -477,6 +488,11 @@ pub fn key(st: &mut Option<State>, field: &str, k: Key) -> Act {
         return Act::None;
     };
     match (field, k) {
+        // The picture smaller, for screens that cut off its edges (TVs):
+        // the adjust screen covers this display until Enter or Esc.
+        ("edges", Key::Enter) => {
+            return Act::Run(vec!["entropy-edges".into(), o.name.clone()]);
+        }
         ("en", Key::Enter) => {
             let others_on = st
                 .live
@@ -657,6 +673,11 @@ mod tests {
         key(&mut st, "hz", Key::Left);
         assert_eq!(st.as_ref().unwrap().edit[0].refresh, 30.0);
         assert!(st.as_ref().unwrap().dirty());
+        // Screen edges: Enter opens the adjust screen on that display.
+        match key(&mut st, "edges", Key::Enter) {
+            Act::Run(argv) => assert_eq!(argv, ["entropy-edges", "DP-1"]),
+            _ => panic!("edges should run entropy-edges"),
+        }
         let s = st.as_ref().unwrap();
         let places = placements(s, 1);
         assert_eq!(places[0], ("Right of DP-1".into(), 2560, 0));

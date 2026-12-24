@@ -2,7 +2,11 @@
 //! like Settings: a top bar, the steps down the side, the page, a status line
 //! and the keys.
 //!
-//!   Disk → You → Time zone → Browser → Install
+//!   Network → Disk → You → Time zone → Browser → Install
+//!
+//! Network is optional (everything is on the USB stick); Wi-Fi joined there
+//! is copied to the new system. When the computer is already online, the
+//! installer opens on Disk.
 //!
 //! The work is done by `entropy-install-run` (root, through sudo; see
 //! nix/iso/installer.nix): `probe` lists the disks, `install` takes the
@@ -12,8 +16,8 @@
 use std::{
     io::{self, BufRead, Write},
     process::{Command, Stdio},
-    sync::mpsc::{Receiver, channel},
-    time::Duration,
+    sync::mpsc::{Receiver, Sender, channel},
+    time::{Duration, Instant},
 };
 
 use crossterm::{
@@ -21,7 +25,10 @@ use crossterm::{
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
-use entropy_shell::{Palette, Rgb};
+use entropy_shell::{
+    Palette, Rgb,
+    wifi::{self, Adapter, Network},
+};
 use ratatui::{
     Frame, Terminal,
     backend::CrosstermBackend,
@@ -32,7 +39,13 @@ use ratatui::{
 };
 use serde::Deserialize;
 
-const STEPS: [&str; 5] = ["Disk", "You", "Time zone", "Browser", "Install"];
+const STEPS: [&str; 6] = ["Network", "Disk", "You", "Time zone", "Browser", "Install"];
+const NET: usize = 0;
+const DISK: usize = 1;
+const YOU: usize = 2;
+const ZONE: usize = 3;
+const BROWSER: usize = 4;
+const INSTALL: usize = 5;
 /// What the copy needs, with room to spare.
 const MIN_BYTES: u64 = 24 << 30;
 const INSTALL_STEPS: [&str; 6] = [
@@ -142,6 +155,48 @@ struct Account {
     key2: String,
 }
 
+/// What the Network page shows, read in the background.
+#[derive(Clone, Default)]
+struct Net {
+    adapter: Adapter,
+    networks: Vec<Network>,
+    /// How this computer is online now ("Wi-Fi: Home", "Ethernet"), if it is.
+    online: Option<String>,
+}
+
+fn read_net(rescan: bool) -> Net {
+    let networks = wifi::networks(rescan);
+    let adapter = wifi::adapter();
+    let mut online = None;
+    if let Ok(o) = Command::new("nmcli")
+        .args(["-t", "-f", "TYPE,STATE,CONNECTION", "device"])
+        .stderr(Stdio::null())
+        .output()
+    {
+        for f in String::from_utf8_lossy(&o.stdout).lines().map(wifi::terse) {
+            if f.len() >= 3 && f[1] == "connected" {
+                match f[0].as_str() {
+                    "wifi" => online = Some(format!("Wi-Fi: {}", f[2])),
+                    "ethernet" if online.is_none() => online = Some("Ethernet (cable)".into()),
+                    _ => {}
+                }
+            }
+        }
+    }
+    Net {
+        adapter,
+        networks,
+        online,
+    }
+}
+
+/// The Network page's password prompt, and a join in progress.
+enum Join {
+    No,
+    Password { ssid: String, pass: String },
+    Going(String),
+}
+
 enum Run {
     /// Choosing.
     No,
@@ -158,6 +213,15 @@ enum Run {
 struct App {
     pal: Palette,
     step: usize,
+    net: Net,
+    /// The background reader's results, and when it last ran.
+    net_rx: Receiver<Net>,
+    net_tx: Sender<Net>,
+    net_at: Instant,
+    net_reading: bool,
+    join: Join,
+    /// Results of joining: Ok(ssid) or Err(why).
+    join_rx: Option<Receiver<Result<String, String>>>,
     disks: Vec<Disk>,
     probe_error: Option<String>,
     /// Selected row on the current page.
@@ -263,9 +327,21 @@ impl App {
             })
             .unwrap_or_else(|| "UTC".into());
         let disk = disks.iter().position(Disk::usable);
+        let (net_tx, net_rx) = channel();
+        let net = read_net(false);
+        // Already online (a cable, or Wi-Fi joined in the live session): the
+        // Network step is done, so start on Disk.
+        let step = if net.online.is_some() { DISK } else { NET };
         let mut app = App {
             pal: Palette::load(),
-            step: 0,
+            step,
+            net,
+            net_rx,
+            net_tx,
+            net_at: Instant::now(),
+            net_reading: false,
+            join: Join::No,
+            join_rx: None,
             disks,
             probe_error,
             sel: 0,
@@ -285,9 +361,93 @@ impl App {
             run: Run::No,
             quit: false,
         };
-        app.sel = app.disk.unwrap_or(0);
+        app.sel = if step == DISK { app.disk.unwrap_or(0) } else { 0 };
         app.fit_mode();
+        if step == NET {
+            app.read_net_soon(true);
+        }
         app
+    }
+
+    /// Reads the network state in the background (`rescan`: look again for
+    /// Wi-Fi, which takes a few seconds).
+    fn read_net_soon(&mut self, rescan: bool) {
+        if self.net_reading {
+            return;
+        }
+        self.net_reading = true;
+        self.net_at = Instant::now();
+        let tx = self.net_tx.clone();
+        std::thread::spawn(move || {
+            tx.send(read_net(rescan)).ok();
+        });
+    }
+
+    /// Joins a Wi-Fi network in the background; the password goes to nmcli
+    /// on stdin.
+    fn join_wifi(&mut self, ssid: String, pass: Option<String>) {
+        let (tx, rx) = channel();
+        self.join = Join::Going(ssid.clone());
+        self.join_rx = Some(rx);
+        std::thread::spawn(move || {
+            let mut cmd = Command::new("nmcli");
+            if pass.is_some() {
+                cmd.arg("--ask");
+            }
+            cmd.args(["device", "wifi", "connect", &ssid])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped());
+            let res = cmd.spawn().and_then(|mut child| {
+                if let (Some(p), Some(mut stdin)) = (&pass, child.stdin.take()) {
+                    writeln!(stdin, "{p}").ok();
+                }
+                child.wait_with_output()
+            });
+            let r = match res {
+                Ok(o) if o.status.success() => Ok(ssid),
+                Ok(o) => {
+                    let e = String::from_utf8_lossy(&o.stderr).to_string();
+                    Err(if e.contains("Secrets were required") || e.contains("802-1X") {
+                        "Couldn't join: wrong password?".into()
+                    } else {
+                        format!(
+                            "Couldn't join {ssid}: {}",
+                            e.lines().last().unwrap_or("it failed").trim_start_matches("Error: ")
+                        )
+                    })
+                }
+                Err(e) => Err(format!("Couldn't run nmcli: {e}")),
+            };
+            tx.send(r).ok();
+        });
+    }
+
+    /// Background results for the Network page.
+    fn poll_net(&mut self) {
+        while let Ok(n) = self.net_rx.try_recv() {
+            self.net = n;
+            self.net_reading = false;
+            if self.step == NET {
+                self.sel = self.sel.min(self.net.networks.len().saturating_sub(1));
+            }
+        }
+        if let Some(rx) = &self.join_rx
+            && let Ok(r) = rx.try_recv()
+        {
+            self.join_rx = None;
+            self.join = Join::No;
+            match r {
+                Ok(ssid) => {
+                    self.message = format!("Joined {ssid}; the new system will join it too.");
+                }
+                Err(e) => self.message = e,
+            }
+            self.read_net_soon(false);
+        }
+        if self.step == NET && self.net_at.elapsed() >= Duration::from_secs(4) {
+            self.read_net_soon(false);
+        }
     }
 
     fn chosen(&self) -> Option<&Disk> {
@@ -331,7 +491,7 @@ impl App {
     /// Why this page can't be left yet.
     fn problem(&self, step: usize) -> Option<String> {
         match step {
-            0 => match self.chosen() {
+            DISK => match self.chosen() {
                 None => Some("Choose the disk to install on.".into()),
                 Some(d) if !d.usable() => Some("That disk can't be used.".into()),
                 Some(d) if self.mode == Mode::Share && !d.can_share() => {
@@ -339,7 +499,7 @@ impl App {
                 }
                 _ => None,
             },
-            1 => {
+            YOU => {
                 let a = &self.acct;
                 if a.name.trim().is_empty() {
                     Some("Type your name.".into())
@@ -458,10 +618,13 @@ impl App {
         self.message.clear();
         self.step = to.min(STEPS.len() - 1);
         self.sel = match self.step {
-            0 => self.disk.unwrap_or(0),
-            3 => self.browser as usize,
+            DISK => self.disk.unwrap_or(0),
+            BROWSER => self.browser as usize,
             _ => 0,
         };
+        if self.step == NET {
+            self.read_net_soon(true);
+        }
     }
 
     fn key(&mut self, k: KeyEvent) {
@@ -502,10 +665,13 @@ impl App {
             }
             return;
         }
+        if self.step == NET && !matches!(self.join, Join::No) {
+            return self.key_join(k);
+        }
         match k.code {
             KeyCode::Tab => return self.go(self.step + 1),
             KeyCode::BackTab => return self.go(self.step.saturating_sub(1)),
-            KeyCode::Esc if self.step == 2 && !self.zone_filter.is_empty() => {
+            KeyCode::Esc if self.step == ZONE && !self.zone_filter.is_empty() => {
                 self.zone_filter.clear();
                 return;
             }
@@ -513,10 +679,11 @@ impl App {
             _ => {}
         }
         match self.step {
-            0 => self.key_disk(k),
-            1 => self.key_you(k),
-            2 => self.key_zone(k),
-            3 => match k.code {
+            NET => self.key_net(k),
+            DISK => self.key_disk(k),
+            YOU => self.key_you(k),
+            ZONE => self.key_zone(k),
+            BROWSER => match k.code {
                 KeyCode::Up | KeyCode::Down => self.sel = 1 - self.sel.min(1),
                 KeyCode::Char(' ') | KeyCode::Enter => {
                     self.browser = if self.sel == 0 {
@@ -525,14 +692,14 @@ impl App {
                         Browser::Firefox
                     };
                     if k.code == KeyCode::Enter {
-                        self.go(4);
+                        self.go(INSTALL);
                     }
                 }
                 _ => {}
             },
             _ => {
                 if k.code == KeyCode::Enter {
-                    if let Some((i, p)) = (0..4).find_map(|i| self.problem(i).map(|p| (i, p))) {
+                    if let Some((i, p)) = (0..INSTALL).find_map(|i| self.problem(i).map(|p| (i, p))) {
                         self.step = i;
                         self.message = p;
                     } else {
@@ -540,6 +707,56 @@ impl App {
                     }
                 }
             }
+        }
+    }
+
+    fn key_net(&mut self, k: KeyEvent) {
+        let n = self.net.networks.len();
+        match k.code {
+            KeyCode::Up if n > 0 => self.sel = (self.sel + n - 1) % n,
+            KeyCode::Down if n > 0 => self.sel = (self.sel + 1) % n,
+            KeyCode::Char('r') => {
+                self.message = "Searching…".into();
+                self.read_net_soon(true);
+            }
+            KeyCode::Enter | KeyCode::Char(' ') => {
+                let Some(w) = self.net.networks.get(self.sel).cloned() else {
+                    // Nothing to join: Enter goes on.
+                    return self.go(DISK);
+                };
+                if w.connected {
+                    return self.go(DISK);
+                }
+                self.message.clear();
+                if w.secure {
+                    self.join = Join::Password {
+                        ssid: w.ssid,
+                        pass: String::new(),
+                    };
+                } else {
+                    self.join_wifi(w.ssid, None);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Typing a Wi-Fi password (or waiting while it joins).
+    fn key_join(&mut self, k: KeyEvent) {
+        let Join::Password { ssid, pass } = &mut self.join else {
+            return; // joining: wait
+        };
+        match k.code {
+            KeyCode::Esc => self.join = Join::No,
+            KeyCode::Backspace => {
+                pass.pop();
+            }
+            KeyCode::Enter if !pass.is_empty() => {
+                let (ssid, pass) = (ssid.clone(), pass.clone());
+                self.join_wifi(ssid, Some(pass));
+            }
+            KeyCode::Char(ch) => pass.push(ch),
+            _ => {}
         }
     }
 
@@ -595,7 +812,7 @@ impl App {
                 if self.sel + 1 < fields.len() {
                     self.sel += 1;
                 } else {
-                    self.go(2);
+                    self.go(ZONE);
                 }
             }
             KeyCode::Char(' ') if f == Field::SameKey => self.acct.same_key = !self.acct.same_key,
@@ -645,7 +862,7 @@ impl App {
             KeyCode::Enter => {
                 if let Some(z) = self.filtered_zones().get(self.sel) {
                     self.zone = z.to_string();
-                    self.go(3);
+                    self.go(BROWSER);
                 }
             }
             KeyCode::Backspace => {
@@ -724,10 +941,11 @@ impl App {
         });
         let page = match &self.run {
             Run::No => match self.step {
-                0 => self.page_disk(),
-                1 => self.page_you(),
-                2 => self.page_zone(inner.height as usize),
-                3 => self.page_browser(),
+                NET => self.page_net(),
+                DISK => self.page_disk(),
+                YOU => self.page_you(),
+                ZONE => self.page_zone(inner.height as usize),
+                BROWSER => self.page_browser(),
                 _ => self.page_summary(),
             },
             Run::Going { step, log, .. } => self.page_progress(*step, log, inner.height as usize),
@@ -767,10 +985,15 @@ impl App {
             (Run::Going { .. }, _) => " Installing. Don't turn the computer off.",
             (Run::Done, _) => " Enter restart now · Esc stay in the live session",
             (Run::Failed(_), _) => " Esc back to the choices",
-            (_, 0) => " ↑↓ move · Space choose · Tab next · ^Q quit",
-            (_, 1) => " ↑↓ field · type · Enter next field · Tab next · Esc back",
-            (_, 2) => " type to search · ↑↓ move · Enter choose · Esc back",
-            (_, 3) => " ↑↓ move · Enter choose · Esc back",
+            (_, NET) => match self.join {
+                Join::Password { .. } => " type the password · Enter join · Esc cancel",
+                Join::Going(_) => " Joining…",
+                Join::No => " ↑↓ move · Enter join · r search again · Tab skip · ^Q quit",
+            },
+            (_, DISK) => " ↑↓ move · Space choose · Tab next · Esc back · ^Q quit",
+            (_, YOU) => " ↑↓ field · type · Enter next field · Tab next · Esc back",
+            (_, ZONE) => " type to search · ↑↓ move · Enter choose · Esc back",
+            (_, BROWSER) => " ↑↓ move · Enter choose · Esc back",
             _ => " Enter install · Esc back · ^Q quit",
         };
         f.render_widget(
@@ -834,6 +1057,81 @@ impl App {
             l = l.style(Style::default().bg(c(self.pal.deep)));
         }
         l
+    }
+
+    fn page_net(&self) -> Vec<Line<'static>> {
+        let p = &self.pal;
+        let mut v = vec![
+            Line::from(vec![
+                Span::styled(
+                    "CONNECT TO THE INTERNET",
+                    Style::default().fg(c(p.accent)).add_modifier(Modifier::BOLD),
+                ),
+                Span::styled("  optional", Style::default().fg(c(p.muted))),
+            ]),
+            Line::from(""),
+        ];
+        if let Some(on) = &self.net.online {
+            v.push(Line::from(vec![
+                Span::styled(" ● ", Style::default().fg(c(p.ok))),
+                Span::styled(format!("Online · {on}"), Style::default().fg(c(p.text))),
+            ]));
+            v.push(Line::from(""));
+        }
+        for (i, w) in self.net.networks.iter().enumerate() {
+            let note = if w.connected {
+                "● connected"
+            } else if w.secure {
+                "secured"
+            } else {
+                "open"
+            };
+            v.push(self.row(
+                self.sel == i,
+                vec![
+                    Span::styled(
+                        format!(" {}  ", wifi::bars(w.signal)),
+                        Style::default().fg(c(p.bright)),
+                    ),
+                    Span::styled(format!("{:<28}", w.ssid), Style::default().fg(c(p.text))),
+                    Span::styled(note, Style::default().fg(c(p.text2))),
+                ],
+            ));
+        }
+        if let Some(why) = wifi::problem(&self.net.adapter, self.net.networks.len()) {
+            v.push(Line::from(Span::styled(
+                format!(" {why}"),
+                Style::default().fg(c(if why.starts_with("Searching") { p.muted } else { p.warn })),
+            )));
+        }
+        match &self.join {
+            Join::Password { ssid, pass } => {
+                v.push(Line::from(""));
+                v.push(Line::from(vec![
+                    Span::styled(format!(" Password for {ssid}: "), Style::default().fg(c(p.text2))),
+                    Span::styled(
+                        format!("{}▏", "•".repeat(pass.chars().count())),
+                        Style::default().fg(c(p.text)).bg(c(p.deep)),
+                    ),
+                ]));
+            }
+            Join::Going(ssid) => {
+                v.push(Line::from(""));
+                v.push(Line::from(Span::styled(
+                    format!(" Joining {ssid}…"),
+                    Style::default().fg(c(p.bright)),
+                )));
+            }
+            Join::No => {}
+        }
+        v.push(Line::from(""));
+        for note in [
+            " Not needed to install: everything is on the USB stick.",
+            " Wi-Fi you join here is saved on the new system too.",
+        ] {
+            v.push(Line::from(Span::styled(note, Style::default().fg(c(p.muted)))));
+        }
+        v
     }
 
     fn page_disk(&self) -> Vec<Line<'static>> {
@@ -1039,6 +1337,14 @@ impl App {
             kv("Name", format!("{} ({})", self.acct.name.trim(), self.acct.user)),
             kv("Time zone", self.zone.clone()),
             kv(
+                "Network",
+                match &self.net.online {
+                    Some(on) if on.starts_with("Wi-Fi") => format!("{on} (saved on the new system)"),
+                    Some(on) => on.clone(),
+                    None => "not connected (Settings › Network later)".into(),
+                },
+            ),
+            kv(
                 "Browser",
                 if self.browser == Browser::Firefox { "Firefox".into() } else { "Ladybird".into() },
             ),
@@ -1105,6 +1411,7 @@ fn main() -> anyhow::Result<()> {
     let res = (|| -> anyhow::Result<()> {
         while !app.quit {
             app.poll();
+            app.poll_net();
             term.draw(|f| app.draw(f))?;
             if event::poll(Duration::from_millis(150))?
                 && let Event::Key(k) = event::read()?
