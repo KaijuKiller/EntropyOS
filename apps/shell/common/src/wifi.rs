@@ -49,6 +49,53 @@ pub struct Adapter {
     pub hw_on: bool,
     /// Turned on in software (Settings, airplane mode).
     pub sw_on: bool,
+    /// Wi-Fi firmware the kernel asked for and couldn't find, from this
+    /// boot's kernel log (read only when the adapter isn't working).
+    pub missing_firmware: Option<String>,
+}
+
+/// Firmware file names and driver names that belong to Wi-Fi adapters.
+const WIFI_FIRMWARE: [&str; 16] = [
+    "iwlwifi", "iwl-", "ath9k", "ath10k", "ath11k", "ath12k", "mediatek/", "mt7", "rtw88",
+    "rtw89", "rtlwifi", "rtl8", "brcm", "b43", "mrvl/", "mwifiex",
+];
+
+/// The first Wi-Fi firmware the kernel log says failed to load: its file
+/// name, or the driver's line when no file is named.
+pub fn firmware_failure(log: &str) -> Option<String> {
+    for line in log.lines() {
+        let low = line.to_lowercase();
+        let failed = low.contains("firmware")
+            && (low.contains("failed") || low.contains("no suitable") || low.contains("error -2"));
+        // Not Wi-Fi: the radio database, Realtek wired network cards and
+        // Bluetooth (which share chips and folders with Wi-Fi).
+        let other = ["regulatory.db", "rtl_nic", "bluetooth", "bt_ram", ".hcd", "hci"]
+            .iter()
+            .any(|o| low.contains(o));
+        if !failed || other || !WIFI_FIRMWARE.iter().any(|w| low.contains(w)) {
+            continue;
+        }
+        // "Direct firmware load for iwlwifi-x.ucode failed with error -2"
+        if let Some(rest) = line.split("firmware load for ").nth(1) {
+            return rest.split_whitespace().next().map(str::to_string);
+        }
+        return Some(line.trim().chars().take(100).collect());
+    }
+    None
+}
+
+/// This boot's kernel log, read once (it is long, and failed firmware loads
+/// happen when the driver starts).
+fn kernel_firmware_failure() -> Option<String> {
+    static FOUND: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    FOUND
+        .get_or_init(|| {
+            let log = out("journalctl", &["-k", "-b", "-o", "cat", "--no-pager", "-q"])
+                .filter(|l| !l.trim().is_empty())
+                .or_else(|| out("dmesg", &[]))?;
+            firmware_failure(&log)
+        })
+        .clone()
 }
 
 pub fn adapter() -> Adapter {
@@ -77,6 +124,9 @@ pub fn adapter() -> Adapter {
             }
         }
     }
+    if a.nm && (!a.present || a.state == "unavailable") {
+        a.missing_firmware = kernel_firmware_failure();
+    }
     a
 }
 
@@ -85,6 +135,11 @@ pub fn adapter() -> Adapter {
 pub fn problem(a: &Adapter, found: usize) -> Option<String> {
     if !a.nm {
         return Some("NetworkManager isn't running, so Wi-Fi can't be used.".into());
+    }
+    if let Some(fw) = &a.missing_firmware {
+        return Some(format!(
+            "The Wi-Fi adapter needs firmware Entropy_OS doesn't have ({fw})."
+        ));
     }
     if !a.present {
         return Some(if a.kernel {
@@ -107,8 +162,8 @@ pub fn problem(a: &Adapter, found: usize) -> Option<String> {
     }
     if a.state == "unavailable" {
         return Some(
-            "The Wi-Fi adapter isn't ready: it may need firmware Entropy_OS \
-             doesn't have."
+            "The Wi-Fi adapter is there but didn't start (no missing firmware \
+             was logged). Restarting the computer can help."
                 .into(),
         );
     }
@@ -199,6 +254,7 @@ mod tests {
             state: "disconnected".into(),
             hw_on: true,
             sw_on: true,
+            missing_firmware: None,
         };
         assert_eq!(problem(&ok, 3), None);
         assert!(problem(&ok, 0).unwrap().starts_with("Searching"));
@@ -217,6 +273,33 @@ mod tests {
             state: "unavailable".into(),
             ..ok
         };
-        assert!(problem(&fw, 0).unwrap().contains("firmware"));
+        assert!(problem(&fw, 0).unwrap().contains("didn't start"));
+        let fw = Adapter {
+            missing_firmware: Some("iwlwifi-so-a0-gf-a0-89.ucode".into()),
+            ..fw
+        };
+        assert!(problem(&fw, 0).unwrap().contains("iwlwifi-so-a0-gf-a0-89.ucode"));
+    }
+
+    #[test]
+    fn finds_missing_wifi_firmware() {
+        let log = "Loading firmware: regulatory.db\n\
+            cfg80211: failed to load regulatory.db\n\
+            amdgpu 0000:c4:00.0: Direct firmware load for amdgpu/x.bin failed with error -2\n\
+            iwlwifi 0000:01:00.0: Direct firmware load for iwlwifi-so-a0-gf-a0-89.ucode failed with error -2\n";
+        assert_eq!(firmware_failure(log).as_deref(), Some("iwlwifi-so-a0-gf-a0-89.ucode"));
+        assert_eq!(
+            firmware_failure("mt7921e 0000:02:00.0: Failed to load firmware\n").as_deref(),
+            Some("mt7921e 0000:02:00.0: Failed to load firmware")
+        );
+        assert_eq!(firmware_failure("cfg80211: failed to load regulatory.db\n"), None);
+        assert_eq!(
+            firmware_failure("r8169 0000:03:00.0: Direct firmware load for rtl_nic/rtl8168h-2.fw failed with error -2\n"),
+            None
+        );
+        assert_eq!(
+            firmware_failure("Bluetooth: hci0: Direct firmware load for mediatek/BT_RAM_CODE_MT7961_1_2_hdr.bin failed with error -2\n"),
+            None
+        );
     }
 }

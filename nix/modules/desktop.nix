@@ -143,6 +143,24 @@ in
       wireplumber.enable = true;
     };
     networking.networkmanager.enable = lib.mkDefault true;
+    # Wi-Fi through iwd, as SteamOS does: some adapters stay "unavailable"
+    # under wpa_supplicant and work under iwd.
+    networking.networkmanager.wifi.backend = lib.mkDefault "iwd";
+    # Firmware NixOS leaves out by default because it may not be shared
+    # freely (older Broadcom Wi-Fi and Bluetooth, the Xbox wireless dongle,
+    # MacBook cameras), on top of the linux-firmware bundle. Only these
+    # packages are let through; the rest of the system stays free.
+    hardware.enableAllFirmware = lib.mkDefault true;
+    nixpkgs.config.allowUnfreePredicate = lib.mkDefault (
+      pkg:
+      builtins.elem (lib.getName pkg) [
+        "broadcom-bt-firmware"
+        "b43-firmware"
+        "xone-dongle-firmware"
+        "facetimehd-calibration"
+        "facetimehd-firmware"
+      ]
+    );
     hardware.graphics.enable = true;
     # Build icon-theme.cache for each icon theme. NixOS only does this by
     # default with X11; without the caches every GTK4 app (Ghostty most of
