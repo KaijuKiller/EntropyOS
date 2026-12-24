@@ -1,0 +1,305 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index c126e4a..2519ec1 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,13 @@
+ 
+ All notable changes to play_killer. Versions follow [Semantic Versioning](https://semver.org/).
+ 
++## [Unreleased]
++
++- **Memory limit per game.** Proton options › Performance & overlay › *Memory limit* caps the
++  RAM a game may use, in GB. Past it the game's memory goes to swap, and with no swap left only
++  the game is stopped, so a runaway game can't freeze the desktop. Uses a systemd user scope
++  (`MemoryMax`); the game's log says when a limit applies.
++
+ ## [1.1.0]
+ 
+ - **winetricks is built in.** Installing runtimes (Visual C++, DirectX, .NET…) no longer needs
+diff --git a/README.md b/README.md
+index 5cea056..e845d4f 100644
+--- a/README.md
++++ b/README.md
+@@ -385,6 +385,7 @@ Two buttons on a game's page open its settings. **[ ]** (LB / RB on a controller
+ - **GameMode** (`gamemoderun`): asks the system for full CPU/GPU performance while you play.
+ - **MangoHud**: an overlay with the frame rate, frame times and CPU/GPU load. A Flatpak app gets it through the `org.freedesktop.Platform.VulkanLayer.MangoHud` Flatpak extension instead of the `mangohud` program.
+ - **Gamescope**: runs the game in its own compositor, for scaling, frame limits or HDR. **Gamescope options** are `-f` (full screen) unless you change them, e.g. `-f -W 2560 -H 1440 -r 60`. With MangoHud also on, the overlay runs inside Gamescope (`--mangoapp`).
++- **Memory limit**: the most RAM the game may use, in GB (0, the default, is no limit). Past it the system moves the game's memory to swap; if there's no swap left, only the game is stopped, never the desktop. It runs the game in a systemd scope (`systemd-run --user --scope -p MemoryMax=…`), so it needs systemd's user session, which nearly every desktop has. A limit can only take memory away: an installer that runs out of virtual memory needs more swap instead (on Windows, a bigger page file).
+ 
+ They apply to the game and its launch options, not to installers, winecfg or other tools. The game's log shows the full command.
+ 
+diff --git a/src/app.rs b/src/app.rs
+index be08d81..af3d9b6 100644
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -2864,15 +2864,15 @@ impl App {
+         }
+         if !installer && g.tools.any() {
+             cmd = g.tools.wrap(cmd);
+-            env_notes.push(format!(
+-                "started through {}",
+-                crate::tools::Tool::ALL
+-                    .iter()
+-                    .filter(|t| g.tools.on(**t))
+-                    .map(|t| t.name())
+-                    .collect::<Vec<_>>()
+-                    .join(", ")
+-            ));
++            let mut through: Vec<String> = crate::tools::Tool::ALL
++                .iter()
++                .filter(|t| g.tools.on(**t))
++                .map(|t| t.name().to_string())
++                .collect();
++            if g.tools.memory_limit_gb > 0 {
++                through.push(format!("a {} memory limit", g.tools.memory_limit()));
++            }
++            env_notes.push(format!("started through {}", through.join(", ")));
+         }
+         {
+             use std::io::Write;
+@@ -7194,6 +7194,20 @@ exit 0
+         goto(&mut app, gamescope);
+         app.dispatch(Action::Select);
+         assert!(!app.page_rows().contains(&PageRow::GamescopeArgs));
++        // A memory limit: typed in GB, 0 or empty for none; nonsense is refused.
++        goto(&mut app, PageRow::MemoryLimit);
++        app.dispatch(Action::Select);
++        app.dispatch(Action::ClearLine);
++        type_text(&mut app, "12");
++        assert_eq!(app.library.get("m").unwrap().tools.memory_limit_gb, 12);
++        goto(&mut app, PageRow::MemoryLimit);
++        app.dispatch(Action::Select);
++        app.dispatch(Action::ClearLine);
++        type_text(&mut app, "lots");
++        assert_eq!(app.library.get("m").unwrap().tools.memory_limit_gb, 12);
++        app.dispatch(Action::ClearLine);
++        type_text(&mut app, "0");
++        assert_eq!(app.library.get("m").unwrap().tools.memory_limit_gb, 0);
+         goto(&mut app, PageRow::AddEnv);
+         app.dispatch(Action::Select);
+         type_text(&mut app, "1BAD=x");
+diff --git a/src/gamecfg.rs b/src/gamecfg.rs
+index 26941a1..7c07192 100644
+--- a/src/gamecfg.rs
++++ b/src/gamecfg.rs
+@@ -80,6 +80,8 @@ pub enum PageRow {
+     /// Gamescope, MangoHud or GameMode on or off.
+     Tool(crate::tools::Tool),
+     GamescopeArgs,
++    /// RAM the game may use (`Tools::memory_limit_gb`).
++    MemoryLimit,
+     /// Hide the game from the library's lists, or show it again.
+     Hide,
+     /// Add (or remove) the game's entry in the desktop's applications menu.
+@@ -161,6 +163,9 @@ pub enum GameText {
+     GamescopeArgs {
+         id: String,
+     },
++    MemoryLimit {
++        id: String,
++    },
+ }
+ 
+ /// Files picked on the game pages.
+@@ -527,6 +532,11 @@ impl App {
+                 g.tools.gamescope_args(),
+                 GameText::GamescopeArgs { id },
+             ),
++            PageRow::MemoryLimit => self.text_modal(
++                "Memory limit in GB (0: no limit)",
++                g.tools.memory_limit_gb.to_string(),
++                GameText::MemoryLimit { id },
++            ),
+             PageRow::Env(i) => self.entry_text(PageRow::Env(i)),
+             PageRow::AddEnv => self.text_modal(
+                 "New variable (NAME=value)",
+@@ -853,6 +863,31 @@ impl App {
+                 };
+                 self.save_library();
+             }
++            GameText::MemoryLimit { ref id } => {
++                let v = value.trim().trim_end_matches(['G', 'g', 'B', 'b']).trim();
++                let gb = match v {
++                    "" => 0,
++                    v => match v.parse::<u32>() {
++                        Ok(n) if n <= 4096 => n,
++                        _ => {
++                            self.toast("Type a whole number of GB, or 0 for no limit", true);
++                            return again(t, value);
++                        }
++                    },
++                };
++                let g = self.library.get_mut(id)?;
++                g.tools.memory_limit_gb = gb;
++                let name = g.name.clone();
++                self.save_library();
++                self.toast(
++                    if gb == 0 {
++                        format!("{name}: no memory limit")
++                    } else {
++                        format!("{name} may use {gb} GB of RAM")
++                    },
++                    false,
++                );
++            }
+             GameText::Env { id, index } => {
+                 let v = value.trim();
+                 if v.is_empty() {
+@@ -1519,6 +1554,7 @@ fn tool_rows(g: &Game, v: &mut Vec<PageRow>) {
+     if g.tools.gamescope {
+         v.push(PageRow::GamescopeArgs);
+     }
++    v.push(PageRow::MemoryLimit);
+     v.push(PageRow::Section("Library & shortcuts"));
+     v.extend([
+         PageRow::Hide,
+diff --git a/src/tools.rs b/src/tools.rs
+index 3b5c895..699e506 100644
+--- a/src/tools.rs
++++ b/src/tools.rs
+@@ -1,6 +1,7 @@
+ //! Gamescope, MangoHud and GameMode: programs a game can be started through, switched on per
+ //! game on its options page. They wrap the launch command the way Steam's launch options
+-//! (`gamemoderun gamescope -f -- mangohud %command%`) do.
++//! (`gamemoderun gamescope -f -- mangohud %command%`) do. A memory limit runs the game in a
++//! systemd scope with a RAM ceiling, outside the rest.
+ 
+ use crate::diagnose::Problem;
+ use crate::distro::{self, Pkg};
+@@ -19,6 +20,21 @@ pub struct Tools {
+     pub gamescope: bool,
+     /// Gamescope's options (empty: `-f`, full screen at the display's size).
+     pub gamescope_args: String,
++    /// RAM the game may use, in GB (0: no limit). Past it the system moves the game's memory
++    /// to swap; with no swap left, only the game is stopped, never the desktop.
++    #[serde(skip_serializing_if = "is_zero")]
++    pub memory_limit_gb: u32,
++}
++
++fn is_zero(v: &u32) -> bool {
++    *v == 0
++}
++
++/// Whether the user's systemd instance is there to start scopes (systemd-run --user).
++pub fn user_systemd() -> bool {
++    which("systemd-run").is_some()
++        && std::env::var_os("XDG_RUNTIME_DIR")
++            .is_some_and(|d| PathBuf::from(d).join("systemd/private").exists())
+ }
+ 
+ /// One of the tools.
+@@ -90,7 +106,15 @@ impl Tools {
+     }
+ 
+     pub fn any(&self) -> bool {
+-        Tool::ALL.iter().any(|t| self.on(*t))
++        Tool::ALL.iter().any(|t| self.on(*t)) || self.memory_limit_gb > 0
++    }
++
++    /// The memory limit in words, for the options page and the log.
++    pub fn memory_limit(&self) -> String {
++        match self.memory_limit_gb {
++            0 => "no limit".to_string(),
++            n => format!("{n} GB"),
++        }
+     }
+ 
+     /// Gamescope's options as typed, or the default.
+@@ -106,6 +130,23 @@ impl Tools {
+     /// a Flatpak app gets MangoHud through `MANGOHUD=1` and the Flatpak extension instead.
+     pub fn prefix(&self, flatpak: bool) -> Vec<String> {
+         let mut v = Vec::new();
++        if self.memory_limit_gb > 0 {
++            // A scope runs the command as the same process (play_killer still waits on it),
++            // in its own cgroup with the ceiling.
++            v.extend(
++                [
++                    "systemd-run",
++                    "--user",
++                    "--scope",
++                    "--quiet",
++                    "--collect",
++                    "-p",
++                ]
++                .map(String::from),
++            );
++            v.push(format!("MemoryMax={}G", self.memory_limit_gb));
++            v.push("--".to_string());
++        }
+         if self.gamemode {
+             v.push("gamemoderun".to_string());
+         }
+@@ -143,6 +184,13 @@ impl Tools {
+                 ));
+             }
+         }
++        if self.memory_limit_gb > 0 && !user_systemd() {
++            v.push(Problem::err(
++                "A memory limit is set for this game, but this system can't apply one",
++                "Memory limits need systemd's user session (systemd-run --user). Set the limit \
++                 to 0 on the game's Proton options page to start it without one.",
++            ));
++        }
+         if self.mangohud && self.gamescope && which("mangoapp").is_none() {
+             v.push(Problem::err(
+                 "MangoHud inside Gamescope needs MangoHud's mangoapp, which isn't installed",
+@@ -286,6 +334,39 @@ mod tests {
+         assert_eq!(gs.prefix(false), ["gamescope", "-f", "--"]);
+     }
+ 
++    #[test]
++    fn memory_limit_wraps_outside_the_rest() {
++        let t = Tools {
++            gamemode: true,
++            memory_limit_gb: 12,
++            ..Default::default()
++        };
++        assert!(t.any());
++        let mut c = Command::new("wine");
++        c.arg("game.exe");
++        assert_eq!(
++            argv(&t.wrap(c)),
++            [
++                "systemd-run",
++                "--user",
++                "--scope",
++                "--quiet",
++                "--collect",
++                "-p",
++                "MemoryMax=12G",
++                "--",
++                "gamemoderun",
++                "wine",
++                "game.exe"
++            ]
++        );
++        assert_eq!(t.memory_limit(), "12 GB");
++        assert_eq!(Tools::default().memory_limit(), "no limit");
++        // Left out of the saved library when there's none.
++        let json = serde_json::to_string(&Tools::default()).unwrap();
++        assert!(!json.contains("memory_limit_gb"));
++    }
++
+     #[test]
+     fn missing_tools_are_errors() {
+         let t = Tools {
+diff --git a/src/ui.rs b/src/ui.rs
+index 24271b6..6b89530 100644
+--- a/src/ui.rs
++++ b/src/ui.rs
+@@ -1862,6 +1862,15 @@ fn draw_game_page(f: &mut Frame, app: &mut App, body: Rect) {
+                 Span::styled(g.tools.gamescope_args(), Style::new().fg(t.white)),
+                 Span::styled("  (Enter to change)", dim),
+             ],
++            PageRow::MemoryLimit => vec![
++                Span::raw("Memory limit"),
++                Span::styled("  ", dim),
++                Span::styled(g.tools.memory_limit(), Style::new().fg(t.white)),
++                Span::styled(
++                    "  RAM this game may use; past it, swap (Enter to change)",
++                    dim,
++                ),
++            ],
+             PageRow::Winecfg => vec![
+                 Span::raw("Run winecfg"),
+                 Span::styled(

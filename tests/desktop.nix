@@ -69,6 +69,12 @@ let
     exec /run/current-system/sw/bin/entropy-session
   '';
   # Stands in for the installer's root helper: two disks, no installing.
+  # play_killer's memory limit: a user scope with MemoryMax gets the ceiling
+  # (the memory controller is delegated to the user's systemd).
+  scopeLimit = pkgs.writeShellScript "scope-limit" ''
+    systemd-run --user --scope --quiet --collect -p MemoryMax=64M -- \
+      sh -c 'cat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.max"'
+  '';
   # The adjust screen on the test's one output (its name has a space).
   edgesWindow = pkgs.writeShellScript "edges-window" "exec entropy-edges 'Pinnacle Window'";
   # Wi-Fi as NetworkManager would list it, for the installer's Network page.
@@ -215,6 +221,9 @@ pkgs.testers.runNixOSTest {
         machine.succeed("getfacl -p /Games/Test/game.exe | grep -q '^mask::rw'")
         machine.succeed("getfacl -p /Games/Test | grep -qx 'default:group:users:rwx'")
         machine.succeed("rm -r /Games/Test")
+
+    with subtest("a game's memory limit (play_killer) takes effect"):
+        assert machine.succeed(as_alice("${scopeLimit}")).strip() == str(64 * 1024 * 1024)
 
     with subtest("system theme files are in place"):
         machine.succeed("test -f /etc/entropy/theme/palette.toml")
