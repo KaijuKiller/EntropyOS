@@ -132,6 +132,21 @@
       nixosModules.default = {
         imports = [ ./nix/modules ];
         nixpkgs.overlays = [ self.overlays.default ];
+        # Firmware NixOS leaves out by default because it may not be shared
+        # freely (older Broadcom Wi-Fi and Bluetooth, the Xbox wireless dongle,
+        # MacBook cameras), on top of the linux-firmware bundle. Only these
+        # packages are let through; the rest of the system stays free.
+        hardware.enableAllFirmware = lib.mkDefault true;
+        nixpkgs.config.allowUnfreePredicate = lib.mkDefault (
+          pkg:
+          builtins.elem (lib.getName pkg) [
+            "broadcom-bt-firmware"
+            "b43-firmware"
+            "xone-dongle-firmware"
+            "facetimehd-calibration"
+            "facetimehd-firmware"
+          ]
+        );
         # Which commit this is, so the system knows when there's a newer one.
         entropy.updates.revision = self.rev or "unknown";
       };
