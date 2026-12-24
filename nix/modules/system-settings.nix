@@ -120,8 +120,8 @@ let
           [[ "$full" != *:* ]] || die "A name can't contain ':'."
           IFS= read -r password || true
           [ -n "$password" ] || die "A password is needed."
-          groups=(-G "networkmanager,video,audio")
-          [ "$kind" = admin ] && groups=(-G "wheel,networkmanager,video,audio")
+          groups=(-G "users,networkmanager,video,audio")
+          [ "$kind" = admin ] && groups=(-G "users,wheel,networkmanager,video,audio")
           useradd -m -c "$full" "''${groups[@]}" "$name"
           printf '%s:%s\n' "$name" "$password" | chpasswd
           echo "Added $name."

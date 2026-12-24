@@ -143,6 +143,19 @@ in
       wireplumber.enable = true;
     };
     networking.networkmanager.enable = lib.mkDefault true;
+    # /Games: one folder for games that every user can install into. Wine
+    # and Proton show the root of the filesystem as Z:, so this is Z:\Games
+    # in every prefix, where people expect to put games (and where an
+    # installer otherwise fails: only root may create folders in /). The
+    # default ACL keeps whatever anyone installs writable by all users.
+    systemd.tmpfiles.settings."10-entropy-games"."/Games" = {
+      d = {
+        mode = "2775";
+        user = "root";
+        group = "users";
+      };
+      "A+".argument = "group:users:rwx,default:group:users:rwx,default:mask::rwx";
+    };
     # Wi-Fi through iwd, as SteamOS does: some adapters stay "unavailable"
     # under wpa_supplicant and work under iwd.
     networking.networkmanager.wifi.backend = lib.mkDefault "iwd";

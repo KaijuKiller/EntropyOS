@@ -149,6 +149,9 @@ pkgs.testers.runNixOSTest {
         target.wait_for_unit("multi-user.target")
         target.succeed("id ada")
         target.succeed("id -nG ada | grep -w wheel")
+        # Z:\Games in Wine and Proton: ada can install games there.
+        target.succeed("id -nG ada | grep -w users")
+        target.succeed("su ada -c 'mkdir -p /Games/Test && touch /Games/Test/game.exe && rm -r /Games/Test'")
         # The name and password, apostrophes and all, survived.
         target.succeed("getent passwd ada | grep \"Ada O'Lovelace\"")
         shadow = target.succeed("getent shadow ada | cut -d: -f2").strip()

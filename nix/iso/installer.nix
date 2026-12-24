@@ -172,7 +172,7 @@ let
           > /mnt/etc/nixos/hardware-configuration.nix
         cp ${configuration} /mnt/etc/nixos/configuration.nix
         chmod 644 /mnt/etc/nixos/*
-        nixos-enter --root /mnt -- useradd -m -c "$full" -G wheel,networkmanager,video,audio "$user" >/dev/null
+        nixos-enter --root /mnt -- useradd -m -c "$full" -G users,wheel,networkmanager,video,audio "$user" >/dev/null
         printf '%s:%s\n' "$user" "$(get password)" | nixos-enter --root /mnt -- chpasswd >/dev/null
         if [ -n "$tz" ]; then ln -sfn "/etc/zoneinfo/$tz" /mnt/etc/localtime; fi
         home=/mnt/home/$user

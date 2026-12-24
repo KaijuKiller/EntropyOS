@@ -204,6 +204,14 @@ pkgs.testers.runNixOSTest {
         machine.succeed("test -f /home/alice/.config/qt6ct/qt6ct.conf")
         machine.succeed("grep -q /etc/entropy/theme /home/alice/.config/gtk-4.0/gtk.css")
 
+    with subtest("/Games (Z:\\Games in Wine and Proton) is open to every user"):
+        machine.succeed("su alice -c 'mkdir /Games/Test && touch /Games/Test/game.exe'")
+        # Made by alice, still writable by every user (the default ACL).
+        machine.succeed("getfacl -p /Games/Test/game.exe | grep -q '^group:users:rwx'")
+        machine.succeed("getfacl -p /Games/Test/game.exe | grep -q '^mask::rw'")
+        machine.succeed("getfacl -p /Games/Test | grep -qx 'default:group:users:rwx'")
+        machine.succeed("rm -r /Games/Test")
+
     with subtest("system theme files are in place"):
         machine.succeed("test -f /etc/entropy/theme/palette.toml")
         machine.succeed("test -f /etc/entropy/pinnacle/pinnacle.toml")
