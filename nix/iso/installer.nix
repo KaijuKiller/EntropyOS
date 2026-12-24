@@ -192,7 +192,7 @@ let
         nmdir=/etc/NetworkManager/system-connections
         if [ -d "$nmdir" ]; then
           for f in "$nmdir"/*.nmconnection; do
-            [ -f "$f" ] && grep -q '^type=wifi' "$f" || continue
+            if ! { [ -f "$f" ] && grep -q '^type=wifi' "$f"; }; then continue; fi
             install -D -m 600 -o root -g root /dev/null "/mnt$nmdir/$(basename "$f")"
             grep -v '^permissions=' "$f" > "/mnt$nmdir/$(basename "$f")"
           done
