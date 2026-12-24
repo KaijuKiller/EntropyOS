@@ -172,6 +172,7 @@ pub fn settings_icon(id: &str) -> char {
         "network" => '↑',
         "bluetooth" => '•',
         "power" => '○',
+        "memory" => '≈',
         "updates" => '↓',
         "about" => '+',
         _ => '•',

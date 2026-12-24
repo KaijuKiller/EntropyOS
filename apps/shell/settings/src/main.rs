@@ -166,6 +166,7 @@ impl App {
             "network" => sys::network::rows(&self.sys.network),
             "bluetooth" => sys::bluetooth::rows(&self.sys.bluetooth),
             "power" => sys::power::rows(&self.sys.power, &self.cfg.power),
+            "memory" => sys::memory::rows(&self.sys.memory),
             "display" => sys::display::rows(&self.sys.display, &self.cfg.night),
             "users" => sys::users::rows(&self.sys.users),
             "updates" => sys::updates::rows(&self.sys.updates),
@@ -448,6 +449,7 @@ impl App {
             "network" => network::key(&self.sys.network, field, k),
             "bluetooth" => bluetooth::key(&self.sys.bluetooth, field, k),
             "power" => power::key(&self.sys.power, field, k),
+            "memory" => memory::key(&mut self.sys.memory, field, k),
             "display" => display::key(&mut self.sys.display, field, k),
             "users" => users::key(&self.sys.users, field, k),
             "updates" => updates::key(&self.sys.updates, field, k),
@@ -1243,6 +1245,7 @@ impl App {
             (_, _, "power") => "←→ change · Enter choose · ^S apply the timers",
             (_, _, "display") => "Enter pick an output · ←→ change · ^S apply",
             (_, _, "users") => "Enter options · a add a user",
+            (_, _, "memory") => "Enter choose · ←→ size · for everyone: admin password",
             (_, _, "updates") => "Enter choose · versions need the admin password",
             _ => "↑↓ choose · Enter select · ^S apply · Esc back",
         };

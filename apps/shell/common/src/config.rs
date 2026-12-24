@@ -531,6 +531,7 @@ pub const SETTINGS_PAGES: &[(&str, &str, bool)] = &[
     ("bluetooth", "Bluetooth", true),
     ("keyboard", "Keyboard & mouse", true),
     ("power", "Power", true),
+    ("memory", "Memory", true),
     ("updates", "Backups & updates", true),
     ("users", "Users", true),
     ("about", "About", true),

@@ -6,6 +6,7 @@
 
 pub mod bluetooth;
 pub mod display;
+pub mod memory;
 pub mod network;
 pub mod power;
 pub mod sound;
@@ -25,6 +26,7 @@ pub const PAGES: &[&str] = &[
     "network",
     "bluetooth",
     "power",
+    "memory",
     "updates",
     "users",
 ];
@@ -308,6 +310,7 @@ pub struct Sys {
     pub network: Option<network::State>,
     pub bluetooth: Option<bluetooth::State>,
     pub power: Option<power::State>,
+    pub memory: Option<memory::State>,
     pub display: Option<display::State>,
     pub users: Option<users::State>,
     pub updates: Option<updates::State>,
@@ -319,6 +322,7 @@ pub enum Probe {
     Network(network::State),
     Bluetooth(bluetooth::State),
     Power(power::State),
+    Memory(memory::State),
     Display(display::State),
     Users(users::State),
     Updates(updates::State),
@@ -331,6 +335,7 @@ pub fn probe(page: &str) -> Option<Probe> {
         "network" => Probe::Network(network::probe()),
         "bluetooth" => Probe::Bluetooth(bluetooth::probe()),
         "power" => Probe::Power(power::probe()),
+        "memory" => Probe::Memory(memory::probe()),
         "display" => Probe::Display(display::probe()),
         "users" => Probe::Users(users::probe()),
         "updates" => Probe::Updates(updates::probe()),
@@ -345,6 +350,11 @@ impl Sys {
             Probe::Network(s) => self.network = Some(s),
             Probe::Bluetooth(s) => self.bluetooth = Some(s),
             Probe::Power(s) => self.power = Some(s),
+            Probe::Memory(mut s) => {
+                // Keep a size picked with ←→ and not applied yet.
+                s.draft = self.memory.as_ref().and_then(|m| m.draft);
+                self.memory = Some(s);
+            }
             Probe::Display(s) => {
                 // Keep unapplied edits; take the new reading otherwise.
                 match &mut self.display {

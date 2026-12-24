@@ -190,7 +190,9 @@ in
         Computer-wide choices made in Settings, normally read from
         /etc/nixos/entropy.json. Keys: bluetooth (bool), lid, lidPlugged and
         powerKey (logind actions), autoLogin (a user name, or ""), userMenu
-        (bool: list users on the login screen).
+        (bool: list users on the login screen), swap ("auto": compressed RAM;
+        "none"; or a number: a swap file of that many GB on disk as well,
+        which Wine and Proton programs see as their page file).
       '';
     };
     flake = lib.mkOption {
@@ -231,6 +233,16 @@ in
       user = get "autoLogin" "";
       command = "/run/current-system/sw/bin/entropy-session";
     };
+
+    # Settings › Memory: virtual memory (the page file Wine and Proton
+    # programs see is RAM + swap).
+    zramSwap.enable = lib.mkIf (get "swap" "auto" == "none") false;
+    swapDevices = lib.mkIf (builtins.isInt (get "swap" "auto") && get "swap" "auto" > 0) [
+      {
+        device = "/var/lib/swapfile";
+        size = get "swap" "auto" * 1024;
+      }
+    ];
 
     # Settings › Power: battery and power modes.
     services.upower.enable = lib.mkDefault true;
