@@ -15,7 +15,7 @@ top step shows the usual taskbar information.
 | Shell UI | **Step menu**, **dock**, **Settings** (Rust; layer-shell, and a terminal app for Settings) | Work on any wlroots-protocol compositor: Pinnacle and niri both |
 | Browser | **Ladybird** (default) and **Firefox**, both installed | `entropy.browser.default`; the installer will ask |
 | Login | **greetd** + tuigreet, shown in Ghostty under a niri kiosk with the on-screen keyboard | Falls back to tuigreet on the console |
-| Installer | **Calamares** | NixOS's Calamares setup, extended to write an Entropy config with the chosen editions |
+| Installer | **entropy-install** | A terminal app in the Settings style; copies a ready-made system (docs/manual.md, T6) |
 | Boot | **systemd-boot** + Plymouth | Boot menu lists previous system generations |
 | Filesystem | **btrfs** | Snapshots for `/home`; the system itself rolls back through generations |
 | Theme | One palette file → generated configs | `theme/palette.toml`, the "Entropy" palette shared with the Entropy apps |
@@ -64,7 +64,9 @@ entropyos/
 │   └── desktop.nix           # boots a VM into the desktop and screenshots it
 └── docs/
     ├── keybindings.md
-    ├── style-guide.md        # how Entropy apps look and behave
+    ├── style-guide.md        # how Entropy apps look and behave (Book 1)
+    ├── manual.md             # technical manual: system, install, hardware, firmware (Book 2)
+    ├── style-guide/          # the books as a website (build-style-guide.py)
     └── software-checklist.md # apps still to write or package
 ```
 

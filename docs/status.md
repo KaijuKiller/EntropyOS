@@ -163,12 +163,7 @@ how things should look is [style-guide.md](style-guide.md).
       `~/.config/entropy/screen-edges`. Checked in the desktop VM test and
       by hand on the live ISO's own display path in QEMU. Not yet: niri, the login screen and
       the boot screens (those draw before the desktop)
-- [x] Wi-Fi through iwd (as SteamOS) instead of wpa_supplicant, and the
-      older Broadcom Wi-Fi firmware (b43) NixOS leaves out as non-free
-      (allowed alone, in the flake's module). The other non-free firmware
-      (Xbox dongle, Broadcom Bluetooth, MacBook cameras) downloads from
-      Microsoft's and Apple's servers when built, which this build machine
-      can't reach: left out for now.
+- [x] Wi-Fi through iwd (as SteamOS) instead of wpa_supplicant.
       "Needs firmware" only when the kernel log shows a Wi-Fi firmware load
       failing, naming the file
 - [ ] Why the live USB found no Wi-Fi on the test computer: waiting on its
@@ -185,6 +180,20 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] play_killer: a memory limit per game (Proton options › Performance &
       overlay), a systemd user scope with MemoryMax. On play_killer's
       `memory-limit` branch, carried here as a patch until it's released
+
+### Firmware and docs (25 December)
+- [x] Firmware Entropy_OS may not ship (Broadcom Bluetooth, older Broadcom
+      Wi-Fi b43) downloads onto the computer from Settings › Network ›
+      Extra firmware (`firmware` in entropy.json); the ISO carries only
+      firmware that may be passed on, so it can be hosted anywhere.
+      `checks.firmware-setting` evaluates it
+- [x] Fixed: entropy-system refused `swap`, so Settings › Memory couldn't
+      apply; the desktop test now checks both keys through the helper
+- [x] The docs are three books on one site (docs/style-guide/): Book 1 the
+      style guide, Book 2 the technical manual (docs/manual.md: system,
+      install, /etc/nixos, updates, hardware, firmware and drivers and how
+      to get the ones not shipped, building and tests), Book 3 Hardware &
+      firmware (empty for now)
 
 ## In progress
 

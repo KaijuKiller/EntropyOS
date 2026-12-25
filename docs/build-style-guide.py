@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Builds docs/style-guide/, the style guide as a website.
+"""Builds docs/style-guide/, the Entropy_OS books as a website: the style
+guide (index.html), the technical manual (manual.html, from docs/manual.md)
+and Hardware & firmware (hardware.html, empty for now).
 
     python3 docs/build-style-guide.py [--out DIR] [--fragment FILE]
 
@@ -40,7 +42,7 @@ def read(*p):
 # --- Markdown, the subset the guide uses ---------------------------------------
 
 def slug(text):
-    m = re.match(r'(F|OS|A)(\d+)\.', text)
+    m = re.match(r'(F|OS|A|T)(\d+)\.', text)
     if m:
         return (m.group(1) + m.group(2)).lower()
     m = re.match(r'Part (\d+)', text)
@@ -102,7 +104,7 @@ def markdown(text, after_heading):
             elif level == 1:
                 out.append(f'<h1 class="doc-title" id="{hid}">{inline(title)}</h1>')
             elif level == 2:
-                rm = re.match(r'((?:F|OS|A)\d+)\. (.*)', title)
+                rm = re.match(r'((?:F|OS|A|T)\d+)\. (.*)', title)
                 if rm:
                     out.append(f'<h2 id="{hid}"><span class="rid">{rm.group(1)}</span>{inline(rm.group(2))}</h2>')
                     toc.append((2, hid, title))
@@ -353,6 +355,9 @@ header.top{background:var(--void);border-bottom:2px solid var(--accent);padding:
 .parts a span{display:block;color:var(--bright);font-size:12px;letter-spacing:.08em}
 .parts a:hover{background:var(--accent);color:#fff}
 .parts a:hover span{color:#fff}
+.parts a.on{background:var(--accent);color:#fff}
+.parts a.on span{color:#fff}
+.empty{color:var(--muted);font:15px "IBM Plex Mono",monospace;padding:48px 0 96px}
 .strip{display:grid;grid-template-columns:repeat(13,1fr);height:22px;margin-top:clamp(28px,4vw,48px);max-width:1240px;margin-inline:auto}
 .layout{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:240px minmax(0,1fr);gap:48px;padding:40px max(5vw,16px) 80px}
 nav.toc{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);border:2px solid var(--accent);font:14px/1.2 "IBM Plex Mono",monospace}
@@ -486,20 +491,6 @@ def main():
         'os9': cursors,
         'os10': icons_specimen(),
     }
-    body, toc = markdown(read('docs', 'style-guide.md'), lambda hid: specimens.get(hid))
-    # The intro (everything before Part 1) goes in the header instead.
-    intro_end = body.index('<h1 class="part"')
-    body = body[intro_end:]
-
-    nav = []
-    for level, hid, title in toc:
-        if level == 1:
-            nav.append(f'<a class="p" href="#{hid}">{html.escape(title)}</a>')
-        else:
-            m = re.match(r'((?:F|OS|A)\d+)\. (.*)', title)
-            idt, name = (m.group(1), m.group(2)) if m else ('·', title)
-            nav.append(f'<a href="#{hid}"><span class="id">{idt}</span>{html.escape(name)}</a>')
-
     pal = tomllib.loads(read('theme', 'palette.toml'))
     strip = ''.join(f'<span style="background:{c}"></span>' for c in
                     [pal['bg'][k] for k in ('void', 'base', 'surface', 'raised', 'line')] +
@@ -508,40 +499,82 @@ def main():
     css = CSS.replace('CURSOR_DEFAULT', cursor_css(cur_svgs['default'], 4, 2)).replace(
         'CURSOR_POINTER', cursor_css(cur_svgs['pointer'], 13, 2))
     origin = svg_inner(read('theme', 'brand', 'origin.svg'))
-    page = f'''<title>Entropy_OS style guide</title>
-<meta name="claude:search" content="The Entropy_OS style guide: the colours, themes, shapes, type, marks and motion shared by the OS and its apps, then the rules for the boot splash, login, desktop, wallpapers, dock, step menu, cursors and terminal apps. Set in the OS's own red-and-black look with square corners, with live specimens of the palette, marks, wallpapers and cursors. A brand book and design-system reference.">
+
+    def book(source, extra=lambda hid: None):
+        """A book's (body, side index) from its Markdown, without the intro."""
+        body, toc = markdown(read('docs', source), extra)
+        body = body[body.index('<h1 class="part"'):]
+        nav = []
+        for level, hid, title in toc:
+            if level == 1:
+                nav.append(f'<a class="p" href="#{hid}">{html.escape(title)}</a>')
+            else:
+                m = re.match(r'((?:F|OS|A|T)\d+)\. (.*)', title)
+                idt, name = (m.group(1), m.group(2)) if m else ('·', title)
+                nav.append(f'<a href="#{hid}"><span class="id">{idt}</span>{html.escape(name)}</a>')
+        return body, ''.join(nav)
+
+    # The three books, one page each; the header's buttons go between them.
+    books = [
+        ('index.html', 'Style guide', 'style guide',
+         'How Entropy_OS and its apps look and behave, for the people and the tools that build them. '
+         'Every rule has an id to cite and the exact value where there is one.',
+         'The Entropy_OS style guide: the colours, themes, shapes, type, marks and motion shared by the OS and its apps, then the rules for the boot splash, login, desktop, wallpapers, dock, step menu, cursors and terminal apps. Set in the OS\'s own red-and-black look with square corners, with live specimens of the palette, marks, wallpapers and cursors. A brand book and design-system reference.',
+         book('style-guide.md', lambda hid: specimens.get(hid)),
+         'Generated from docs/style-guide.md by docs/build-style-guide.py. Edit the Markdown, then run the script. IBM Plex is under the SIL Open Font License (fonts/LICENSE.txt).'),
+        ('manual.html', 'Technical manual', 'technical manual',
+         'How Entropy_OS is built, installed, changed, updated and repaired, what hardware it supports, '
+         'and how to get the firmware and drivers it can\'t ship. Every section has an id to cite.',
+         'The Entropy_OS technical manual: the NixOS flake and module, sessions and shell, the installer and disk layout, /etc/nixos and entropy.json, the entropy-system helper, updates and rollback, virtual memory and the Games folder, supported hardware, non-free firmware and drivers and how to get them, building the ISO and the tests.',
+         book('manual.md'),
+         'Generated from docs/manual.md by docs/build-style-guide.py. Edit the Markdown, then run the script.'),
+        ('hardware.html', 'Hardware &amp; firmware', 'hardware &amp; firmware',
+         'Empty for now. Supported hardware, firmware and drivers are in the technical manual, Part 3.',
+         'Entropy_OS hardware and firmware: an empty book for now; the technical manual covers hardware, firmware and drivers.',
+         ('<p class="empty">This book is empty for now. See the <a href="manual.html#part-3">technical manual, Part 3</a>.</p>', ''),
+         'Generated by docs/build-style-guide.py.'),
+    ]
+    os.makedirs(args.out, exist_ok=True)
+    for n, (fname, title, short, intro, search, (body, nav), foot) in enumerate(books):
+        cur = ' class="on" aria-current="page"'
+        buttons = ''.join(
+            f'<a{cur if b[0] == fname else ""} href="{b[0]}"><span>BOOK {i + 1}</span>{b[1]}</a>'
+            for i, b in enumerate(books))
+        side = (f'<nav class="toc" aria-label="Sections"><div class="h">entropy · {short}</div><div class="list">{nav}</div></nav>'
+                if nav else '<div></div>')
+        page = f'''<title>Entropy_OS {title.replace("&amp;", "&").lower() if n else "style guide"}</title>
+<meta name="claude:search" content="{html.escape(search)}">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>{css}</style>
 <header class="top"><div class="in">
 <div><div class="mark">{origin}</div><div class="word">ENTROPY_OS</div></div>
-<div><h1>Style guide</h1>
-<p>How Entropy_OS and its apps look and behave, for the people and the tools that build them. Every rule has an id to cite and the exact value where there is one.</p>
-<div class="parts"><a href="#part-1"><span>PART 1</span>Foundations</a><a href="#part-2"><span>PART 2</span>The OS</a><a href="#part-3"><span>PART 3</span>Applications</a></div>
+<div><h1>{title}</h1>
+<p>{intro}</p>
+<div class="parts">{buttons}</div>
 </div></div>
 <div class="strip">{strip}</div>
 </header>
 <div class="layout">
-<nav class="toc" aria-label="Sections"><div class="h">entropy · style guide</div><div class="list">{"".join(nav)}</div></nav>
+{side}
 <main>{body}</main>
 </div>
-<footer>Generated from docs/style-guide.md by docs/build-style-guide.py. Edit the Markdown, then run the script. IBM Plex is under the SIL Open Font License (fonts/LICENSE.txt).</footer>
+<footer>{foot}</footer>
 <script>{JS}</script>
 '''
-    if args.fragment:
-        with open(args.fragment, 'w', encoding='utf-8') as f:
+        if args.fragment and fname == 'index.html':
+            with open(args.fragment, 'w', encoding='utf-8') as f:
+                f.write(page)
+        page = ('<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n'
+                '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + page)
+        with open(os.path.join(args.out, fname), 'w', encoding='utf-8') as f:
             f.write(page)
-    page = ('<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n'
-            '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + page)
-    os.makedirs(args.out, exist_ok=True)
-    with open(os.path.join(args.out, 'index.html'), 'w', encoding='utf-8') as f:
-        f.write(page)
+        print(f'{args.out}/{fname}: {len(page) // 1024} KB')
     # The wallpapers it shows; the fonts and GIFs already live in the folder.
     walls = os.path.join(args.out, 'wallpapers')
     os.makedirs(walls, exist_ok=True)
     for svg in os.listdir(path('theme', 'wallpapers')):
         if svg.endswith('.svg'):
             shutil.copyfile(path('theme', 'wallpapers', svg), os.path.join(walls, svg))
-    print(f'{args.out}/index.html: {len(page) // 1024} KB')
 
 
 if __name__ == '__main__':
