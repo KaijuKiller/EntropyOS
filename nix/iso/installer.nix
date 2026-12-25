@@ -172,7 +172,8 @@ let
           --option max-substitution-jobs 4 2>&1 | tee -a "$log"
         # The computer starts only if the boot loader and its entries are there.
         [ -f /mnt/boot/EFI/BOOT/BOOTX64.EFI ] || die "The boot loader wasn't put on $disk."
-        compgen -G "/mnt/boot/loader/entries/*.conf" >/dev/null || die "The boot loader has no Entropy_OS entry on $disk."
+        entries=(/mnt/boot/loader/entries/nixos-*.conf)
+        [ -f "''${entries[0]}" ] || die "The boot loader has no Entropy_OS entry on $disk."
 
         step 5 "Setting up $user"
         mkdir -p /mnt/etc/nixos
