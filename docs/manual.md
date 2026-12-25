@@ -150,6 +150,15 @@ are on the USB already, and the installer copies one. It makes:
 The system finds its partitions by these names, not by disk ids, which is why
 one ready-made system fits every computer.
 
+systemd-boot goes on the disk twice: as itself, with a boot entry in the
+firmware, and at the fallback path `EFI/BOOT/BOOTX64.EFI`, which firmware
+starts without an entry. Some firmware refuses new entries; the install then
+carries on, and the computer still starts.
+
+If an install fails, the screen says which step, and everything it did is in
+`/tmp/entropy-install.log` on the live USB (gone after a restart). A finished
+install keeps its log in `/var/log/entropy-install.log`.
+
 ## T7. /etc/nixos
 
 | File | Who changes it | What it holds |

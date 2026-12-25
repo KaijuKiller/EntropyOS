@@ -195,6 +195,24 @@ how things should look is [style-guide.md](style-guide.md).
       to get the ones not shipped, building and tests), Book 3 Hardware &
       firmware (empty for now)
 
+### Mini PC and TV feedback (25 December)
+- [x] Wi-Fi and screen edges work on the test TV
+- [x] The install on a mini PC (one NVMe drive, Erase) erased the disk but
+      didn't boot, and the screen showed "stopped" over a success line.
+      Fixed: systemd-boot no longer stops when firmware refuses a boot
+      entry (graceful; the fallback BOOTX64.EFI is there); the helper's
+      errors reach the screen (set -E); full log in
+      /tmp/entropy-install.log, kept in /var/log; a check that the boot
+      loader and its entry are on the disk. Installing into free space with
+      old filesystem signatures fixed too. The installer test installs once
+      with read-only EFI variables
+- [ ] The boot splash isn't seen on a TV: the graphics driver loads after the
+      splash starts, switching the screen mode, and the TV re-syncs. Could
+      load the Intel and AMD drivers in the initrd (one mode switch, before
+      the splash); not tried yet
+- [ ] Later: GE-Proton built into the ISO for play_killer would add about
+      460 MiB to the ISO (1.6 GB installed); not built in
+
 ## In progress
 
 - [ ] **Style guide** grows into the reference for the OS and the apps
