@@ -15,13 +15,34 @@
 
     # The killer apps, each at its latest release tag. `nix flake update`
     # (Settings > Update now) keeps the tag; bump the tag here for a new release.
-    app_killer = { url = "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.7.1.tar.gz"; flake = false; };
-    chat_killer = { url = "https://github.com/KaijuKiller/chat_killer/archive/refs/tags/v0.7.2.tar.gz"; flake = false; };
-    file_killer = { url = "https://github.com/KaijuKiller/file_killer/archive/refs/tags/v0.3.1.tar.gz"; flake = false; };
-    play_killer = { url = "https://github.com/KaijuKiller/play_killer/archive/refs/tags/v1.1.0.tar.gz"; flake = false; };
-    text_killer = { url = "https://github.com/KaijuKiller/text_killer/archive/refs/tags/v1.4.2.tar.gz"; flake = false; };
-    top_killer = { url = "https://github.com/KaijuKiller/top_killer/archive/refs/tags/v0.1.3.tar.gz"; flake = false; };
-    video_killer = { url = "https://github.com/KaijuKiller/video_killer/archive/refs/tags/v0.4.0.tar.gz"; flake = false; };
+    app_killer = {
+      url = "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.7.1.tar.gz";
+      flake = false;
+    };
+    chat_killer = {
+      url = "https://github.com/KaijuKiller/chat_killer/archive/refs/tags/v0.7.2.tar.gz";
+      flake = false;
+    };
+    file_killer = {
+      url = "https://github.com/KaijuKiller/file_killer/archive/refs/tags/v0.3.1.tar.gz";
+      flake = false;
+    };
+    play_killer = {
+      url = "https://github.com/KaijuKiller/play_killer/archive/refs/tags/v1.1.0.tar.gz";
+      flake = false;
+    };
+    text_killer = {
+      url = "https://github.com/KaijuKiller/text_killer/archive/refs/tags/v1.4.2.tar.gz";
+      flake = false;
+    };
+    top_killer = {
+      url = "https://github.com/KaijuKiller/top_killer/archive/refs/tags/v0.1.3.tar.gz";
+      flake = false;
+    };
+    video_killer = {
+      url = "https://github.com/KaijuKiller/video_killer/archive/refs/tags/v0.4.0.tar.gz";
+      flake = false;
+    };
   };
 
   outputs =
@@ -129,27 +150,25 @@
 
       # Add Entropy to any NixOS system:  imports = [ entropy.nixosModules.default ];
       # then set  entropy.enable = true;
-      nixosModules.default = {
-        imports = [ ./nix/modules ];
-        nixpkgs.overlays = [ self.overlays.default ];
-        # Firmware NixOS leaves out by default because it may not be shared
-        # freely (older Broadcom Wi-Fi and Bluetooth, the Xbox wireless dongle,
-        # MacBook cameras), on top of the linux-firmware bundle. Only these
-        # packages are let through; the rest of the system stays free.
-        hardware.enableAllFirmware = lib.mkDefault true;
-        nixpkgs.config.allowUnfreePredicate = lib.mkDefault (
-          pkg:
-          builtins.elem (lib.getName pkg) [
-            "broadcom-bt-firmware"
-            "b43-firmware"
-            "xone-dongle-firmware"
-            "facetimehd-calibration"
-            "facetimehd-firmware"
-          ]
-        );
-        # Which commit this is, so the system knows when there's a newer one.
-        entropy.updates.revision = self.rev or "unknown";
-      };
+      nixosModules.default =
+        { pkgs, ... }:
+        {
+          imports = [ ./nix/modules ];
+          nixpkgs.overlays = [ self.overlays.default ];
+          # Older Broadcom Wi-Fi firmware (b43), which NixOS leaves out by default
+          # because it may not be shared freely; on top of the linux-firmware
+          # bundle. Only this package is let through; the rest stays free. (The
+          # other non-free firmware, for the Xbox dongle, Broadcom Bluetooth and
+          # MacBook cameras, downloads from Microsoft's and Apple's servers when
+          # built, which the build machine can't reach yet.)
+          hardware.firmware = with pkgs; [
+            b43Firmware_5_1_138
+            b43Firmware_6_30_163_46
+          ];
+          nixpkgs.config.allowUnfreePredicate = lib.mkDefault (pkg: lib.getName pkg == "b43-firmware");
+          # Which commit this is, so the system knows when there's a newer one.
+          entropy.updates.revision = self.rev or "unknown";
+        };
 
       # An installed system's /etc/nixos:  nix flake init -t <this flake>#system
       templates.system = {
@@ -191,9 +210,7 @@
         # can't show this: their VMs replace swapDevices).
         memory-setting =
           let
-            with_ =
-              swap:
-              (installedSystem [ { entropy.system.settings.swap = swap; } ] false).config;
+            with_ = swap: (installedSystem [ { entropy.system.settings.swap = swap; } ] false).config;
             custom = with_ 16;
             none = with_ "none";
             auto = with_ "auto";

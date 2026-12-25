@@ -164,8 +164,11 @@ how things should look is [style-guide.md](style-guide.md).
       by hand on the live ISO's own display path in QEMU. Not yet: niri, the login screen and
       the boot screens (those draw before the desktop)
 - [x] Wi-Fi through iwd (as SteamOS) instead of wpa_supplicant, and the
-      non-free firmware NixOS leaves out (older Broadcom, Xbox dongle,
-      MacBook cameras; allowed one package at a time in the flake's module).
+      older Broadcom Wi-Fi firmware (b43) NixOS leaves out as non-free
+      (allowed alone, in the flake's module). The other non-free firmware
+      (Xbox dongle, Broadcom Bluetooth, MacBook cameras) downloads from
+      Microsoft's and Apple's servers when built, which this build machine
+      can't reach: left out for now.
       "Needs firmware" only when the kernel log shows a Wi-Fi firmware load
       failing, naming the file
 - [ ] Why the live USB found no Wi-Fi on the test computer: waiting on its
