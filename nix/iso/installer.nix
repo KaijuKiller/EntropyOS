@@ -181,7 +181,11 @@ let
         step 5 "Setting up $user"
         mkdir -p /mnt/etc/nixos
         cp ${template}/flake.nix /mnt/etc/nixos/flake.nix
-        cp ${template}/entropy.json /mnt/etc/nixos/entropy.json
+        ${lib.optionalString (config.entropy.flakeLock != null) ''
+          # Pinned to this USB stick's commit, whose source is on the new
+          # system: rebuilding from Settings needs nothing from GitHub.
+          cp ${pkgs.writeText "flake.lock" config.entropy.flakeLock} /mnt/etc/nixos/flake.lock
+        ''}        cp ${template}/entropy.json /mnt/etc/nixos/entropy.json
         sed "s/encrypted = false;/encrypted = $encrypt;/" ${template}/hardware-configuration.nix \
           > /mnt/etc/nixos/hardware-configuration.nix
         cp ${configuration} /mnt/etc/nixos/configuration.nix

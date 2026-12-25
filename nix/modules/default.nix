@@ -19,5 +19,11 @@
 
   options.entropy = {
     enable = lib.mkEnableOption "the Entropy_OS desktop (Pinnacle, with niri as fallback)";
+    flakeLock = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      internal = true;
+      description = "flake.lock for an installed system's /etc/nixos, pinning this commit (set by the flake).";
+    };
   };
 }

@@ -55,6 +55,44 @@
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
+
+      # An installed system's /etc/nixos/flake.lock: Entropy_OS pinned to the
+      # commit this was built from, with this flake's own inputs under it.
+      # Without it, every rebuild (Settings, updates) would first fetch the
+      # branch from GitHub. Only for a clean, committed tree (self.rev).
+      flakeLock =
+        if self ? rev then
+          let
+            lock = lib.importJSON ./flake.lock;
+            # "follows" paths start at the root, which is now one level up.
+            under = v: if builtins.isList v then [ "entropy" ] ++ v else v;
+            moved = node: node // lib.optionalAttrs (node ? inputs) { inputs = lib.mapAttrs (_: under) node.inputs; };
+            repo = {
+              type = "github";
+              owner = "KaijuKiller";
+              repo = "EntropyOS";
+            };
+          in
+          builtins.toJSON {
+            inherit (lock) version;
+            root = "root";
+            nodes = lib.mapAttrs (_: moved) (removeAttrs lock.nodes [ "root" ]) // {
+              entropy = moved lock.nodes.root // {
+                locked = repo // {
+                  inherit (self) rev narHash lastModified;
+                };
+                original = repo // {
+                  ref = "nixos-port";
+                };
+              };
+              root.inputs.entropy = "entropy";
+            };
+          }
+        else
+          null;
+      # The sources that lock names, kept on the computer: rebuilding then
+      # needs no download of them (the repository is private for now).
+      flakeSources = lib.unique (map (i: i.outPath) (lib.attrValues inputs));
       # Each edition: its modules, and the same as Nix text for an installed
       # system's configuration.nix.
       editions = {
@@ -160,6 +198,8 @@
       # then set  entropy.enable = true;
       nixosModules.default = {
         imports = [ ./nix/modules ];
+        entropy.flakeLock = flakeLock;
+        system.extraDependencies = flakeSources;
         nixpkgs.overlays = [ self.overlays.default ];
         # Firmware Entropy_OS may not ship but Settings › Network can download
         # onto the computer (system-settings.nix): only these licences are
@@ -288,7 +328,10 @@
         # Installs on a blank disk three ways and boots each (see the file).
         installer = import ./tests/installer.nix {
           inherit pkgs;
-          entropyModule = ./nix/modules;
+          entropyModule = {
+            imports = [ ./nix/modules ];
+            entropy.flakeLock = flakeLock;
+          };
           installerModule = ./nix/iso/installer.nix;
           # The installed systems plus the test driver's shell.
           installed =

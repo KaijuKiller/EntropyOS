@@ -164,6 +164,10 @@ pkgs.testers.runNixOSTest {
         target.succeed("grep -q 'entropy.disk' /etc/nixos/hardware-configuration.nix")
         target.succeed("grep -q 'encrypted = " + ("true" if encrypted else "false") + "' /etc/nixos/hardware-configuration.nix")
         target.succeed("grep -q github:KaijuKiller/EntropyOS /etc/nixos/flake.nix")
+        # Pinned to the installer's commit, and that source is on the computer:
+        # Settings' rebuilds evaluate with no network (the repo is private).
+        target.succeed("grep -q '\"repo\": *\"EntropyOS\"' /etc/nixos/flake.lock || grep -q '\"repo\":\"EntropyOS\"' /etc/nixos/flake.lock")
+        target.succeed("nix --extra-experimental-features 'nix-command flakes' eval --offline --raw /etc/nixos#nixosConfigurations.entropy.config.system.build.toplevel.drvPath")
         target.succeed("grep -q firefox.desktop /home/ada/.config/mimeapps.list")
         target.succeed("test \"$(stat -c %U /home/ada/.config)\" = ada")
         target.succeed("bootctl status | grep -i systemd-boot")
