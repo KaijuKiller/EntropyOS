@@ -244,8 +244,9 @@ how things should look is [style-guide.md](style-guide.md).
       password) no longer locks at all
 - [x] Steps open on click instead of on hover, so the pointer can cross
       other steps on its way to a submenu; Settings › Step menu › Open steps
-      switches back to on hover. Still to come: the "click to open" hint
-      (mockup sent, waiting on the pick)
+      switches back to on hover. While on click, resting the pointer on a
+      step for half a second shows a small "click to open" box beside it
+      (mockup A)
 
 ## In progress
 

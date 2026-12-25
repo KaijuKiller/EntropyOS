@@ -456,6 +456,7 @@ fn run(mode: Mode, o: Opts) -> anyhow::Result<()> {
         drag: None,
         pending: o.open,
         drawn: false,
+        hint: None,
     };
     // The first column: the main menu, a --root step, or the panel's step.
     let (step, strip) = match (&mode, &o.root) {
@@ -505,6 +506,19 @@ fn run(mode: Mode, o: Opts) -> anyhow::Result<()> {
                         app.draw();
                     }
                     TimeoutAction::Drop
+                },
+            )
+            .map_err(|e| anyhow::anyhow!("timer: {e}"))?;
+    }
+    if matches!(mode, Mode::Menu) {
+        // Shows the "click to open" hint once the pointer has rested.
+        event_loop
+            .handle()
+            .insert_source(
+                Timer::from_duration(Duration::from_millis(100)),
+                |_, _, app| {
+                    app.hint_tick();
+                    TimeoutAction::ToDuration(Duration::from_millis(100))
                 },
             )
             .map_err(|e| anyhow::anyhow!("timer: {e}"))?;
@@ -581,7 +595,20 @@ struct App {
     pending: Option<(usize, bool)>,
     /// The first frame is up (for ENTROPY_TRACE).
     drawn: bool,
+    /// "click to open" beside the pointer, when steps open on click.
+    hint: Option<Hint>,
 }
+
+/// The pointer is resting on a row that opens a step (column, row); after
+/// [`HINT_DELAY`] the hint shows at `at`.
+struct Hint {
+    row: (usize, usize),
+    since: std::time::Instant,
+    at: Option<(i32, i32)>,
+}
+
+const HINT_DELAY: Duration = Duration::from_millis(500);
+const HINT_TEXT: &str = "click to open";
 
 /// Dragging a step by its strip: in the menu it tears off where dropped;
 /// a panel just moves.
@@ -831,12 +858,61 @@ impl App {
                         // crosses other rows on its way there.
                         self.focus = ci;
                         self.columns[ci].sel = hit;
+                        // Columns to the left show the rows their open
+                        // steps came from, whatever was crossed on the way.
+                        for j in 0..ci {
+                            if let Some(from) = self.columns[j + 1].from {
+                                self.columns[j].sel = Some(from);
+                            }
+                        }
                     }
                     self.draw();
                 }
+                self.update_hint(ci, hit);
                 return;
             }
         }
+        self.update_hint(0, None);
+    }
+
+    /// Which row the hint is for: one that opens a step not already open,
+    /// while steps open on click.
+    fn update_hint(&mut self, ci: usize, hit: Option<usize>) {
+        let target = hit.filter(|&ri| {
+            !self.catalog.cfg.menu.open_on_hover
+                && self.columns[ci].item(ri).is_some_and(|it| it.opens_step())
+                && !self.columns.get(ci + 1).is_some_and(|c| c.from == Some(ri))
+        });
+        match (target, &self.hint) {
+            (Some(ri), Some(h)) if h.row == (ci, ri) => {}
+            (target, old) => {
+                let shown = old.as_ref().is_some_and(|h| h.at.is_some());
+                self.hint = target.map(|ri| Hint {
+                    row: (ci, ri),
+                    since: std::time::Instant::now(),
+                    at: None,
+                });
+                if shown {
+                    self.draw();
+                }
+            }
+        }
+    }
+
+    fn clear_hint(&mut self) {
+        if self.hint.take().is_some_and(|h| h.at.is_some()) {
+            self.draw();
+        }
+    }
+
+    fn hint_tick(&mut self) {
+        let Some(h) = &mut self.hint else { return };
+        let Some((px, py)) = self.pointer_pos else { return };
+        if h.at.is_some() || h.since.elapsed() < HINT_DELAY || self.context.is_some() {
+            return;
+        }
+        h.at = Some((px as i32 + 14, py as i32 + 16));
+        self.draw();
     }
 
     fn drag_to(&mut self, x: f64, y: f64) {
@@ -923,6 +999,7 @@ impl App {
     }
 
     fn click(&mut self, button: u32, x: f64, y: f64) {
+        self.hint = None;
         if self.is_panel() {
             self.panel_press(button, x, y);
             return;
@@ -1002,6 +1079,7 @@ impl App {
     }
 
     fn key(&mut self, sym: Keysym) {
+        self.clear_hint();
         if let Some((ctx, _)) = &mut self.context {
             let items = ctx.items();
             match sym {
@@ -1138,6 +1216,15 @@ impl App {
                 false,
                 mark,
             );
+        }
+        if let (Some(Hint { at: Some((hx, hy)), .. }), None) = (&self.hint, &self.context) {
+            // Small, square, red-bordered: beside the pointer, kept on screen.
+            let px = HEAD_FONT * s as u32;
+            let (bw, bh) = (self.text.width(HINT_TEXT, px) + 12 * s, 20 * s);
+            let bx = (hx * s).min(w - bw - s).max(0);
+            let by = if hy * s + bh > h { hy * s - 36 * s } else { hy * s };
+            cv.boxed(bx, by, bw, bh, s, pal.surface, pal.accent);
+            self.text.draw(&mut cv, HINT_TEXT, bx + 6 * s, by, bh, px, pal.text);
         }
         if let Some((ctx, _)) = &self.context {
             draw_column(
