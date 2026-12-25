@@ -225,8 +225,7 @@ how things should look is [style-guide.md](style-guide.md).
       Flathub (for app_killer to switch on)
 - [x] app_killer (mockup A): opening Flathub or dropping a .flatpak without
       Flatpak offers "Set up Flatpak" (pkexec entropy-system set flatpak
-      true); Options › Flatpak sets it up or turns it off. Pinned to app_killer
-      main until v0.8.0 is tagged
+      true); Options › Flatpak sets it up or turns it off (app_killer v0.8.0)
 - [x] Settings › Controller (mockup A): Guide + a button for volume, mute,
       workspaces, the step menu (Steam: left trackpad click; PlayStation:
       touchpad click) and the keyboard; per-layout defaults for the Steam

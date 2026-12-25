@@ -15,9 +15,8 @@
 
     # The killer apps, each at its latest release tag. `nix flake update`
     # (Settings > Update now) keeps the tag; bump the tag here for a new release.
-    # app_killer: main until v0.8.0 is tagged (Flatpak setup, NixOS screen).
     app_killer = {
-      url = "https://github.com/KaijuKiller/app_killer/archive/36dab37972d4c55d0a89495231ba0aa60dcf6912.tar.gz";
+      url = "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.8.0.tar.gz";
       flake = false;
     };
     chat_killer = {
