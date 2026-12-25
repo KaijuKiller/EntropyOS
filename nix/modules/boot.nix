@@ -28,6 +28,16 @@ in
       font = "${pkgs.ibm-plex}/share/fonts/truetype/IBMPlexMono-SemiBold.ttf";
     };
 
+    # Early graphics drivers (Intel, AMD): the screen switches to its own
+    # mode once, in the initrd, before the splash starts, instead of while
+    # it plays. A TV re-syncing then missed the whole animation. (Each driver
+    # only takes its own hardware; NVIDIA stays on the firmware's screen
+    # until later.)
+    boot.initrd.kernelModules = [
+      "i915"
+      "amdgpu"
+    ];
+
     boot.consoleLogLevel = lib.mkDefault 3;
     boot.kernelParams = [
       "quiet"

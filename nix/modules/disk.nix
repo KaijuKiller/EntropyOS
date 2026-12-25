@@ -50,6 +50,11 @@ in
     # don't stop there: systemd-boot is also at the fallback path
     # EFI/BOOT/BOOTX64.EFI, which firmware starts without an entry.
     boot.loader.systemd-boot.graceful = true;
+    # Each system version in the boot menu keeps its kernel and initrd on the
+    # 1 GiB boot partition (about 100 MB when they differ); 8 always fit.
+    # Older versions are still kept, and Settings › Backups & updates can
+    # switch to them.
+    boot.loader.systemd-boot.configurationLimit = lib.mkDefault 8;
 
     # Drivers for whatever disk the system is on, so the initrd finds it on
     # any computer (nixos-generate-config would list only this one's).

@@ -218,7 +218,8 @@ Every rebuild and update is a new system version; the old ones stay until
 they're deleted.
 
 - **At boot:** pick an older version in the boot menu, which shows for 5
-  seconds at every start.
+  seconds at every start. It lists the newest 8 (each needs room on the
+  1 GiB boot partition); older kept versions are in Settings.
 - **In Settings › Backups & updates:** switch to an older version now, or from
   the next start, and choose how many to keep.
 - **In a terminal:** `pkexec entropy-system rollback N`.
@@ -258,7 +259,7 @@ writable by everyone.
 |---|---|
 | Processor | x86_64 (64-bit Intel and AMD); microcode updates for both are included |
 | Firmware | the **linux-firmware** bundle: everything in it that may be passed on (Intel, AMD, Realtek, MediaTek, Qualcomm/Atheros, newer Broadcom Wi-Fi, …) |
-| Graphics | Intel and AMD through Mesa; NVIDIA through nouveau (slow, see T15) |
+| Graphics | Intel and AMD through Mesa, their drivers loaded early (in the initrd) so the screen changes mode once, before the boot splash; NVIDIA through nouveau (slow, see T15) |
 | Wi-Fi | NetworkManager + iwd, as SteamOS |
 | Bluetooth | off and not installed until Settings › Bluetooth turns it on |
 | Sound | PipeWire |
