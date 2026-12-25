@@ -22,6 +22,17 @@ let
   s = cfg.settings;
   get = name: default: s.${name} or default;
 
+  # Settings › Network › Extra firmware: firmware Entropy_OS can't ship (its
+  # makers don't allow passing it on), so the computer downloads it from them
+  # when it rebuilds. The flake's module allows these packages' licences.
+  extraFirmware = {
+    broadcom-bt = [ pkgs.broadcom-bt-firmware ];
+    b43 = [
+      pkgs.b43Firmware_5_1_138
+      pkgs.b43Firmware_6_30_163_46
+    ];
+  };
+
   helper = pkgs.writeShellApplication {
     name = "entropy-system";
     runtimeInputs = with pkgs; [
@@ -68,6 +79,10 @@ let
             bluetooth|userMenu) [[ "$value" == true || "$value" == false ]] || die "$key takes true or false." ;;
             lid|lidPlugged) [[ "$value" =~ ^\"(suspend|hibernate|poweroff|lock|ignore)\"$ ]] || die "Not a lid action: $value" ;;
             powerKey) [[ "$value" =~ ^\"(suspend|hibernate|poweroff|ignore)\"$ ]] || die "Not a power button action: $value" ;;
+            swap) [[ "$value" =~ ^(\"auto\"|\"none\"|[1-9]|[1-5][0-9]|6[0-4])$ ]] || die "swap takes \"auto\", \"none\" or 1 to 64 (GB)." ;;
+            firmware)
+              jq -e 'type == "array" and all(.[]; . == "broadcom-bt" or . == "b43")' >/dev/null 2>&1 <<<"$value" \
+                || die "firmware takes a list of: \"broadcom-bt\", \"b43\"." ;;
             autoLogin)
               [[ "$value" == '""' ]] || { u=$(jq -r . <<<"$value"); real_user "$u"; } ;;
             *) die "Unknown setting: $key" ;;
@@ -192,7 +207,9 @@ in
         powerKey (logind actions), autoLogin (a user name, or ""), userMenu
         (bool: list users on the login screen), swap ("auto": compressed RAM;
         "none"; or a number: a swap file of that many GB on disk as well,
-        which Wine and Proton programs see as their page file).
+        which Wine and Proton programs see as their page file), firmware (a
+        list of "broadcom-bt" and "b43": firmware downloaded from its makers,
+        since Entropy_OS may not ship it).
       '';
     };
     flake = lib.mkOption {
@@ -233,6 +250,8 @@ in
       user = get "autoLogin" "";
       command = "/run/current-system/sw/bin/entropy-session";
     };
+
+    hardware.firmware = lib.concatMap (id: extraFirmware.${id} or [ ]) (get "firmware" [ ]);
 
     # Settings › Memory: virtual memory (the page file Wine and Proton
     # programs see is RAM + swap).

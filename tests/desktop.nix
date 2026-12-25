@@ -261,6 +261,12 @@ pkgs.testers.runNixOSTest {
         machine.fail(alice_sh(f"/run/wrappers/bin/pkexec {helper} userdel alice"))
         machine.succeed(alice_sh(f"/run/wrappers/bin/pkexec {helper} set lid '\"lock\"'"))
         machine.succeed("grep -q '\"lid\": \"lock\"' /etc/nixos/entropy.json")
+        # Settings › Memory and Settings › Network › Extra firmware.
+        machine.fail(alice_sh(f"/run/wrappers/bin/pkexec {helper} set swap 500"))
+        machine.fail(alice_sh(f"/run/wrappers/bin/pkexec {helper} set firmware '[\"evil\"]'"))
+        machine.succeed(alice_sh(f"/run/wrappers/bin/pkexec {helper} set swap 16"))
+        machine.succeed(alice_sh(f"/run/wrappers/bin/pkexec {helper} set firmware '[\"b43\",\"broadcom-bt\"]'"))
+        machine.succeed("${pkgs.jq}/bin/jq -e '.swap == 16 and .firmware == [\"b43\", \"broadcom-bt\"]' /etc/nixos/entropy.json")
 
     with subtest("windows open in the session"):
         spawn("alacritty -e demo-hello")

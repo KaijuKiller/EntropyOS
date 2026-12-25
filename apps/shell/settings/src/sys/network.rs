@@ -2,7 +2,9 @@
 //! NetworkManager (`nmcli`). Whoever is at the computer may change networks
 //! without the admin password (a polkit rule in the NixOS module).
 
-use super::{Act, Confirm, Form, FormField, Job, JobKind, Key, Submit, have, out, terse};
+use super::{
+    Act, Confirm, Form, FormField, Job, JobKind, Key, Submit, have, out, system_setting, terse,
+};
 use crate::pages::{Field, Row};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -38,19 +40,54 @@ pub struct State {
     pub metered: bool,
     /// The Wi-Fi adapter, to say why no networks show.
     pub adapter: entropy_shell::wifi::Adapter,
+    /// Extra firmware installed through Settings (entropy.json's "firmware").
+    pub firmware: Vec<String>,
+}
+
+/// Firmware Entropy_OS may not ship (the makers don't allow passing it on),
+/// which the computer downloads itself when it's chosen here: (id, name,
+/// where it comes from). The ids are entropy.json's, checked by entropy-system.
+pub const FIRMWARE: [(&str, &str, &str); 2] = [
+    (
+        "broadcom-bt",
+        "Broadcom Bluetooth",
+        "from Broadcom's Windows driver",
+    ),
+    (
+        "b43",
+        "Older Broadcom Wi-Fi (b43)",
+        "from Broadcom's old Linux driver",
+    ),
+];
+
+/// entropy.json's "firmware" list, as text from system_setting.
+pub fn parse_firmware(json: Option<&str>) -> Vec<String> {
+    json.and_then(|j| serde_json::from_str::<Vec<String>>(j).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|id| FIRMWARE.iter().any(|f| f.0 == id))
+        .collect()
 }
 
 pub fn probe() -> State {
+    let firmware = parse_firmware(system_setting("firmware").as_deref());
     if !have("nmcli") {
-        return State::default();
+        return State {
+            firmware,
+            ..Default::default()
+        };
     }
     let Some(radio) = out("nmcli", &["-t", "-f", "WIFI,WWAN", "radio"]) else {
-        return State::default();
+        return State {
+            firmware,
+            ..Default::default()
+        };
     };
     let r = terse(radio.trim());
     let mut st = State {
         available: true,
         adapter: entropy_shell::wifi::adapter(),
+        firmware,
         ..Default::default()
     };
     st.wifi_on = r.first().is_some_and(|x| x == "enabled");
@@ -322,7 +359,44 @@ pub fn rows(st: &Option<State>) -> Vec<Row> {
             field: Field::Sys("metered".into()),
         });
     }
+
+    rows.push(Row::Blank);
+    rows.push(Row::Head(
+        "EXTRA FIRMWARE".into(),
+        "Enter installs or removes · admin password".into(),
+    ));
+    rows.push(Row::Blank);
+    for (id, name, from) in FIRMWARE {
+        rows.push(Row::Item {
+            glyph: if st.firmware.iter().any(|f| f == id) {
+                "●".into()
+            } else {
+                String::new()
+            },
+            name: name.into(),
+            kind: String::new(),
+            note: from.into(),
+            field: Field::Sys(format!("firmware:{id}")),
+        });
+    }
+    rows.push(Row::Note(
+        "Not on the USB: Broadcom doesn't allow passing it on. Installing downloads it.".into(),
+    ));
+    rows.push(Row::Note(
+        "Needs the internet another way (cable, phone) if it's for the Wi-Fi.".into(),
+    ));
     rows
+}
+
+/// The firmware list with `id` added or taken away, as JSON for entropy-system.
+pub fn toggle_firmware(have: &[String], id: &str) -> String {
+    let mut list: Vec<&str> = FIRMWARE
+        .iter()
+        .map(|f| f.0)
+        .filter(|f| (*f == id) != have.iter().any(|h| h == f))
+        .collect();
+    list.sort();
+    serde_json::to_string(&list).unwrap_or_else(|_| "[]".into())
 }
 
 /// Connects to a Wi-Fi network; the password goes to nmcli on stdin.
@@ -480,6 +554,36 @@ pub fn key(st: &Option<State>, field: &str, k: Key) -> Act {
             "connection.metered",
             yes(!st.metered),
         ]),
+        ("firmware", Key::Enter) => {
+            let Some((_, name, from)) = FIRMWARE.iter().find(|f| f.0 == arg) else {
+                return Act::None;
+            };
+            let on = st.firmware.iter().any(|f| f == arg);
+            let json = toggle_firmware(&st.firmware, arg);
+            let (title, verb) = if on {
+                ("Removing firmware", "Remove")
+            } else {
+                ("Installing firmware", "Install")
+            };
+            let lines: Vec<String> = if on {
+                vec![format!("  {name} is removed at the next rebuild.")]
+            } else {
+                vec![
+                    format!("  {name}: downloaded {from}"),
+                    "  to this computer (Broadcom doesn't allow passing it on).".into(),
+                ]
+            };
+            let mut lines: Vec<&str> = lines.iter().map(|l| l.as_str()).collect();
+            lines.push("  Asks for the admin password, then rebuilds (a few minutes).");
+            Act::Confirm(Confirm::new(
+                &format!(" {verb} firmware? "),
+                &lines,
+                vec![
+                    (verb, Act::admin(title, &["set", "firmware", &json], None)),
+                    ("Cancel", Act::None),
+                ],
+            ))
+        }
         _ => Act::None,
     }
 }
@@ -487,6 +591,21 @@ pub fn key(st: &Option<State>, field: &str, k: Key) -> Act {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn firmware_choices() {
+        assert_eq!(parse_firmware(Some(r#"["b43","nope"]"#)), vec!["b43"]);
+        assert!(parse_firmware(None).is_empty());
+        assert!(parse_firmware(Some("true")).is_empty());
+        let none: Vec<String> = vec![];
+        assert_eq!(toggle_firmware(&none, "b43"), r#"["b43"]"#);
+        let both = vec!["b43".to_string(), "broadcom-bt".to_string()];
+        assert_eq!(toggle_firmware(&both, "b43"), r#"["broadcom-bt"]"#);
+        assert_eq!(
+            toggle_firmware(&["b43".to_string()], "broadcom-bt"),
+            r#"["b43","broadcom-bt"]"#
+        );
+    }
 
     #[test]
     fn wifi_list() {

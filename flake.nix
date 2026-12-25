@@ -150,25 +150,22 @@
 
       # Add Entropy to any NixOS system:  imports = [ entropy.nixosModules.default ];
       # then set  entropy.enable = true;
-      nixosModules.default =
-        { pkgs, ... }:
-        {
-          imports = [ ./nix/modules ];
-          nixpkgs.overlays = [ self.overlays.default ];
-          # Older Broadcom Wi-Fi firmware (b43), which NixOS leaves out by default
-          # because it may not be shared freely; on top of the linux-firmware
-          # bundle. Only this package is let through; the rest stays free. (The
-          # other non-free firmware, for the Xbox dongle, Broadcom Bluetooth and
-          # MacBook cameras, downloads from Microsoft's and Apple's servers when
-          # built, which the build machine can't reach yet.)
-          hardware.firmware = with pkgs; [
-            b43Firmware_5_1_138
-            b43Firmware_6_30_163_46
-          ];
-          nixpkgs.config.allowUnfreePredicate = lib.mkDefault (pkg: lib.getName pkg == "b43-firmware");
-          # Which commit this is, so the system knows when there's a newer one.
-          entropy.updates.revision = self.rev or "unknown";
-        };
+      nixosModules.default = {
+        imports = [ ./nix/modules ];
+        nixpkgs.overlays = [ self.overlays.default ];
+        # Firmware Entropy_OS may not ship but Settings › Network can download
+        # onto the computer (system-settings.nix): only these licences are
+        # allowed; everything else stays free.
+        nixpkgs.config.allowUnfreePredicate = lib.mkDefault (
+          pkg:
+          builtins.elem (lib.getName pkg) [
+            "broadcom-bt-firmware"
+            "b43-firmware"
+          ]
+        );
+        # Which commit this is, so the system knows when there's a newer one.
+        entropy.updates.revision = self.rev or "unknown";
+      };
 
       # An installed system's /etc/nixos:  nix flake init -t <this flake>#system
       templates.system = {
@@ -230,6 +227,31 @@
           in
           assert lib.assertMsg ok "Settings › Memory's swap setting didn't become the expected swap";
           pkgs.runCommand "memory-setting" { } "touch $out";
+        # Settings › Network › Extra firmware: nothing non-free unless chosen,
+        # and each choice adds its firmware (evaluated only: building it
+        # downloads from Broadcom's and Microsoft's servers).
+        firmware-setting =
+          let
+            names =
+              firmware:
+              map lib.getName (
+                lib.flatten
+                  (installedSystem [ { entropy.system.settings.firmware = firmware; } ] false)
+                  .options.hardware.firmware.definitions
+              );
+            plain = names [ ];
+            both = names [
+              "broadcom-bt"
+              "b43"
+            ];
+            ok =
+              !(builtins.elem "b43-firmware" plain)
+              && !(builtins.elem "broadcom-bt-firmware" plain)
+              && builtins.elem "b43-firmware" both
+              && builtins.elem "broadcom-bt-firmware" both;
+          in
+          assert lib.assertMsg ok "Settings › Network's firmware setting didn't add the expected firmware";
+          pkgs.runCommand "firmware-setting" { } "touch $out";
         # Boots a VM into the desktop and takes screenshots (see the file).
         desktop = import ./tests/desktop.nix {
           inherit pkgs;
