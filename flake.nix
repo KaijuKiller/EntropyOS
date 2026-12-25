@@ -19,6 +19,15 @@
       url = "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.8.0.tar.gz";
       flake = false;
     };
+    # Raspberry Pi board support: vendor kernel, firmware, boot partition.
+    # (git+https URLs: fetched over git, without GitHub's API.)
+    nixos-raspberrypi = {
+      url = "git+https://github.com/nvmd/nixos-raspberrypi?ref=main&rev=19350acc88792ff1de4d3b0c9e51b4c333f15df6";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.argononed.url = "git+https://github.com/nvmd/argononed?rev=16dbee54d49b66d5654d228d1061246b440ef7cf";
+      inputs.flake-compat.url = "git+https://github.com/edolstra/flake-compat?rev=5edf11c44bc78a0d334f6334cdaf7d60d732daab";
+      inputs.nixos-images.url = "git+https://github.com/nvmd/nixos-images?ref=sdimage-installer&rev=cbbd6db325775096680b65e2a32fb6187c09bbb4";
+    };
     bot_killer = {
       url = "https://github.com/KaijuKiller/bot_killer/archive/refs/tags/v1.1.0.tar.gz";
       flake = false;
@@ -228,6 +237,15 @@
       templates.default = self.templates.system;
 
       nixosConfigurations = {
+        # Raspberry Pi 5 (aarch64), as an SD card image: packages.aarch64-linux.rpi5-image.
+        rpi5 = lib.nixosSystem {
+          specialArgs = { inherit (inputs) nixos-raspberrypi; };
+          modules = [
+            self.nixosModules.default
+            ./nix/rpi/rpi5.nix
+            { nixpkgs.hostPlatform = "aarch64-linux"; }
+          ];
+        };
         live = liveSystem editions.default;
         live-gaming = liveSystem editions.gaming;
         # What the installer installs (also: what an installed /etc/nixos builds).
@@ -251,6 +269,8 @@
         iso = self.nixosConfigurations.live.config.system.build.isoImage;
         iso-gaming = self.nixosConfigurations.live-gaming.config.system.build.isoImage;
       };
+
+      packages.aarch64-linux.rpi5-image = self.nixosConfigurations.rpi5.config.system.build.sdImage;
 
       checks.${system} = {
         inherit (pkgs.entropy) theme session keyboard;

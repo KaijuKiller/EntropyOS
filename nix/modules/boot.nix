@@ -33,7 +33,7 @@ in
     # it plays. A TV re-syncing then missed the whole animation. (Each driver
     # only takes its own hardware; NVIDIA stays on the firmware's screen
     # until later.)
-    boot.initrd.kernelModules = [
+    boot.initrd.kernelModules = lib.optionals pkgs.stdenv.hostPlatform.isx86 [
       "i915"
       "amdgpu"
     ];

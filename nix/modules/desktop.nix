@@ -41,6 +41,15 @@ in
     '';
   };
 
+  options.entropy.browser.ladybird = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Install Ladybird (the Entropy-styled build). Off on the Raspberry Pi
+      image for now: it is built from source, and no ARM build is cached.
+    '';
+  };
+
   options.entropy.desktop.motionRate = lib.mkOption {
     type = lib.types.enum [ "full" "half" ];
     default = "full";
@@ -96,8 +105,12 @@ in
       xwayland-satellite # X11 apps under niri
       # Both browsers, whichever is the default (entropy.browser.default).
       # Ladybird is pre-alpha: many sites still break in it.
-      e.ladybird # the Entropy-styled build (nix/packages/ladybird.nix)
       firefox
+    ]
+    ++ lib.optionals cfg.browser.ladybird [
+      e.ladybird # the Entropy-styled build (nix/packages/ladybird.nix)
+    ]
+    ++ [
       # The default terminal (Super+Return, the step menu, the dock). It
       # draws the marks in Settings; alacritty stays as a lighter choice.
       ghostty

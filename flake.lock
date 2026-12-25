@@ -13,6 +13,23 @@
         "url": "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.8.0.tar.gz"
       }
     },
+    "argononed": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1729566243,
+        "narHash": "sha256-DPNI0Dpk5aym3Baf5UbEe5GENDrSmmXVdriRSWE+rgk=",
+        "ref": "refs/heads/master",
+        "rev": "16dbee54d49b66d5654d228d1061246b440ef7cf",
+        "revCount": 240,
+        "type": "git",
+        "url": "https://github.com/nvmd/argononed"
+      },
+      "original": {
+        "rev": "16dbee54d49b66d5654d228d1061246b440ef7cf",
+        "type": "git",
+        "url": "https://github.com/nvmd/argononed"
+      }
+    },
     "bot_killer": {
       "flake": false,
       "locked": {
@@ -50,6 +67,74 @@
       "original": {
         "type": "tarball",
         "url": "https://github.com/KaijuKiller/file_killer/archive/refs/tags/v0.3.1.tar.gz"
+      }
+    },
+    "flake-compat": {
+      "locked": {
+        "lastModified": 1767039857,
+        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
+        "ref": "refs/heads/master",
+        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
+        "revCount": 91,
+        "type": "git",
+        "url": "https://github.com/edolstra/flake-compat"
+      },
+      "original": {
+        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
+        "type": "git",
+        "url": "https://github.com/edolstra/flake-compat"
+      }
+    },
+    "nixos-images": {
+      "inputs": {
+        "nixos-stable": [
+          "nixos-raspberrypi",
+          "nixpkgs"
+        ],
+        "nixos-unstable": [
+          "nixos-raspberrypi",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1747747741,
+        "narHash": "sha256-LUOH27unNWbGTvZFitHonraNx0JF/55h30r9WxqrznM=",
+        "ref": "sdimage-installer",
+        "rev": "cbbd6db325775096680b65e2a32fb6187c09bbb4",
+        "revCount": 605,
+        "type": "git",
+        "url": "https://github.com/nvmd/nixos-images"
+      },
+      "original": {
+        "ref": "sdimage-installer",
+        "rev": "cbbd6db325775096680b65e2a32fb6187c09bbb4",
+        "type": "git",
+        "url": "https://github.com/nvmd/nixos-images"
+      }
+    },
+    "nixos-raspberrypi": {
+      "inputs": {
+        "argononed": "argononed",
+        "flake-compat": "flake-compat",
+        "nixos-images": "nixos-images",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797971226,
+        "narHash": "sha256-FR23HKb2eQDrIpHndaW3pO60Z5WK9OlncNcqPuicogQ=",
+        "ref": "main",
+        "rev": "19350acc88792ff1de4d3b0c9e51b4c333f15df6",
+        "revCount": 784,
+        "type": "git",
+        "url": "https://github.com/nvmd/nixos-raspberrypi"
+      },
+      "original": {
+        "ref": "main",
+        "rev": "19350acc88792ff1de4d3b0c9e51b4c333f15df6",
+        "type": "git",
+        "url": "https://github.com/nvmd/nixos-raspberrypi"
       }
     },
     "nixpkgs": {
@@ -102,6 +187,7 @@
         "bot_killer": "bot_killer",
         "chat_killer": "chat_killer",
         "file_killer": "file_killer",
+        "nixos-raspberrypi": "nixos-raspberrypi",
         "nixpkgs": "nixpkgs",
         "pinnacle": "pinnacle",
         "play_killer": "play_killer",
