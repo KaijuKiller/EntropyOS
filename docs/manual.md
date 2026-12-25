@@ -36,7 +36,7 @@ undone by starting the previous version (T10).
 flake.nix                 inputs (nixpkgs, Pinnacle), packages, module, ISOs, checks
 nix/modules/              the `entropy` NixOS module (T3–T9)
 nix/packages/             Pinnacle, the shell, themes, the killer apps
-nix/patches/              patches carried on Pinnacle, Ladybird and play_killer (T17)
+nix/patches/              patches carried on Pinnacle and Ladybird (T17)
 nix/iso/                  the live USB (live.nix) and its installer (installer.nix)
 templates/system/         an installed computer's /etc/nixos (T7)
 apps/                     the shell and the on-screen keyboard, in Rust
@@ -362,7 +362,6 @@ Carried patches (`nix/patches/`), until their projects have them:
 | `pinnacle-drm-lease.patch` | Pinnacle | VR headsets (DRM leases) |
 | `pinnacle-software-render.patch` | Pinnacle | computers and VMs without GPU acceleration |
 | `ladybird-entropy.patch` | Ladybird | the Entropy look |
-| `play_killer-memory-limit.patch` | play_killer | the per-game memory limit (T11) |
 
 ## T18. Tests
 

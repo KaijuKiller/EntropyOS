@@ -28,7 +28,7 @@
       flake = false;
     };
     play_killer = {
-      url = "https://github.com/KaijuKiller/play_killer/archive/refs/tags/v1.1.0.tar.gz";
+      url = "https://github.com/KaijuKiller/play_killer/archive/be7fdf3c3d3b25dae98936d2615ad40da11b0de7.tar.gz";
       flake = false;
     };
     text_killer = {

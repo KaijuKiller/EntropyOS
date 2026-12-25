@@ -154,9 +154,6 @@ in
 
   # Controllers through SDL3; the NixOS module adds its udev rules and uinput.
   play_killer = mk "play_killer" srcs.play_killer {
-    # Per-game memory limit, from play_killer's memory-limit branch; drop when
-    # a release has it.
-    patches = [ ../patches/play_killer-memory-limit.patch ];
     nativeBuildInputs = [ pkg-config ];
     buildInputs = [ sdl3 ];
     postInstall = ''

@@ -73,14 +73,14 @@
     "play_killer": {
       "flake": false,
       "locked": {
-        "lastModified": 1796975226,
-        "narHash": "sha256-I9Apodt79YNtE4mihf2e/11wSe8k1V8Ty3DTbks/1ng=",
+        "lastModified": 1798165127,
+        "narHash": "sha256-f+hxUp3y/L80geRrf3Us6Y2Ok0C/4fRbnTGij0ZmdnY=",
         "type": "tarball",
-        "url": "https://github.com/KaijuKiller/play_killer/archive/refs/tags/v1.1.0.tar.gz"
+        "url": "https://github.com/KaijuKiller/play_killer/archive/be7fdf3c3d3b25dae98936d2615ad40da11b0de7.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/KaijuKiller/play_killer/archive/refs/tags/v1.1.0.tar.gz"
+        "url": "https://github.com/KaijuKiller/play_killer/archive/be7fdf3c3d3b25dae98936d2615ad40da11b0de7.tar.gz"
       }
     },
     "root": {

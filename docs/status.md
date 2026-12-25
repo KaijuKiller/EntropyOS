@@ -178,8 +178,8 @@ how things should look is [style-guide.md](style-guide.md).
       custom size (a swap file on disk as well) or none, as in Windows'
       Virtual memory window; `swap` in entropy.json
 - [x] play_killer: a memory limit per game (Proton options › Performance &
-      overlay), a systemd user scope with MemoryMax. On play_killer's
-      `memory-limit` branch, carried here as a patch until it's released
+      overlay), a systemd user scope with MemoryMax. In play_killer
+      1.2.0, which Entropy_OS now builds from its main branch
 
 ### Firmware and docs (25 December)
 - [x] Firmware Entropy_OS may not ship (Broadcom Bluetooth, older Broadcom
