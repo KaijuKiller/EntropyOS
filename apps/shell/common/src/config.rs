@@ -20,6 +20,7 @@ pub struct ShellConfig {
     pub keyboard: KeyboardConfig,
     pub power: PowerConfig,
     pub night: NightLight,
+    pub controller: crate::controller::ControllerConfig,
 }
 
 /// The main step menu, top to bottom. Each entry is one of the built-in
@@ -530,6 +531,7 @@ pub const SETTINGS_PAGES: &[(&str, &str, bool)] = &[
     ("network", "Network", true),
     ("bluetooth", "Bluetooth", true),
     ("keyboard", "Keyboard & mouse", true),
+    ("controller", "Controller", true),
     ("power", "Power", true),
     ("memory", "Memory", true),
     ("updates", "Backups & updates", true),

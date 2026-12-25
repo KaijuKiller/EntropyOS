@@ -204,7 +204,7 @@ pkgs.testers.runNixOSTest {
             raise
 
     with subtest("shared session services run"):
-        for unit in ["entropy-desktop", "entropy-notifications", "entropy-idle", "entropy-polkit", "entropy-dock"]:
+        for unit in ["entropy-desktop", "entropy-notifications", "entropy-idle", "entropy-polkit", "entropy-dock", "entropy-pad"]:
             machine.wait_until_succeeds(as_alice(f"systemctl --user is-active {unit}"), timeout=120)
         machine.succeed(as_alice("systemctl --user is-active entropy-user-defaults"))
 
@@ -244,7 +244,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed("pkill -u alice -x entropy-setting")
 
     with subtest("Settings' system pages"):
-        for page in ["sound", "network", "power", "memory", "display", "users", "updates"]:
+        for page in ["sound", "network", "power", "memory", "controller", "display", "users", "updates"]:
             spawn(f"foot entropy-settings --page {page}")
             machine.wait_until_succeeds("pgrep -u alice -x entropy-setting", timeout=60)
             # The first read starts PipeWire, upower and so on, slowly here.
@@ -407,6 +407,16 @@ pkgs.testers.runNixOSTest {
         machine.succeed(as_alice("WAYLAND_DISPLAY=wayland-1 vpointer < ${dockWs1}"))
         machine.wait_until_succeeds(f"grep -qP '\\t1\\t1\\t' {outputs}", timeout=30)
         machine.wait_until_succeeds("journalctl -b --no-pager -o cat _UID=1000 | grep -q 'workspace wallpaper none'", timeout=30)
+        # The controller shortcuts' command: next and previous, wrapping round.
+        ws = lambda cmd: machine.succeed(as_alice(f"WAYLAND_DISPLAY=wayland-1 entropy-workspace {cmd}"))
+        ws("next")
+        machine.wait_until_succeeds(f"grep -qP '\\t1\\t2\\t' {outputs}", timeout=30)
+        ws("previous")
+        machine.wait_until_succeeds(f"grep -qP '\\t1\\t1\\t' {outputs}", timeout=30)
+        ws("previous")
+        machine.wait_until_succeeds(f"grep -qP '\\t1\\t9\\t' {outputs}", timeout=30)
+        ws("next")
+        machine.wait_until_succeeds(f"grep -qP '\\t1\\t1\\t' {outputs}", timeout=30)
         machine.succeed(f"rm -f {cfg}; test ! -e /tmp/shell.toml.bak || {{ cp /tmp/shell.toml.bak {cfg}; chown alice: {cfg}; }}")
         machine.sleep(3)
 

@@ -47,6 +47,12 @@ pub enum Field {
     Night(NightField),
     /// A row on a system page (`sys`); the page reads the key.
     Sys(String),
+    /// Settings › Controller: which layout is shown (←→).
+    PadLayout,
+    /// A shortcut (index into controller::Action::ALL): Enter records, Del off.
+    PadAction(usize),
+    PadFullscreen,
+    PadRumble,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -497,6 +503,89 @@ pub fn keyboard(ctx: &Ctx) -> Vec<Row> {
     ]
 }
 
+/// Settings › Controller. `layout` is the one shown; `recording` the
+/// shortcut waiting for a new combination.
+pub fn controller(
+    ctx: &Ctx,
+    pads: &[entropy_shell::controller::Pad],
+    layout: entropy_shell::controller::Layout,
+    recording: Option<usize>,
+) -> Vec<Row> {
+    use entropy_shell::controller::Action;
+    let c = &ctx.cfg.controller;
+    let mut rows = vec![
+        Row::Blank,
+        Row::Head("CONTROLLER".into(), String::new()),
+        Row::Blank,
+    ];
+    if pads.is_empty() {
+        rows.push(Row::Info(
+            "Connected".into(),
+            "none (connect one by USB or Bluetooth)".into(),
+        ));
+    }
+    for p in pads {
+        let mut how = vec![];
+        if !p.connection.is_empty() {
+            how.push(p.connection.clone());
+        }
+        if let Some(b) = p.battery {
+            how.push(format!("battery {b}%"));
+        }
+        rows.push(Row::Info(
+            "Connected".into(),
+            format!("{}   {}", p.name, how.join(" · ")),
+        ));
+    }
+    rows.push(Row::Choice {
+        label: "Layout".into(),
+        value: layout.title().into(),
+        field: Field::PadLayout,
+    });
+    rows.push(Row::Blank);
+    rows.push(Row::Head(
+        "GUIDE SHORTCUTS".into(),
+        format!("hold {}, press the button", layout.guide()),
+    ));
+    rows.push(Row::Blank);
+    for (i, a) in Action::ALL.into_iter().enumerate() {
+        let combo = if recording == Some(i) {
+            format!("press {} + a button…  (Esc: cancel)", layout.guide())
+        } else {
+            match c.button(layout, a) {
+                Some(b) => format!("{} + {}", layout.guide(), layout.label(&b)),
+                None => "off".into(),
+            }
+        };
+        rows.push(Row::Item {
+            glyph: String::new(),
+            name: a.title().into(),
+            kind: combo,
+            note: String::new(),
+            field: Field::PadAction(i),
+        });
+    }
+    rows.push(Row::Blank);
+    rows.push(Row::Check {
+        label: "Shortcuts work in full-screen games".into(),
+        on: c.in_fullscreen,
+        field: Field::PadFullscreen,
+    });
+    rows.push(Row::Check {
+        label: "Rumble when a shortcut runs".into(),
+        on: c.rumble,
+        field: Field::PadRumble,
+    });
+    rows.push(Row::Blank);
+    rows.push(Row::Note("Enter: press a new combination · Del: off · r: reset this layout".into()));
+    rows.push(Row::Note("While play_killer is open it has the controllers to itself.".into()));
+    if layout == entropy_shell::controller::Layout::Steam {
+        rows.push(Row::Note("Without Steam running, a Steam Controller's trackpad mouse is off".into()));
+        rows.push(Row::Note("while these shortcuts are listening.".into()));
+    }
+    rows
+}
+
 pub fn workspaces(ctx: &Ctx) -> Vec<Row> {
     let names = &ctx.cfg.workspaces.names;
     let mut rows = vec![
@@ -877,6 +966,8 @@ pub fn toggle(cfg: &mut ShellConfig, field: &Field) {
             cfg.power.lock_before_sleep = !cfg.power.lock_before_sleep
         }
         Field::Night(NightField::Enabled) => cfg.night.enabled = !cfg.night.enabled,
+        Field::PadFullscreen => cfg.controller.in_fullscreen = !cfg.controller.in_fullscreen,
+        Field::PadRumble => cfg.controller.rumble = !cfg.controller.rumble,
         _ => {}
     }
 }

@@ -30,6 +30,7 @@ use crossterm::{
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
+use entropy_shell::controller;
 use entropy_shell::{
     Palette, Rgb, ShellConfig,
     config::SETTINGS_PAGES,
@@ -126,6 +127,10 @@ struct App {
     kitty: Option<graphics::Kitty>,
     /// Where the last frame wants mark drawings.
     marks_want: std::cell::RefCell<Vec<graphics::Place>>,
+    /// Settings › Controller: the layout chosen with ←→ (else the connected one's).
+    pad_layout: Option<controller::Layout>,
+    /// A shortcut waiting for its new combination from entropy-pad, since when.
+    pad_record: Option<(usize, Instant)>,
 }
 
 fn current_browser() -> Option<String> {
@@ -159,6 +164,12 @@ impl App {
             "menu" => pages::menu(&ctx),
             "appearance" => pages::appearance(&ctx),
             "keyboard" => pages::keyboard(&ctx),
+            "controller" => pages::controller(
+                &ctx,
+                &controller::read_pads(),
+                self.pad_layout(),
+                self.pad_record.map(|r| r.0),
+            ),
             "workspaces" => pages::workspaces(&ctx),
             "default-apps" => pages::default_apps(&ctx),
             "about" => pages::about(),
@@ -171,6 +182,86 @@ impl App {
             "users" => sys::users::rows(&self.sys.users),
             "updates" => sys::updates::rows(&self.sys.updates),
             _ => pages::unbuilt(SETTINGS_PAGES[self.page].1),
+        }
+    }
+
+    fn pad_layout(&self) -> controller::Layout {
+        self.pad_layout
+            .or_else(|| controller::read_pads().first().map(|p| p.layout))
+            .unwrap_or(controller::Layout::Steam)
+    }
+
+    /// Keys of Settings › Controller that the general ones don't cover.
+    /// True when handled.
+    fn controller_key(&mut self, code: KeyCode, field: &Option<Field>) -> bool {
+        use controller::{Action, Layout};
+        if self.pad_record.is_some() {
+            if code == KeyCode::Esc {
+                self.stop_recording();
+                return true;
+            }
+            return !matches!(code, KeyCode::Up | KeyCode::Down | KeyCode::Char('j' | 'k'));
+        }
+        let layout = self.pad_layout();
+        match (code, field) {
+            (KeyCode::Left | KeyCode::Right | KeyCode::Char('h' | 'l') | KeyCode::Enter | KeyCode::Char(' '), Some(Field::PadLayout)) => {
+                let i = Layout::ALL.iter().position(|&l| l == layout).unwrap_or(0) as i32;
+                let d = if matches!(code, KeyCode::Left | KeyCode::Char('h')) { -1 } else { 1 };
+                self.pad_layout = Some(Layout::ALL[(i + d).rem_euclid(Layout::ALL.len() as i32) as usize]);
+                true
+            }
+            (KeyCode::Enter | KeyCode::Char(' '), Some(Field::PadAction(i))) => {
+                let dir = controller::runtime_dir();
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::remove_file(controller::recorded_file());
+                if std::fs::write(controller::record_file(), "").is_ok() {
+                    self.pad_record = Some((*i, Instant::now()));
+                    self.msg = format!("Hold {} and press a button on the controller.", layout.guide());
+                }
+                true
+            }
+            (KeyCode::Delete | KeyCode::Char('x'), Some(Field::PadAction(i))) => {
+                self.cfg.controller.set(layout, Action::ALL[*i], None);
+                true
+            }
+            (KeyCode::Char('r'), _) => {
+                self.cfg.controller.reset(layout);
+                self.msg = format!("{}: back to the standard shortcuts.", layout.title());
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn stop_recording(&mut self) {
+        self.pad_record = None;
+        let _ = std::fs::remove_file(controller::record_file());
+    }
+
+    /// Takes a combination entropy-pad recorded, or gives up after a while.
+    fn check_recording(&mut self) {
+        let Some((i, since)) = self.pad_record else {
+            return;
+        };
+        if let Ok(text) = std::fs::read_to_string(controller::recorded_file()) {
+            let _ = std::fs::remove_file(controller::recorded_file());
+            let mut f = text.trim().split('\t');
+            if let (Some(l), Some(b)) = (f.next().and_then(controller::Layout::from_id), f.next())
+                && controller::BUTTONS.contains(&b)
+            {
+                // Pressed on another kind of controller: that one's layout.
+                self.pad_layout = Some(l);
+                self.cfg.controller.set(l, controller::Action::ALL[i], Some(b));
+                self.msg = format!("{} + {}: ^S to apply.", l.guide(), l.label(b));
+            }
+            self.stop_recording();
+        } else if since.elapsed() >= Duration::from_secs(15) {
+            self.stop_recording();
+            self.msg = if controller::read_pads().is_empty() {
+                "No controller is connected.".into()
+            } else {
+                "No button was pressed.".into()
+            };
         }
     }
 
@@ -209,6 +300,7 @@ impl App {
     /// Background work: reads the system page now and then, collects what
     /// threads send back, and runs out a timed popup.
     fn tick(&mut self) {
+        self.check_recording();
         while let Ok(m) = self.rx.try_recv() {
             match m {
                 Msg::Probe(p) => {
@@ -914,6 +1006,9 @@ impl App {
 
         let row = self.current();
         let field = row.as_ref().and_then(|r| r.field().cloned());
+        if self.page_id() == "controller" && self.controller_key(k.code, &field) {
+            return;
+        }
         if self.is_sys_page() {
             let key = match k.code {
                 KeyCode::Enter | KeyCode::Char(' ') => Some(sys::Key::Enter),
@@ -1792,6 +1887,8 @@ fn main() -> anyhow::Result<()> {
         term_cmd: None,
         kitty: graphics::supported().then(graphics::Kitty::default),
         marks_want: Default::default(),
+        pad_layout: None,
+        pad_record: None,
     };
     app.go_page(0);
     if let Some(id) = start {

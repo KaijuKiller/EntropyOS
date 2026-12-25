@@ -678,6 +678,28 @@ fn publish_windows_on_change() {
     window::connect_signal(WindowSignal::Focused(Box::new(|_| publish_windows(None))));
     tag::connect_signal(TagSignal::Active(Box::new(|_, _| publish_windows(None))));
     publish_windows(None);
+    // Whether the focused window is full screen, for entropy-pad (controller
+    // shortcuts can stay out of full-screen games).
+    window::connect_signal(WindowSignal::Focused(Box::new(|_| publish_fullscreen())));
+    window::connect_signal(WindowSignal::LayoutModeChanged(Box::new(|_, _| {
+        publish_fullscreen()
+    })));
+    window::connect_signal(WindowSignal::Destroyed(Box::new(|_, _, _| publish_fullscreen())));
+}
+
+/// Writes `$XDG_RUNTIME_DIR/entropy/fullscreen`: 1 when the focused window
+/// is full screen, else 0.
+fn publish_fullscreen() {
+    pinnacle_api::tokio::spawn(async move {
+        let full = match window::get_focused_async().await {
+            Some(w) => w.fullscreen_async().await,
+            None => false,
+        };
+        let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") else { return };
+        let dir = std::path::Path::new(&dir).join("entropy");
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join("fullscreen"), if full { "1\n" } else { "0\n" });
+    });
 }
 
 /// Writes the window list in the background. `gone` is a window that was

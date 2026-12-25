@@ -160,6 +160,28 @@ in
     # under wpa_supplicant and work under iwd.
     networking.networkmanager.wifi.backend = lib.mkDefault "iwd";
     hardware.graphics.enable = true;
+
+    # Waking from sleep with a controller: USB devices may only wake the
+    # computer if allowed, and Linux allows keyboards but not controllers.
+    # Allow every connected controller (and its USB hubs, and the dongle of a
+    # wireless one) and the Bluetooth adapter, for controllers on Bluetooth
+    # (if the adapter can wake the computer at all).
+    services.udev.extraRules =
+      let
+        wake = pkgs.writeShellScript "entropy-usb-wakeup" ''
+          p=$1
+          while [ "$p" != /sys ] && [ "$p" != / ] && [ -n "$p" ]; do
+            if [ -f "$p/idVendor" ] && [ -w "$p/power/wakeup" ]; then
+              echo enabled > "$p/power/wakeup"
+            fi
+            p=''${p%/*}
+          done
+        '';
+      in
+      ''
+        ACTION=="add", SUBSYSTEM=="input", ENV{ID_INPUT_JOYSTICK}=="1", RUN+="${wake} %S%p"
+        ACTION=="add", SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="host", RUN+="${wake} %S%p"
+      '';
     # Build icon-theme.cache for each icon theme. NixOS only does this by
     # default with X11; without the caches every GTK4 app (Ghostty most of
     # all) stats each icon file on start, and Ghostty took 30-50 s to open.
@@ -197,6 +219,18 @@ in
       entropy-desktop = sessionService {
         description = "Entropy_OS desktop background";
         serviceConfig.ExecStart = lib.getExe' e.shell "entropy-desktop";
+        path = userPath;
+      };
+
+      # Controller shortcuts (Settings › Controller): Guide + a button.
+      # Steps aside while play_killer is open.
+      entropy-pad = sessionService {
+        description = "Entropy_OS controller shortcuts";
+        serviceConfig = {
+          ExecStart = lib.getExe' e.shell "entropy-pad";
+          Restart = "on-failure";
+          RestartSec = 5;
+        };
         path = userPath;
       };
 

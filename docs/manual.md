@@ -91,6 +91,8 @@ Settings › Users choice (`autoLogin`, T7).
 | `entropy-notice` | notices, such as an update waiting |
 | `entropy-edges` | adjusts the screen edges for a display that cuts off the picture |
 | `entropy-keyboard` | the on-screen keyboard |
+| `entropy-pad` | controller shortcuts (a user service; below) |
+| `entropy-workspace` | `next` or `previous` workspace on the focused monitor |
 
 They use the wlroots protocols (layer shell, foreign toplevel), so they run on
 Pinnacle and niri alike. The shared code is `apps/shell/common`.
@@ -100,6 +102,27 @@ Settings › Displays › Screen edges: the whole picture shrinks inside the
 screen, as in a game's "adjust the edges" screen. Pinnacle carries a patch
 for it (`pinnacle-screen-edges.patch`); niri, the login screen and the boot
 screens don't follow it yet.
+
+**Controller shortcuts.** `entropy-pad` (SDL 3) watches controllers for
+Guide held with another button, set in Settings › Controller for each kind
+of controller:
+
+| Shortcut | Steam Controller, Deck | DualSense, DualShock 4 | Xbox and others |
+|---|---|---|---|
+| Volume up, down | Steam + Up, Down (d-pad or left stick; held, it repeats) | PS + Up, Down | Guide + Up, Down |
+| Mute | Steam + L3 | PS + L3 | Guide + LS |
+| Previous, next workspace | Steam + L4, R4 | PS + L1, R1 | Guide + LB, RB |
+| Step menu | Steam + left trackpad click | PS + touchpad click | off |
+| On-screen keyboard | off | off | off |
+
+Any shortcut can take another combination (Enter, then press it on the
+controller) or be turned off. While play_killer is open, `entropy-pad` closes
+every controller and waits, so play_killer has them to itself. It reads the
+Steam Controller and Deck through SDL's own drivers (the only way to get the
+back buttons), which turn off their trackpad mouse ("lizard mode") while
+open; Steam, when running, draws its own mouse. Controllers can wake the
+computer from sleep (a udev rule allows wake-up from their USB port, their
+wireless dongle, and the Bluetooth adapter).
 
 ## T5. Default apps
 
@@ -326,6 +349,7 @@ Broadcom). Entropy_OS hasn't tested Pinnacle on NVIDIA's driver.
 | Other Bluetooth | Settings › Bluetooth |
 | Xbox wireless dongle | by hand (T14); Xbox controllers over USB work without it |
 | MacBook FaceTime HD camera | by hand (T14) |
+| Controllers (Steam Controller, DualSense, DualShock 4, Xbox) | desktop shortcuts (T4), through SDL; not yet tried with real controllers |
 | On-screen keyboard | works (touchscreens: tested in VMs only) |
 | Handhelds (GPD Win Mini tried) | boots to the desktop |
 | Screens that cut off the picture | Settings › Displays › Screen edges (T4) |

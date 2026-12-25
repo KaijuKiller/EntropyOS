@@ -224,8 +224,14 @@ how things should look is [style-guide.md](style-guide.md).
 - [x] System side of Flatpak: a `flatpak` setting turns on the service and
       Flathub (for app_killer to switch on)
 - [ ] app_killer: offer to set up Flatpak when it's missing (mockup first)
-- [ ] Settings › Controller: guide-button shortcuts for the desktop (mockup
-      first)
+- [x] Settings › Controller (mockup A): Guide + a button for volume, mute,
+      workspaces, the step menu (Steam: left trackpad click; PlayStation:
+      touchpad click) and the keyboard; per-layout defaults for the Steam
+      Controller, DualSense/DualShock 4 and Xbox; record any combination;
+      steps aside while play_killer is open. entropy-pad (SDL 3) and
+      entropy-workspace next|previous. Not yet tried with real controllers
+- [x] Controllers may wake the computer (udev: USB, dongles, Bluetooth adapter)
+- [ ] Waking from sleep showed a white screen on the mini PC
 
 ## In progress
 

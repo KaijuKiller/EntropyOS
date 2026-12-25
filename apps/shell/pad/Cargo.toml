@@ -1,0 +1,15 @@
+[package]
+name = "entropy-pad"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "entropy-pad"
+path = "src/main.rs"
+
+[dependencies]
+entropy-shell.workspace = true
+# The system's SDL 3 (3.4 knows the 2026 Steam Controller's back buttons).
+sdl3 = { version = "0.23", features = ["hidapi"] }

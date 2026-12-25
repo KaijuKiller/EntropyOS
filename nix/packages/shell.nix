@@ -1,5 +1,5 @@
-# The Entropy_OS shell (apps/shell): entropy-stepmenu, entropy-dock, entropy-desktop and
-# entropy-settings.
+# The Entropy_OS shell (apps/shell): entropy-stepmenu, entropy-dock, entropy-desktop,
+# entropy-settings and entropy-pad (controller shortcuts).
 #
 # The Terminus path is compiled in, so the menu and dock find their font
 # without any user font configuration.
@@ -8,6 +8,7 @@
   rustPlatform,
   pkg-config,
   libxkbcommon,
+  sdl3,
   terminus_font_ttf,
 }:
 
@@ -27,6 +28,7 @@ rustPlatform.buildRustPackage {
       ../../apps/shell/dock
       ../../apps/shell/settings
       ../../apps/shell/desktop
+      ../../apps/shell/pad
       ../../theme/palette.toml
       ../../theme/icons/generate.py
     ];
@@ -40,7 +42,10 @@ rustPlatform.buildRustPackage {
   env.ENTROPY_SHELL_FONT = "${terminus_font_ttf}/share/fonts/truetype/TerminusTTF.ttf";
 
   nativeBuildInputs = [ pkg-config ];
-  buildInputs = [ libxkbcommon ];
+  buildInputs = [
+    libxkbcommon
+    sdl3
+  ];
 
   meta = {
     description = "Entropy_OS step menu, dock and Settings";

@@ -1,7 +1,7 @@
 # The Entropy_OS shell: step menu, dock and Settings, plus the library they share.
 [workspace]
 resolver = "3"
-members = ["common", "stepmenu", "dock", "settings", "desktop"]
+members = ["common", "stepmenu", "dock", "settings", "desktop", "pad"]
 
 [workspace.package]
 version = "0.1.0"
