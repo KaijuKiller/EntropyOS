@@ -39,9 +39,15 @@ let
     ];
     text = ''
       export PATH="$PATH:/run/current-system/sw/bin"
-      die() { echo "ERROR $*"; echo "$*" >&2; exit 1; }
-      # Anything else that fails: say what, for the installer's screen.
-      trap 'echo "ERROR This failed: $BASH_COMMAND"' ERR
+      # Everything the commands say goes to a log, for when something fails
+      # (the installer's screen shows only the STEP and ERROR lines).
+      log=/tmp/entropy-install.log
+      exec 2>>"$log"
+      die() { echo "ERROR $* (details: $log)"; echo "$*" >&2; exit 1; }
+      # Anything else that fails, in functions too (-E): say what, for the
+      # installer's screen.
+      set -E
+      trap 'echo "ERROR This failed: $BASH_COMMAND (details: $log)"' ERR
       step() { echo "STEP $1 $2"; }
       part() { echo "/dev/disk/by-partlabel/$1"; }
 
@@ -161,8 +167,12 @@ let
 
         step 4 "Copying Entropy_OS"
         # A few paths at a time: USB sticks are slow at many small reads.
+        echo "--- install to $disk ($mode, encrypted: $encrypt) $(date)" >&2
         nixos-install --system "$system" --root /mnt --no-root-passwd --no-channel-copy \
-          --option max-substitution-jobs 4
+          --option max-substitution-jobs 4 2>&1 | tee -a "$log"
+        # The computer starts only if the boot loader and its entries are there.
+        [ -f /mnt/boot/EFI/BOOT/BOOTX64.EFI ] || die "The boot loader wasn't put on $disk."
+        compgen -G "/mnt/boot/loader/entries/*.conf" >/dev/null || die "The boot loader has no Entropy_OS entry on $disk."
 
         step 5 "Setting up $user"
         mkdir -p /mnt/etc/nixos
@@ -200,8 +210,11 @@ let
         fi
 
         step 6 "Finishing"
+        mkdir -p /mnt/var/log
+        cp "$log" /mnt/var/log/entropy-install.log || true
         sync
-        umount -R /mnt
+        # Something still using /mnt mustn't fail a finished install.
+        umount -R /mnt || umount -R -l /mnt
         if [ "$encrypt" = true ]; then cryptsetup close entropy-root; fi
         echo "DONE"
       }

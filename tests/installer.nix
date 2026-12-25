@@ -164,6 +164,7 @@ pkgs.testers.runNixOSTest {
         target.succeed("grep -q firefox.desktop /home/ada/.config/mimeapps.list")
         target.succeed("test \"$(stat -c %U /home/ada/.config)\" = ada")
         target.succeed("bootctl status | grep -i systemd-boot")
+        target.succeed("grep -q 'installation finished' /var/log/entropy-install.log")
         if wifi:
             conn = "/etc/NetworkManager/system-connections/Home-5G.nmconnection"
             target.succeed(f"grep -q ssid=Home-5G {conn}")
@@ -189,6 +190,9 @@ pkgs.testers.runNixOSTest {
             "printf '[connection]\\nid=Home-5G\\ntype=wifi\\npermissions=user:nixos;\\n[wifi]\\nssid=Home-5G\\n' > /etc/NetworkManager/system-connections/Home-5G.nmconnection",
             "printf '[connection]\\nid=Wired\\ntype=ethernet\\n' > /etc/NetworkManager/system-connections/Wired.nmconnection",
         )
+        # Firmware that refuses a new boot entry (some mini PCs): the install
+        # goes on, and the computer starts from the fallback boot loader.
+        installer.succeed("mount -o remount,ro /sys/firmware/efi/efivars")
         install("${plan { mode = "erase"; }}")
         check_target(wifi=True)
 

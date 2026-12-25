@@ -594,7 +594,8 @@ impl App {
                 next = Some(Run::Done);
             } else if line == "EXIT 1" && next.is_none() {
                 next = Some(Run::Failed(
-                    log.last().cloned().unwrap_or_else(|| "The installer stopped.".into()),
+                    "The installer stopped without saying why (details: /tmp/entropy-install.log)."
+                        .into(),
                 ));
             } else if !line.starts_with("EXIT") && !line.trim().is_empty() {
                 log.push(line);
@@ -964,6 +965,10 @@ impl App {
                 Line::from(""),
                 Line::from(e.clone()),
                 Line::from(""),
+                Line::from(Span::styled(
+                    "Everything it did is in /tmp/entropy-install.log (gone after a restart).",
+                    Style::default().fg(c(p.text2)),
+                )),
                 Line::from(Span::styled(
                     "Nothing more was changed. Esc goes back to the choices.",
                     Style::default().fg(c(p.text2)),

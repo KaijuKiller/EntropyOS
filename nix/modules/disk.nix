@@ -46,6 +46,10 @@ in
 
     boot.loader.systemd-boot.enable = true;
     boot.loader.efi.canTouchEfiVariables = true;
+    # Some firmware refuses a new boot entry (and some mini PCs' fills up);
+    # don't stop there: systemd-boot is also at the fallback path
+    # EFI/BOOT/BOOTX64.EFI, which firmware starts without an entry.
+    boot.loader.systemd-boot.graceful = true;
 
     # Drivers for whatever disk the system is on, so the initrd finds it on
     # any computer (nixos-generate-config would list only this one's).

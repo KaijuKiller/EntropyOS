@@ -178,6 +178,8 @@ pkgs.testers.runNixOSTest {
     };
 
   testScript = ''
+    import time
+
     def as_alice(cmd):
         return f"su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 {cmd}'"
 
@@ -540,11 +542,20 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("pgrep -u alice -x entropy-edges", timeout=30)
         machine.sleep(3)
         machine.screenshot("screen-edges-adjust")
-        for _ in range(10):
-            machine.send_key("left")
+        # Each ←/↑ takes 0.5% off. Keys reach the nested Pinnacle late, and
+        # some can be lost, so send them slowly and top up what didn't land.
+        def edge_sizes():
+            out = machine.execute(f"cat {edges}")[1].split()
+            return (int(out[-2]), int(out[-1])) if len(out) >= 3 else (1000, 1000)
         for _ in range(6):
-            machine.send_key("up")
-        # Keys reach the nested Pinnacle late here (see Ghostty, below).
+            w, h = edge_sizes()
+            if (w, h) == (950, 970):
+                break
+            for key, n in (("left", (w - 950) // 5), ("up", (h - 970) // 5)):
+                for _ in range(max(n, 0)):
+                    machine.send_key(key)
+                    time.sleep(0.3)
+            machine.sleep(10)
         machine.wait_until_succeeds(f"grep -qx 'Pinnacle Window 950 970' {edges}", timeout=60)
         machine.sleep(3)
         machine.screenshot("screen-edges-adjusting")
