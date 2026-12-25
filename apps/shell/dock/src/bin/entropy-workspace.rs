@@ -52,16 +52,19 @@ fn run(step: i32) -> anyhow::Result<()> {
     let conn = Connection::connect_to_env().context("no Wayland display")?;
     let (globals, mut queue) = registry_queue_init::<State>(&conn)?;
     let qh = queue.handle();
-    let mgr: ExtWorkspaceManagerV1 = globals
-        .bind(&qh, 1..=1, ())
-        .context("the compositor has no ext-workspace")?;
     let mut st = State::default();
+    // The monitors first: a workspace group names its monitor (output_enter)
+    // only for wl_outputs this client has already bound.
     for g in globals.contents().clone_list() {
         if g.interface == wl_output::WlOutput::interface().name && g.version >= 4 {
             let o: wl_output::WlOutput = globals.registry().bind(g.name, 4, &qh, ());
             st.outputs.push((o, String::new()));
         }
     }
+    queue.roundtrip(&mut st)?;
+    let mgr: ExtWorkspaceManagerV1 = globals
+        .bind(&qh, 1..=1, ())
+        .context("the compositor has no ext-workspace")?;
     // Two round trips: the objects, then their properties.
     queue.roundtrip(&mut st)?;
     queue.roundtrip(&mut st)?;
@@ -81,7 +84,7 @@ fn run(step: i32) -> anyhow::Result<()> {
                     .find(|(p, _)| p == o)
                     .map(|(_, n)| n.clone())
             });
-            focused.is_none() || name == focused
+            focused.is_none() || name == focused || st.groups.len() == 1
         })
         .context("no workspaces on the focused monitor")?;
     let mut list: Vec<&Ws> = st
