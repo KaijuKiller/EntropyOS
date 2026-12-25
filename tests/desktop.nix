@@ -408,7 +408,8 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds(f"grep -qP '\\t1\\t1\\t' {outputs}", timeout=30)
         machine.wait_until_succeeds("journalctl -b --no-pager -o cat _UID=1000 | grep -q 'workspace wallpaper none'", timeout=30)
         # The controller shortcuts' command: next and previous, wrapping round.
-        ws = lambda cmd: machine.succeed(as_alice(f"WAYLAND_DISPLAY=wayland-1 entropy-workspace {cmd}"))
+        # Pinnacle's display, not the outer sway's (wayland-1), which has its own.
+        ws = lambda cmd: machine.succeed(as_alice(f"WAYLAND_DISPLAY=$(systemctl --user show-environment | sed -n s/^WAYLAND_DISPLAY=//p) entropy-workspace {cmd}"))
         ws("next")
         machine.wait_until_succeeds(f"grep -qP '\\t1\\t2\\t' {outputs}", timeout=30)
         ws("previous")
