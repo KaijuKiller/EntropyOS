@@ -21,7 +21,9 @@ let
   openKeyboard = testLib.taps "open-keyboard" [ "Open" ];
   # Point at the step menu's second step, then at the step it opens.
   # (Two status lines, and each step has a 20 px tear-off strip above its rows.)
-  hoverMenu = pkgs.writeText "hover-menu" "move 60 124\nsleep 800\nmove 290 124\nsleep 800\n";
+  # Steps open on click by default (Settings › Step menu): click Favorites,
+  # then point into the step it opened.
+  hoverMenu = pkgs.writeText "hover-menu" "move 60 124\nsleep 800\ntap 60 124\nsleep 800\nmove 290 124\nsleep 800\n";
   # The pin at the right of the main column's strip (the column is 210 px
   # wide at 8,8): tears it off where it is.
   tapPin = pkgs.writeText "tap-pin" "tap 206 20\nsleep 500\n";

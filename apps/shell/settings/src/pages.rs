@@ -21,6 +21,7 @@ pub enum Field {
     MenuStatus,
     MenuRightClick,
     ConfirmSession,
+    MenuOpen,
     KeyboardButton,
     /// The wallpaper image: Enter picks, ←→ steps through the found ones, Del clears.
     Wallpaper,
@@ -297,6 +298,11 @@ pub fn menu(ctx: &Ctx) -> Vec<Row> {
             "a add step · Del remove · Shift+↑↓ move".into(),
         ),
         Row::Blank,
+        Row::Choice {
+            label: "Open steps".into(),
+            value: if m.open_on_hover { "on hover" } else { "on click" }.into(),
+            field: Field::MenuOpen,
+        },
         Row::Check {
             label: "Status lines (time · network · battery · volume)".into(),
             on: m.status,
@@ -873,6 +879,7 @@ pub fn cycle(cfg: &mut ShellConfig, field: &Field, dir: i32) {
     match field {
         Field::DockPlacement => d.placement = step(&Placement::ALL, d.placement, dir),
         Field::DockLayer => d.layer = step(&[DockLayer::Under, DockLayer::Above], d.layer, dir),
+        Field::MenuOpen => cfg.menu.open_on_hover = !cfg.menu.open_on_hover,
         Field::DockBlock => d.block = step(&[40, 48, 56, 64, 72], d.block, dir),
         Field::DockMargin => d.margin = step(&[0, 2, 4, 6, 8, 12, 16], d.margin, dir),
         Field::WallpaperFit => cfg.desktop.fit = step(&Fit::ALL, cfg.desktop.fit, dir),

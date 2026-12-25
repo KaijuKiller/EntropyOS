@@ -357,7 +357,8 @@ Broadcom). Entropy_OS hasn't tested Pinnacle on NVIDIA's driver.
 | Screens that cut off the picture | Settings › Displays › Screen edges (T4) |
 | Secure Boot | not supported: turn it off in the firmware setup |
 | BIOS-only computers | the USB boots; installing needs UEFI |
-| ARM (Raspberry Pi, Apple Silicon) | not supported |
+| Raspberry Pi 5 | in progress: an SD card image builds from this flake (`.#packages.aarch64-linux.rpi5-image`); not yet tried on a Pi |
+| Other ARM (older Pis, Apple Silicon) | not supported |
 
 ## T16. Hardware problems
 

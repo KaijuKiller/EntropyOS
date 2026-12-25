@@ -13,6 +13,8 @@
 {
   imports = with nixos-raspberrypi.nixosModules; [
     nixos-raspberrypi.lib.inject-overlays
+    # The Pi project's cache: kernel and firmware updates download prebuilt.
+    trusted-nix-caches
     raspberry-pi-5.base
     # An HDMI screen is the primary display.
     raspberry-pi-5.display-vc4

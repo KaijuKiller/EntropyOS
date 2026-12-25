@@ -242,8 +242,18 @@ how things should look is [style-guide.md](style-guide.md).
       showed its default gray with no text until you type). swaylock now reads
       it: black, with the red ring showing from the start. The live USB (no
       password) no longer locks at all
+- [x] Steps open on click instead of on hover, so the pointer can cross
+      other steps on its way to a submenu; Settings › Step menu › Open steps
+      switches back to on hover. Still to come: the "click to open" hint
+      (mockup sent, waiting on the pick)
 
 ## In progress
+
+- [ ] **Raspberry Pi 5 (8 GB):** `packages.aarch64-linux.rpi5-image`, an SD
+      card image with board support from nvmd/nixos-raspberrypi (vendor
+      kernel and firmware, from its binary cache) and FEX-Emu registered for
+      play_killer's Proton and Wine. Ladybird is left out there for now
+      (Firefox is the default). Evaluates; not yet built in full or booted
 
 - [ ] **Style guide** grows into the reference for the OS and the apps
       (OS and application sections now exist; keep adding as things are built;

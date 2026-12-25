@@ -1,7 +1,8 @@
 //! entropy-stepmenu: the Entropy_OS step menu.
 //!
 //! A NeXTSTEP-style cascade of steps on a full-screen, see-through overlay
-//! (so a click anywhere else closes it). Steps open on hover or click;
+//! (so a click anywhere else closes it). Steps open on click (or on hover:
+//! Settings › Step menu);
 //! right-click an app for Favorites / Dock / main-menu actions. Keys: arrows
 //! or hjkl, Enter, Esc, and the Menu key (or `m`) for the right-click menu.
 //!
@@ -818,10 +819,19 @@ impl App {
             }
             return;
         }
+        let on_hover = self.catalog.cfg.menu.open_on_hover;
         for ci in (0..self.columns.len()).rev() {
             if let Some(hit) = self.columns[ci].hit(x, y) {
                 if hit.is_some() && (self.columns[ci].sel != hit || self.focus != ci) {
-                    self.select(ci, hit, true);
+                    if on_hover {
+                        self.select(ci, hit, true);
+                    } else {
+                        // Open on click: pointing only highlights, and a
+                        // step already open stays open while the pointer
+                        // crosses other rows on its way there.
+                        self.focus = ci;
+                        self.columns[ci].sel = hit;
+                    }
                     self.draw();
                 }
                 return;

@@ -41,6 +41,9 @@ pub struct MenuConfig {
     /// Ask "are you sure?" before logging out, rebooting or powering off
     /// (from the menu, and Super+Shift+Q). Off by default.
     pub confirm_session: bool,
+    /// Pointing at a step opens it (the old way). Off by default: a step
+    /// opens on click, so the pointer can cross other steps on its way.
+    pub open_on_hover: bool,
 }
 
 /// A step torn off the menu: which one, and where (output coordinates).
@@ -87,6 +90,7 @@ impl Default for MenuConfig {
             right_click: true,
             panels: Vec::new(),
             confirm_session: false,
+            open_on_hover: false,
         }
     }
 }
