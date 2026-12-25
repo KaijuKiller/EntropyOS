@@ -107,7 +107,7 @@ in
       grim
       playerctl
       slurp
-      swaylock
+      e.swaylock # reads /etc/swaylock/config (flake.nix overlay)
       wl-clipboard
       xdg-utils
       # Settings › Displays (layout, screen off, night light).
@@ -260,7 +260,7 @@ in
       # (entropy-settings --idle-args; ^S there restarts this).
       entropy-idle = sessionService {
         description = "Entropy_OS idle handling (lock, screen off, sleep)";
-        path = userPath ++ [ pkgs.swayidle pkgs.swaylock pkgs.wlopm ];
+        path = userPath ++ [ pkgs.swayidle e.swaylock pkgs.wlopm ];
         script = ''
           args=$(${lib.getExe' e.shell "entropy-settings"} --idle-args)
           eval "exec swayidle -w $args"

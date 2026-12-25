@@ -591,5 +591,16 @@ pkgs.testers.runNixOSTest {
         machine.sleep(40)
         machine.screenshot("installer-you")
         machine.succeed("pkill -u alice -x entropy-install")
+
+    with subtest("the lock screen wears the theme and opens with the password"):
+        # swaylock falls back to /etc/swaylock/config (the flake's overlay),
+        # not its store path: unstyled, it is a blank light gray.
+        machine.succeed("grep -qa /etc/swaylock/config $(dirname $(readlink -f /run/current-system/sw/bin/swaylock))/.swaylock-wrapped")
+        spawn("swaylock")
+        machine.wait_until_succeeds("pgrep -u alice -x swaylock", timeout=30)
+        machine.sleep(5)
+        machine.screenshot("lock")
+        machine.send_chars("entropy\n")
+        machine.wait_until_fails("pgrep -u alice -x swaylock", timeout=60)
   '';
 }

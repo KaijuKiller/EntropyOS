@@ -20,6 +20,14 @@ in
 
   entropy.enable = true;
 
+  # The live user has no password, so a lock screen could never be opened:
+  # no locking when idle or before sleep (the installed system locks).
+  environment.etc."entropy/shell.toml".text = lib.mkForce ''
+    [power]
+    lock = 0
+    lock_before_sleep = false
+  '';
+
   isoImage = {
     volumeID = lib.mkForce "ENTROPY_OS";
     # e.g. entropy-os-26.11-x86_64-linux.iso

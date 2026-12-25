@@ -3,14 +3,14 @@
     "app_killer": {
       "flake": false,
       "locked": {
-        "lastModified": 1797420816,
-        "narHash": "sha256-l1LsTcDIKCzSmtsGIH3Ryfh/s0fcPdtCx5UdJz8QRqQ=",
+        "lastModified": 1798189539,
+        "narHash": "sha256-mQgLzZByTNtM6Dv7+fzR1LWpuVw0TSEzguLvSCc+32o=",
         "type": "tarball",
-        "url": "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.7.1.tar.gz"
+        "url": "https://github.com/KaijuKiller/app_killer/archive/36dab37972d4c55d0a89495231ba0aa60dcf6912.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.7.1.tar.gz"
+        "url": "https://github.com/KaijuKiller/app_killer/archive/36dab37972d4c55d0a89495231ba0aa60dcf6912.tar.gz"
       }
     },
     "chat_killer": {

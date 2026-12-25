@@ -15,8 +15,9 @@
 
     # The killer apps, each at its latest release tag. `nix flake update`
     # (Settings > Update now) keeps the tag; bump the tag here for a new release.
+    # app_killer: main until v0.8.0 is tagged (Flatpak setup, NixOS screen).
     app_killer = {
-      url = "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.7.1.tar.gz";
+      url = "https://github.com/KaijuKiller/app_killer/archive/36dab37972d4c55d0a89495231ba0aa60dcf6912.tar.gz";
       flake = false;
     };
     chat_killer = {
@@ -130,6 +131,14 @@
           plymouth-theme = self'.callPackage ./nix/packages/plymouth-theme.nix { };
           cursor-theme = self'.callPackage ./nix/packages/cursor-theme.nix { };
           icon-theme = self'.callPackage ./nix/packages/icon-theme.nix { };
+          # swaylock that falls back to /etc/swaylock/config (our theme), not
+          # its own store path, which nothing can write to.
+          swaylock = final.swaylock.overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace main.c \
+                --replace-fail 'SYSCONFDIR "/swaylock/config"' '"/etc/swaylock/config"'
+            '';
+          });
           ladybird = self'.callPackage ./nix/packages/ladybird.nix { inherit (final) ladybird; };
           # The killer apps, at the release tags pinned in inputs.
           killer = self'.callPackage ./nix/packages/killer.nix {

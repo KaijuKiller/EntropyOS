@@ -136,7 +136,7 @@ the default for their files:
 | file_killer | folders |
 | play_killer | games (Proton, Wine, emulators) |
 | chat_killer, chat_killer-agent | chat |
-| app_killer | finding and installing apps |
+| app_killer | finding and installing apps (offers to set up Flatpak the first time it's needed) |
 | top_killer | processes and system load |
 
 The browser is Ladybird or Firefox (both installed); the installer asks,
@@ -203,6 +203,7 @@ install keeps its log in `/var/log/entropy-install.log`.
 | `userMenu` | `true`: list users on the login screen | Users |
 | `swap` | `"auto"`, `"none"`, or 1–64 (GB, a swap file) | Memory (T11) |
 | `firmware` | a list of `"broadcom-bt"`, `"b43"` | Network (T14) |
+| `flatpak` | `true`: the Flatpak service, and Flathub for everyone | app_killer (Set up Flatpak, Options › Flatpak) |
 
 To change the system by hand, edit `configuration.nix`, then:
 

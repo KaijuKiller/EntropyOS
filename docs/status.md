@@ -223,7 +223,10 @@ how things should look is [style-guide.md](style-guide.md).
       every GTK app
 - [x] System side of Flatpak: a `flatpak` setting turns on the service and
       Flathub (for app_killer to switch on)
-- [ ] app_killer: offer to set up Flatpak when it's missing (mockup first)
+- [x] app_killer (mockup A): opening Flathub or dropping a .flatpak without
+      Flatpak offers "Set up Flatpak" (pkexec entropy-system set flatpak
+      true); Options › Flatpak sets it up or turns it off. Pinned to app_killer
+      main until v0.8.0 is tagged
 - [x] Settings › Controller (mockup A): Guide + a button for volume, mute,
       workspaces, the step menu (Steam: left trackpad click; PlayStation:
       touchpad click) and the keyboard; per-layout defaults for the Steam
@@ -231,7 +234,11 @@ how things should look is [style-guide.md](style-guide.md).
       steps aside while play_killer is open. entropy-pad (SDL 3) and
       entropy-workspace next|previous. Not yet tried with real controllers
 - [x] Controllers may wake the computer (udev: USB, dongles, Bluetooth adapter)
-- [ ] Waking from sleep showed a white screen on the mini PC
+- [x] Waking from sleep showed a white screen on the mini PC: that was the
+      lock screen, unstyled (swaylock never read /etc/swaylock/config, so it
+      showed its default gray with no text until you type). swaylock now reads
+      it: black, with the red ring showing from the start. The live USB (no
+      password) no longer locks at all
 
 ## In progress
 
