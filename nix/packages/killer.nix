@@ -120,6 +120,23 @@ in
     };
   };
 
+  # No helper programs: it reads model files and talks to Ollama's API itself.
+  bot_killer = mk "bot_killer" srcs.bot_killer {
+    postInstall = ''
+      install -Dm644 packaging/bot_killer.desktop -t $out/share/applications
+      install -Dm644 packaging/icons/bot_killer.svg -t $out/share/icons/hicolor/scalable/apps
+      install -Dm644 -t $out/share/doc/bot_killer README.md CHANGELOG.md
+      install -Dm644 -t $out/share/licenses/bot_killer LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt
+    '';
+    meta = {
+      description = "Terminal browser for the LLMs on this computer (Ollama, GGUF, safetensors), with optional Hugging Face and Ollama downloads";
+      license = with lib.licenses; [
+        mit
+        asl20
+      ];
+    };
+  };
+
   chat_killer = chat { };
   chat_killer-agent = chat { agent = true; };
 

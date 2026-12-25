@@ -13,6 +13,19 @@
         "url": "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.8.0.tar.gz"
       }
     },
+    "bot_killer": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798194351,
+        "narHash": "sha256-qm4vn6FKskxyUtB1IjfN++YdeUlvm0lE2KH10pn5gc4=",
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/bot_killer/archive/refs/tags/v1.1.0.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/KaijuKiller/bot_killer/archive/refs/tags/v1.1.0.tar.gz"
+      }
+    },
     "chat_killer": {
       "flake": false,
       "locked": {
@@ -86,6 +99,7 @@
     "root": {
       "inputs": {
         "app_killer": "app_killer",
+        "bot_killer": "bot_killer",
         "chat_killer": "chat_killer",
         "file_killer": "file_killer",
         "nixpkgs": "nixpkgs",

@@ -223,6 +223,10 @@ how things should look is [style-guide.md](style-guide.md).
       every GTK app
 - [x] System side of Flatpak: a `flatpak` setting turns on the service and
       Flathub (for app_killer to switch on)
+- [x] bot_killer v1.1.0 joins the killer apps (local LLM browser)
+- [x] Settings' rebuilds 404'd: the installed /etc/nixos fetched the private
+      repository. It now has a flake.lock pinned to the install's commit,
+      whose source is kept on the computer
 - [x] app_killer (mockup A): opening Flathub or dropping a .flatpak without
       Flatpak offers "Set up Flatpak" (pkexec entropy-system set flatpak
       true); Options › Flatpak sets it up or turns it off (app_killer v0.8.0)

@@ -53,6 +53,7 @@ in
   config = lib.mkIf (config.entropy.enable && cfg.killer) {
     environment.systemPackages = with k; [
       app_killer
+      bot_killer
       chat_killer
       chat_killer-agent
       file_killer

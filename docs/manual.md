@@ -136,6 +136,7 @@ the default for their files:
 | file_killer | folders |
 | play_killer | games (Proton, Wine, emulators) |
 | chat_killer, chat_killer-agent | chat |
+| bot_killer | the language models on this computer (Ollama, GGUF), and downloading more |
 | app_killer | finding and installing apps (offers to set up Flatpak the first time it's needed) |
 | top_killer | processes and system load |
 

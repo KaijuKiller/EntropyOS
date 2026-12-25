@@ -19,6 +19,10 @@
       url = "https://github.com/KaijuKiller/app_killer/archive/refs/tags/v0.8.0.tar.gz";
       flake = false;
     };
+    bot_killer = {
+      url = "https://github.com/KaijuKiller/bot_killer/archive/refs/tags/v1.1.0.tar.gz";
+      flake = false;
+    };
     chat_killer = {
       url = "https://github.com/KaijuKiller/chat_killer/archive/refs/tags/v0.7.2.tar.gz";
       flake = false;
@@ -182,6 +186,7 @@
             srcs = {
               inherit (inputs)
                 app_killer
+                bot_killer
                 chat_killer
                 file_killer
                 play_killer
