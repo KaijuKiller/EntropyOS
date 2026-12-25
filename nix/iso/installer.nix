@@ -152,6 +152,9 @@ let
         [ -e "$(part $rootname)" ] || die "The new partitions did not appear."
 
         step 3 "Formatting"
+        # Free space can still hold old filesystems' signatures, which mkfs
+        # doesn't all clear and mount would then guess from.
+        wipefs -a -q "$(part entropy-boot)" "$(part $rootname)"
         mkfs.fat -F 32 -n ENTROPY "$(part entropy-boot)" >/dev/null
         root=$(part entropy-root)
         if [ "$encrypt" = true ]; then
@@ -161,9 +164,9 @@ let
         fi
         mkfs.ext4 -q -F -L entropy "$root"
         mkdir -p /mnt
-        mount "$root" /mnt
+        mount -t ext4 "$root" /mnt
         mkdir -p /mnt/boot
-        mount -o fmask=0077,dmask=0077 "$(part entropy-boot)" /mnt/boot
+        mount -t vfat -o fmask=0077,dmask=0077 "$(part entropy-boot)" /mnt/boot
 
         step 4 "Copying Entropy_OS"
         # A few paths at a time: USB sticks are slow at many small reads.

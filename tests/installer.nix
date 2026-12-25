@@ -127,8 +127,11 @@ pkgs.testers.runNixOSTest {
     def install(plan):
         installer.start()
         installer.wait_for_unit("multi-user.target")
-        out = installer.succeed(f"entropy-install-run install < {plan} 2>&1")
+        status, out = installer.execute(f"entropy-install-run install < {plan} 2>&1")
         print(out)
+        if status != 0:
+            print(installer.execute("cat /tmp/entropy-install.log")[1])
+            raise Exception(f"the install failed: {out}")
         assert "DONE" in out, out
         installer.shutdown()
 
