@@ -213,6 +213,20 @@ how things should look is [style-guide.md](style-guide.md).
 - [ ] Later: GE-Proton built into the ISO for play_killer would add about
       460 MiB to the ISO (1.6 GB installed); not built in
 
+### Second round of mini PC feedback (25 December)
+- [x] Install and first boot work on the mini PC
+- [x] Bluetooth didn't come on: installing it didn't start its service until a
+      restart, and a radio switched off (rfkill) stayed off. The helper now
+      starts the service and unblocks the radio; Settings › Bluetooth says
+      when the service isn't running or a key has switched the radio off
+- [x] Rounded buttons in GTK right-click menus (Ghostty's): square, for
+      every GTK app
+- [x] System side of Flatpak: a `flatpak` setting turns on the service and
+      Flathub (for app_killer to switch on)
+- [ ] app_killer: offer to set up Flatpak when it's missing (mockup first)
+- [ ] Settings › Controller: guide-button shortcuts for the desktop (mockup
+      first)
+
 ## In progress
 
 - [ ] **Style guide** grows into the reference for the OS and the apps

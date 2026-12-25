@@ -19,6 +19,11 @@ pub struct Device {
 #[derive(Clone, Debug, Default)]
 pub struct State {
     pub installed: bool,
+    /// bluetoothd is running (installing it doesn't start it until a restart).
+    pub service: bool,
+    /// The radio is switched off in software (rfkill), or by a key or switch.
+    pub soft_blocked: bool,
+    pub hard_blocked: bool,
     /// A Bluetooth adapter was found.
     pub adapter: bool,
     pub powered: bool,
@@ -35,7 +40,19 @@ pub fn probe() -> State {
     if !st.installed {
         return st;
     }
-    let Some(show) = out("bluetoothctl", &["show"]) else {
+    (st.soft_blocked, st.hard_blocked) = rfkill(
+        &out(
+            "rfkill",
+            &["--raw", "--noheadings", "--output", "TYPE,SOFT,HARD"],
+        )
+        .unwrap_or_default(),
+    );
+    st.service = out("systemctl", &["is-active", "--quiet", "bluetooth.service"]).is_some();
+    if !st.service {
+        return st;
+    }
+    // bluetoothctl waits for bluetoothd forever when it isn't answering.
+    let Some(show) = out("timeout", &["5", "bluetoothctl", "show"]) else {
         return st;
     };
     if show.trim().is_empty() || show.contains("No default controller") {
@@ -146,6 +163,44 @@ pub fn rows(st: &Option<State>) -> Vec<Row> {
             note: "Enter".into(),
             field: Field::Sys("install".into()),
         });
+        return rows;
+    }
+    if !st.service {
+        rows.push(Row::Note(
+            "Bluetooth is installed, but its service isn't running (it starts".into(),
+        ));
+        rows.push(Row::Note("by itself from the next restart).".into()));
+        rows.push(Row::Blank);
+        rows.push(Row::Item {
+            glyph: "◆".into(),
+            name: "Start Bluetooth now…".into(),
+            kind: String::new(),
+            note: "Enter".into(),
+            field: Field::Sys("start".into()),
+        });
+        rows.push(remove_row());
+        return rows;
+    }
+    if st.hard_blocked {
+        rows.push(Row::Note(
+            "Bluetooth is switched off by a key or switch on this computer".into(),
+        ));
+        rows.push(Row::Note(
+            "(often an airplane-mode key). Switch it on there.".into(),
+        ));
+        rows.push(Row::Blank);
+        rows.push(remove_row());
+        return rows;
+    }
+    if !st.adapter && st.soft_blocked {
+        rows.push(Row::Check {
+            label: "Bluetooth on".into(),
+            on: false,
+            field: Field::Sys("power".into()),
+        });
+        rows.push(Row::Note(
+            "The radio is switched off; Enter turns it on.".into(),
+        ));
         return rows;
     }
     if !st.adapter {
@@ -292,11 +347,14 @@ pub fn key(st: &Option<State>, field: &str, k: Key) -> Act {
                 ("Cancel", Act::None),
             ],
         )),
-        ("power", Key::Enter) => Act::run(&[
-            "bluetoothctl",
-            "power",
-            if st.powered { "off" } else { "on" },
+        // Turning on also unblocks the radio (rfkill), which a user may do.
+        ("power", Key::Enter) if !st.powered => Act::run(&[
+            "sh",
+            "-c",
+            "rfkill unblock bluetooth; sleep 1; timeout 10 bluetoothctl power on",
         ]),
+        ("power", Key::Enter) => Act::run(&["timeout", "10", "bluetoothctl", "power", "off"]),
+        ("start", Key::Enter) => Act::admin("Starting Bluetooth", &["bluetooth-start"], None),
         ("visible", Key::Enter) => Act::run(&[
             "bluetoothctl",
             "discoverable",
@@ -388,9 +446,32 @@ pub fn pair_reply(mac: &str, line: &str) -> (Option<String>, Option<String>, boo
     (None, None, false)
 }
 
+/// (soft, hard) blocked, from `rfkill --raw --noheadings --output TYPE,SOFT,HARD`:
+/// blocked if any Bluetooth radio is.
+pub fn rfkill(list: &str) -> (bool, bool) {
+    let rows: Vec<Vec<&str>> = list
+        .lines()
+        .map(|l| l.split_whitespace().collect::<Vec<_>>())
+        .filter(|f| f.len() == 3 && f[0] == "bluetooth")
+        .collect();
+    (
+        rows.iter().any(|f| f[1] == "blocked"),
+        rows.iter().any(|f| f[2] == "blocked"),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rfkill_states() {
+        let l = "wlan unblocked unblocked\nbluetooth blocked unblocked\n";
+        assert_eq!(rfkill(l), (true, false));
+        assert_eq!(rfkill("bluetooth unblocked blocked\n"), (false, true));
+        assert_eq!(rfkill("wlan blocked blocked\n"), (false, false));
+        assert_eq!(rfkill(""), (false, false));
+    }
 
     #[test]
     fn devices_and_info() {

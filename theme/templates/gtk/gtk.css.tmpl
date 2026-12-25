@@ -43,3 +43,10 @@
 
 @define-color shade_color rgba(0, 0, 0, 0.5);
 @define-color scrollbar_outline_color {{ bg.line }};
+
+/* Square corners everywhere (style guide F3): buttons, menus, popovers,
+   entries, dialogs. User CSS outranks an app's own theme in GTK, so this
+   reaches libadwaita apps such as Ghostty's right-click menu too. */
+* {
+  border-radius: 0;
+}

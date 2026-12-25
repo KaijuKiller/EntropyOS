@@ -66,6 +66,11 @@ let
         ${cfg.rebuildCommand}
       }
 
+      start_bluetooth() {
+        rfkill unblock bluetooth 2>/dev/null || true
+        systemctl start bluetooth.service || die "The Bluetooth service didn't start: see journalctl -u bluetooth."
+      }
+
       valid_user() { [[ "$1" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "Not a valid user name: $1"; }
       real_user() { valid_user "$1"; id -u "$1" >/dev/null 2>&1 || die "No user called $1."; [ "$(id -u "$1")" -ge 1000 ] || die "$1 is a system account."; }
 
@@ -76,7 +81,7 @@ let
           # set KEY VALUE: VALUE is JSON (true, "suspend", ...).
           key="''${1:-}"; value="''${2:-}"
           case "$key" in
-            bluetooth|userMenu) [[ "$value" == true || "$value" == false ]] || die "$key takes true or false." ;;
+            bluetooth|flatpak|userMenu) [[ "$value" == true || "$value" == false ]] || die "$key takes true or false." ;;
             lid|lidPlugged) [[ "$value" =~ ^\"(suspend|hibernate|poweroff|lock|ignore)\"$ ]] || die "Not a lid action: $value" ;;
             powerKey) [[ "$value" =~ ^\"(suspend|hibernate|poweroff|ignore)\"$ ]] || die "Not a power button action: $value" ;;
             swap) [[ "$value" =~ ^(\"auto\"|\"none\"|[1-9]|[1-5][0-9]|6[0-4])$ ]] || die "swap takes \"auto\", \"none\" or 1 to 64 (GB)." ;;
@@ -97,6 +102,13 @@ let
             die "The rebuild failed; nothing was changed."
           fi
           rm -f "$json.old"
+          # A rebuild adds the Bluetooth service but doesn't start it (it's
+          # started when an adapter appears, which happened at boot).
+          if [ "$key" = bluetooth ] && [ "$value" = true ]; then start_bluetooth; fi
+          echo "Done."
+          ;;
+        bluetooth-start)
+          start_bluetooth
           echo "Done."
           ;;
         rollback|boot)
@@ -203,7 +215,7 @@ in
       example = lib.literalExpression "builtins.fromJSON (builtins.readFile ./entropy.json)";
       description = ''
         Computer-wide choices made in Settings, normally read from
-        /etc/nixos/entropy.json. Keys: bluetooth (bool), lid, lidPlugged and
+        /etc/nixos/entropy.json. Keys: bluetooth (bool), flatpak (bool), lid, lidPlugged and
         powerKey (logind actions), autoLogin (a user name, or ""), userMenu
         (bool: list users on the login screen), swap ("auto": compressed RAM;
         "none"; or a number: a swap file of that many GB on disk as well,
@@ -239,6 +251,24 @@ in
 
     # Bluetooth stays off and uninstalled until Settings › Bluetooth installs it.
     hardware.bluetooth.enable = get "bluetooth" false;
+
+    # Flatpak likewise, until an app (app_killer) asks for it: the service and
+    # Flathub for everyone.
+    services.flatpak.enable = get "flatpak" false;
+    systemd.services.entropy-flathub = lib.mkIf (get "flatpak" false) {
+      description = "Add the Flathub remote";
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+      path = [ config.services.flatpak.package ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        Restart = "on-failure";
+        RestartSec = 30;
+      };
+      script = "flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo";
+    };
 
     services.logind.settings.Login = {
       HandleLidSwitch = get "lid" "suspend";

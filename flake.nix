@@ -252,6 +252,20 @@
           in
           assert lib.assertMsg ok "Settings › Network's firmware setting didn't add the expected firmware";
           pkgs.runCommand "firmware-setting" { } "touch $out";
+        # Flatpak is off until asked for; then the service and Flathub are on.
+        flatpak-setting =
+          let
+            sys = on: (installedSystem [ { entropy.system.settings.flatpak = on; } ] false).config;
+            off = sys false;
+            on = sys true;
+            ok =
+              !off.services.flatpak.enable
+              && !(off.systemd.services ? entropy-flathub)
+              && on.services.flatpak.enable
+              && on.systemd.services ? entropy-flathub;
+          in
+          assert lib.assertMsg ok "The flatpak setting didn't turn Flatpak on and off";
+          pkgs.runCommand "flatpak-setting" { } "touch $out";
         # Boots a VM into the desktop and takes screenshots (see the file).
         desktop = import ./tests/desktop.nix {
           inherit pkgs;
