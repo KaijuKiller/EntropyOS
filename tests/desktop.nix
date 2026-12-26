@@ -584,17 +584,18 @@ pkgs.testers.runNixOSTest {
         def edge_sizes():
             line = machine.execute(f"grep '^Pinnacle Window ' {edges}")[1].split()
             return (int(line[-2]), int(line[-1])) if len(line) == 4 else (1000, 1000)
-        # Keys can land long after they're sent, so after each batch wait
-        # until the size stops changing before reading it again; correct
-        # both ways (→/↓ add 0.5%) in case any overshoot.
+        # Keys can land late, so after each batch wait until the size holds
+        # for 4 s before reading it; correct both ways (→/↓ add 0.5%) in
+        # case any overshoot. Every wait stays well under the tool's 15 s
+        # countdown, which puts the old size back when no key comes.
         def settled():
             last, same = edge_sizes(), 0
-            for _ in range(45):
-                machine.sleep(4)
+            for _ in range(5):
+                time.sleep(2)
                 now = edge_sizes()
                 same = same + 1 if now == last else 0
                 last = now
-                if same == 3:
+                if same == 2:
                     break
             return last
         w, h = edge_sizes()
@@ -608,7 +609,6 @@ pkgs.testers.runNixOSTest {
                     time.sleep(0.3)
             w, h = settled()
         machine.succeed(f"grep -qx 'Pinnacle Window 950 970' {edges}")
-        machine.sleep(3)
         machine.screenshot("screen-edges-adjusting")
         machine.send_key("ret")
         machine.wait_until_fails("pgrep -u alice -x entropy-edges", timeout=30)
