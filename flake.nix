@@ -7,7 +7,7 @@
     nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
 
     # Pinnacle, pinned to the reviewed commit (v0.2.4). Bump this together with
-    # the two `rev`s in config/pinnacle/Cargo.toml; see README "Updating Pinnacle".
+    # the two `rev`s in config/pinnacle/Cargo.toml; see docs/developing.md, "Updating Pinnacle".
     pinnacle = {
       url = "git+https://github.com/pinnacle-comp/pinnacle?rev=c41cae17df9f2d7acb3f51d6309952ad45687cd1&shallow=1";
       flake = false;
@@ -37,7 +37,7 @@
       flake = false;
     };
     file_killer = {
-      url = "https://github.com/KaijuKiller/file_killer/archive/refs/tags/v0.3.1.tar.gz";
+      url = "https://github.com/KaijuKiller/file_killer/archive/97dfbf85fd95bcdfb78eddbc2da892ab8a968c96.tar.gz";
       flake = false;
     };
     play_killer = {
