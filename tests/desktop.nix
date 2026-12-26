@@ -582,8 +582,8 @@ pkgs.testers.runNixOSTest {
         # Each ←/↑ takes 0.5% off. Keys reach the nested Pinnacle late, and
         # some can be lost, so send them slowly and top up what didn't land.
         def edge_sizes():
-            out = machine.execute(f"cat {edges}")[1].split()
-            return (int(out[-2]), int(out[-1])) if len(out) >= 3 else (1000, 1000)
+            line = machine.execute(f"grep '^Pinnacle Window ' {edges}")[1].split()
+            return (int(line[-2]), int(line[-1])) if len(line) == 4 else (1000, 1000)
         # Late keys can overshoot, so correct both ways (→/↓ add 0.5%), and
         # only go on once the size has held for one more round.
         steady = 0
