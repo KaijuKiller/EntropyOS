@@ -124,6 +124,13 @@ pkgs.testers.runNixOSTest {
     # own state directory.
     os.environ["NIX_DISK_IMAGE"] = os.path.abspath("target.qcow2")
 
+    def fresh_disk():
+        # Both VMs are off. An image never shrinks, so each install starts
+        # from a new, empty one instead of piling up on the last (that
+        # needed more room than test machines have).
+        if os.path.exists(os.environ["NIX_DISK_IMAGE"]):
+            os.remove(os.environ["NIX_DISK_IMAGE"])
+
     def install(plan):
         installer.start()
         installer.wait_for_unit("multi-user.target")
@@ -189,6 +196,7 @@ pkgs.testers.runNixOSTest {
         check_target(encrypted=True)
 
     with subtest("erase the whole disk"):
+        fresh_disk()
         # Wi-Fi joined in the live session goes to the new system.
         installer.start()
         installer.wait_for_unit("multi-user.target")
@@ -204,6 +212,7 @@ pkgs.testers.runNixOSTest {
         check_target(wifi=True)
 
     with subtest("next to another system, which survives"):
+        fresh_disk()
         installer.start()
         installer.wait_for_unit("multi-user.target")
         # A GPT disk with one 'other system' partition and free space after it.
