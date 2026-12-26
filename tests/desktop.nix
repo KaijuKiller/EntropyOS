@@ -584,23 +584,29 @@ pkgs.testers.runNixOSTest {
         def edge_sizes():
             line = machine.execute(f"grep '^Pinnacle Window ' {edges}")[1].split()
             return (int(line[-2]), int(line[-1])) if len(line) == 4 else (1000, 1000)
-        # Late keys can overshoot, so correct both ways (→/↓ add 0.5%), and
-        # only go on once the size has held for one more round.
-        steady = 0
-        for _ in range(10):
-            w, h = edge_sizes()
-            if (w, h) == (950, 970):
-                steady += 1
-                if steady == 2:
+        # Keys can land long after they're sent, so after each batch wait
+        # until the size stops changing before reading it again; correct
+        # both ways (→/↓ add 0.5%) in case any overshoot.
+        def settled():
+            last, same = edge_sizes(), 0
+            for _ in range(45):
+                machine.sleep(4)
+                now = edge_sizes()
+                same = same + 1 if now == last else 0
+                last = now
+                if same == 3:
                     break
-            else:
-                steady = 0
+            return last
+        w, h = edge_sizes()
+        for _ in range(6):
+            if (w, h) == (950, 970):
+                break
             for key, n in (("left", (w - 950) // 5), ("up", (h - 970) // 5),
                            ("right", (950 - w) // 5), ("down", (970 - h) // 5)):
                 for _ in range(max(n, 0)):
                     machine.send_key(key)
                     time.sleep(0.3)
-            machine.sleep(10)
+            w, h = settled()
         machine.succeed(f"grep -qx 'Pinnacle Window 950 970' {edges}")
         machine.sleep(3)
         machine.screenshot("screen-edges-adjusting")
