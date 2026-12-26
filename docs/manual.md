@@ -52,8 +52,8 @@ What the flake gives:
 |---|---|
 | `nixosModules.default` | the Entropy module: `imports = [ entropy.nixosModules.default ]` and `entropy.enable = true` on any NixOS system |
 | `nixosConfigurations.installed` | what the installer installs (also what an installed `/etc/nixos` builds) |
-| `nixosConfigurations.live`, `live-gaming` | the live USB systems |
-| `packages.iso`, `iso-gaming` | the live USB images |
+| `nixosConfigurations.live` | the live USB system |
+| `packages.iso` | the live USB image |
 | `templates.system` | an installed computer's `/etc/nixos`: `nix flake init -t <entropy>#system` |
 | `checks` | the tests (T18) |
 
@@ -422,7 +422,6 @@ Needs Nix with flakes, on x86_64 Linux.
 
 ```
 nix build .#iso            # the live USB image, in result/iso/
-nix build .#iso-gaming     # the Gaming edition's
 nix build .#nixosConfigurations.installed.config.system.build.toplevel
 ```
 

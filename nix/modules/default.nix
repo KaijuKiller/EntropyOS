@@ -2,7 +2,7 @@
 #
 #   entropy.enable = true;
 #
-# and pick extras with entropy.profiles.<name>.enable.
+# Gaming support (entropy.profiles.gaming) is on by default.
 { lib, ... }:
 {
   imports = [

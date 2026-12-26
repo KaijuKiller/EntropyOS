@@ -65,12 +65,8 @@ in
       MENU COLOR SEL          7;37;41    #FFFFFFFF    #FF8A1420   std
     '';
   };
-  # entropy-os-0.1.0-x86_64-linux.iso, or entropy-os-gaming-0.1.0-… for Gaming.
-  image.baseName = lib.mkForce (
-    "entropy-os-"
-    + lib.optionalString config.entropy.profiles.gaming.enable "gaming-"
-    + "${config.entropy.version}-x86_64-linux"
-  );
+  # entropy-os-0.1.0-x86_64-linux.iso
+  image.baseName = lib.mkForce "entropy-os-${config.entropy.version}-x86_64-linux";
 
   # Log the live user straight into the desktop; the greeter shows after logout.
   services.greetd.settings.initial_session = {

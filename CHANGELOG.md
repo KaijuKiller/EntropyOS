@@ -24,7 +24,7 @@ The first release of Entropy_OS on NixOS.
   eject button.
 - **Games:** play_killer runs games through Proton and Wine, with a memory
   limit per game; `/Games` (`Z:\Games` in Windows games) is shared by every
-  user. The Gaming edition adds 32-bit graphics drivers and gamemode.
+  user. Every PC system has 32-bit graphics drivers and gamemode for games.
 - **Controllers:** shortcuts for Steam Controller, DualSense, DualShock 4
   and Xbox controllers (Guide held with another button), set in Settings ›
   Controller; play_killer has the controllers to itself while it's open. Not

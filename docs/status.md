@@ -10,7 +10,7 @@ how things should look is [style-guide.md](style-guide.md).
 ## Done
 
 ### Base system
-- [x] NixOS flake: packages, NixOS module, live ISO and gaming ISO
+- [x] NixOS flake: packages, NixOS module, live ISO
 - [x] Pinnacle as the compositor (pinned, with the virtual-keyboard and
       virtual-pointer patches); niri as the fallback session
 - [x] Palette (`theme/palette.toml`) and the generator for every app config

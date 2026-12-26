@@ -33,8 +33,8 @@ in the boot menu.
    `.part` file of one image and join them, then check it against `SHA256SUMS`:
    `cat entropy-os-0.1.0-x86_64-linux.iso.part* > entropy-os-0.1.0-x86_64-linux.iso`
    (on Windows: `copy /b` with the parts joined by `+`). Or build it, as
-   described under "Building" below. The **Gaming** edition adds 32-bit
-   graphics drivers and gamemode.
+   described under "Building" below. There's one image for PCs, with game
+   support (32-bit graphics drivers and gamemode) built in.
 2. **Write it to a USB stick** with any image writer, or
    `dd if=entropy-os-0.1.0-x86_64-linux.iso of=/dev/sdX bs=4M status=progress`.
 3. **Boot from it.** The live system starts straight into the desktop
@@ -74,7 +74,6 @@ Needs [Nix](https://nixos.org/download/) with flakes, on x86_64 Linux.
 
 ```sh
 nix build .#iso                                   # the live USB image, in result/iso/
-nix build .#iso-gaming                            # the Gaming edition's
 nix build .#packages.aarch64-linux.rpi5-image     # the Raspberry Pi 5 SD card image (ARM or emulation)
 ```
 

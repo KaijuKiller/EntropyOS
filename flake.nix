@@ -79,7 +79,8 @@
             lock = lib.importJSON ./flake.lock;
             # "follows" paths start at the root, which is now one level up.
             under = v: if builtins.isList v then [ "entropy" ] ++ v else v;
-            moved = node: node // lib.optionalAttrs (node ? inputs) { inputs = lib.mapAttrs (_: under) node.inputs; };
+            moved =
+              node: node // lib.optionalAttrs (node ? inputs) { inputs = lib.mapAttrs (_: under) node.inputs; };
             repo = {
               type = "github";
               owner = "KaijuKiller";
@@ -108,21 +109,13 @@
       # Inputs' own inputs too (nixos-raspberrypi has some).
       flakeSources =
         let
-          all = ins: lib.concatMap (i: [ i.outPath ] ++ all (removeAttrs (i.inputs or { }) [ "self" ])) (lib.attrValues ins);
+          all =
+            ins:
+            lib.concatMap (i: [ i.outPath ] ++ all (removeAttrs (i.inputs or { }) [ "self" ])) (
+              lib.attrValues ins
+            );
         in
         lib.unique ([ self.outPath ] ++ all (removeAttrs inputs [ "self" ]));
-      # Each edition: its modules, and the same as Nix text for an installed
-      # system's configuration.nix.
-      editions = {
-        default = {
-          modules = [ ];
-          configuration = "";
-        };
-        gaming = {
-          modules = [ { entropy.profiles.gaming.enable = true; } ];
-          configuration = "entropy.profiles.gaming.enable = true;";
-        };
-      };
       pkgs = import nixpkgs {
         inherit system;
         overlays = [ self.overlays.default ];
@@ -151,26 +144,22 @@
           ++ modules;
         };
 
-      # One NixOS system per edition, each with the live-ISO settings on top
-      # and that edition's installed systems for the installer.
-      liveSystem =
-        { modules, configuration }:
-        lib.nixosSystem {
-          modules = [
-            self.nixosModules.default
-            ./nix/iso/live.nix
-            ./nix/iso/installer.nix
-            {
-              nixpkgs.hostPlatform = system;
-              entropy.installer.configuration = configuration;
-              entropy.installer.systems = {
-                plain = (installedSystem modules false).config.system.build.toplevel;
-                encrypted = (installedSystem modules true).config.system.build.toplevel;
-              };
-            }
-          ]
-          ++ modules;
-        };
+      # The live USB system: the live-ISO settings on top, and the installed
+      # systems for the installer to copy.
+      liveSystem = lib.nixosSystem {
+        modules = [
+          self.nixosModules.default
+          ./nix/iso/live.nix
+          ./nix/iso/installer.nix
+          {
+            nixpkgs.hostPlatform = system;
+            entropy.installer.systems = {
+              plain = (installedSystem [ ] false).config.system.build.toplevel;
+              encrypted = (installedSystem [ ] true).config.system.build.toplevel;
+            };
+          }
+        ];
+      };
     in
     {
       # Everything Entropy builds, available to any nixpkgs as pkgs.entropy.*
@@ -261,8 +250,7 @@
             }
           ];
         };
-        live = liveSystem editions.default;
-        live-gaming = liveSystem editions.gaming;
+        live = liveSystem;
         # What the installer installs (also: what an installed /etc/nixos builds).
         installed = installedSystem [ ] false;
       };
@@ -282,7 +270,6 @@
           ;
         default = pkgs.entropy.session;
         iso = self.nixosConfigurations.live.config.system.build.isoImage;
-        iso-gaming = self.nixosConfigurations.live-gaming.config.system.build.isoImage;
       };
 
       packages.aarch64-linux.rpi5-image = self.nixosConfigurations.rpi5.config.system.build.sdImage;

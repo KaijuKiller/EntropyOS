@@ -12,7 +12,7 @@
 let
   cfg = config.entropy.installer;
   template = ../../templates/system;
-  # The template's configuration.nix with the edition's options added.
+  # The template's configuration.nix, with any extra options added.
   configuration = pkgs.writeText "configuration.nix" (
     builtins.replaceStrings
       [ "  system.stateVersion" ]
@@ -261,7 +261,7 @@ in
     configuration = lib.mkOption {
       type = lib.types.str;
       default = "";
-      description = "Nix text for the installed configuration.nix (the edition's options).";
+      description = "Nix text for the installed configuration.nix (extra options; none by default).";
     };
   };
 

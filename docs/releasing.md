@@ -35,16 +35,18 @@ From a clean checkout of that commit (the image records the commit, and
 updates compare against it):
 
 ```sh
-nix build .#iso         --out-link result-iso
-nix build .#iso-gaming  --out-link result-iso-gaming
+nix build .#iso         --out-link result-iso      # the PC image
+nix build .#packages.aarch64-linux.rpi5-image --out-link result-rpi5   # Raspberry Pi 5
 ```
 
-GitHub takes files of up to 2 GiB on a release, and an image is about
-3.6 GB, so each image goes up in parts:
+One image per platform: the PC ISO (game support built in) and the Pi's
+`entropy-os-<version>-rpi5.img.zst`. GitHub takes files of up to 2 GiB on a
+release, and both are bigger (about 3.9 GB and 3.3 GB), so each goes up in parts:
 
 ```sh
 split -b 1900M -d -a 2 entropy-os-<version>-x86_64-linux.iso entropy-os-<version>-x86_64-linux.iso.part
-sha256sum *.iso > SHA256SUMS        # checksums of the whole images, before splitting
+split -b 1900M -d -a 2 entropy-os-<version>-rpi5.img.zst entropy-os-<version>-rpi5.img.zst.part
+sha256sum *.iso *.img.zst > SHA256SUMS        # checksums of the whole images, before splitting
 ```
 
 The kit is one zip, `entropyos-<version>-release-kit.zip` (sent in parts to

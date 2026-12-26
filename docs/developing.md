@@ -17,7 +17,7 @@ entropyos/
 │   │   ├── theme.nix         #   fonts, GTK, Qt, icons, console colors, app configs
 │   │   ├── desktop.nix       #   sessions, portals, audio, shared user services
 │   │   ├── greeter.nix       #   login screen: greetd, niri kiosk, Ghostty, tuigreet
-│   │   └── profiles/         #   editions (gaming, ...)
+│   │   └── profiles/         #   gaming (on by default)
 │   └── iso/live.nix          # live ISO settings
 ├── theme/
 │   ├── palette.toml          # ← every color in the OS comes from here

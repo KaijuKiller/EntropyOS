@@ -159,7 +159,7 @@ theme/                    palette.toml → every colour in the OS (style guide F
 tests/                    VM tests (T18)
 docs/                     this manual, the style guide, key bindings, status</pre></div>
 <p>What the flake gives:</p>
-<div class="scroll"><table><thead><tr><th>Output</th><th>What it is</th></tr></thead><tbody><tr><td><code>nixosModules.default</code></td><td>the Entropy module: <code>imports = [ entropy.nixosModules.default ]</code> and <code>entropy.enable = true</code> on any NixOS system</td></tr><tr><td><code>nixosConfigurations.installed</code></td><td>what the installer installs (also what an installed <code>/etc/nixos</code> builds)</td></tr><tr><td><code>nixosConfigurations.live</code>, <code>live-gaming</code></td><td>the live USB systems</td></tr><tr><td><code>packages.iso</code>, <code>iso-gaming</code></td><td>the live USB images</td></tr><tr><td><code>templates.system</code></td><td>an installed computer's <code>/etc/nixos</code>: <code>nix flake init -t &lt;entropy&gt;#system</code></td></tr><tr><td><code>checks</code></td><td>the tests (T18)</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Output</th><th>What it is</th></tr></thead><tbody><tr><td><code>nixosModules.default</code></td><td>the Entropy module: <code>imports = [ entropy.nixosModules.default ]</code> and <code>entropy.enable = true</code> on any NixOS system</td></tr><tr><td><code>nixosConfigurations.installed</code></td><td>what the installer installs (also what an installed <code>/etc/nixos</code> builds)</td></tr><tr><td><code>nixosConfigurations.live</code></td><td>the live USB system</td></tr><tr><td><code>packages.iso</code></td><td>the live USB image</td></tr><tr><td><code>templates.system</code></td><td>an installed computer's <code>/etc/nixos</code>: <code>nix flake init -t &lt;entropy&gt;#system</code></td></tr><tr><td><code>checks</code></td><td>the tests (T18)</td></tr></tbody></table></div>
 <p>The module's options all start with <code>entropy.</code>: <code>entropy.enable</code>, <code>entropy.profiles.gaming.enable</code>, <code>entropy.apps.killer</code>, <code>entropy.browser.default</code>, <code>entropy.disk</code>, <code>entropy.updates</code>, <code>entropy.system</code>, <code>entropy.boot.splash</code>.</p>
 <h2 id="t3"><span class="rid">T3</span>Sessions and login</h2>
 <p>greetd starts the login screen: tuigreet in Ghostty, inside a niri kiosk, with the on-screen keyboard (<code>Super+Ctrl+K</code>). If that can't start, tuigreet runs on the text console instead. Two sessions are offered:</p>
@@ -242,7 +242,6 @@ docs/                     this manual, the style guide, key bindings, status</pr
 <h2 id="t17"><span class="rid">T17</span>Building</h2>
 <p>Needs Nix with flakes, on x86_64 Linux.</p>
 <div class="scroll"><pre>nix build .#iso            # the live USB image, in result/iso/
-nix build .#iso-gaming     # the Gaming edition&#x27;s
 nix build .#nixosConfigurations.installed.config.system.build.toplevel</pre></div>
 <p>Build the ISO from a committed tree: the system records the commit (<code>entropy.updates.revision</code>) and updates compare against it. Write it to a USB stick with any image writer, or <code>dd if=… of=/dev/sdX bs=4M status=progress</code>.</p>
 <p>Carried patches (<code>nix/patches/</code>), until their projects have them:</p>
