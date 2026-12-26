@@ -248,6 +248,11 @@ how things should look is [style-guide.md](style-guide.md).
       step for half a second shows a small "click to open" box beside it
       (mockup A)
 
+### Removable drives
+- [x] USB drives and SD cards mount by themselves (udisks2 + udiskie) at
+      /run/media/<user>/<label>, with a notification; no password to eject
+- [ ] file_killer: a Drives section with free space and Eject (mockup shown)
+
 ## In progress
 
 - [ ] **Raspberry Pi 5 (8 GB):** `packages.aarch64-linux.rpi5-image`, an SD

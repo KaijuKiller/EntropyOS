@@ -29,6 +29,16 @@ let
     unitConfig.ConditionEnvironment = "ENTROPY_SESSION";
     serviceConfig.Restart = "on-failure";
   } attrs;
+  udiskieConfig = pkgs.writeText "udiskie.json" (
+    builtins.toJSON {
+      device_config = [
+        {
+          is_external = false;
+          automount = false;
+        }
+      ];
+    }
+  );
 in
 {
   options.entropy.browser.default = lib.mkOption {
@@ -195,6 +205,12 @@ in
         ACTION=="add", SUBSYSTEM=="input", ENV{ID_INPUT_JOYSTICK}=="1", RUN+="${wake} %S%p"
         ACTION=="add", SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="host", RUN+="${wake} %S%p"
       '';
+    # USB drives and SD cards mount on their own, as on a Steam Deck: udisks2
+    # does the mounting (at /run/media/<user>/<label>) and udiskie, in the
+    # session, asks it to whenever one is plugged in. Polkit lets whoever is
+    # at the computer mount, unmount and eject removable drives without a
+    # password (udisks2's own defaults).
+    services.udisks2.enable = true;
     # Build icon-theme.cache for each icon theme. NixOS only does this by
     # default with X11; without the caches every GTK4 app (Ghostty most of
     # all) stats each icon file on start, and Ghostty took 30-50 s to open.
@@ -296,6 +312,18 @@ in
           Restart = lib.mkForce "no";
           ExecStart = "${lib.getExe' e.shell "entropy-settings"} --apply-displays";
         };
+      };
+
+      # Mount removable drives when they're plugged in, with a notification.
+      # Internal disks (another system's partitions, say) are left alone, and
+      # locked (encrypted) drives aren't unlocked without asking.
+      entropy-automount = sessionService {
+        description = "Entropy_OS automount for USB drives and SD cards (udiskie)";
+        serviceConfig.ExecStart = lib.concatStringsSep " " [
+          (lib.getExe pkgs.udiskie)
+          "--config ${udiskieConfig}"
+          "--automount --notify --no-tray --no-file-manager --no-terminal --no-password-prompt"
+        ];
       };
 
       entropy-polkit = sessionService {

@@ -276,6 +276,17 @@ system, so it's **Z:\Games**. It belongs to the `users` group, which every
 user is in, with inherited ACLs, so whatever is installed there stays
 writable by everyone.
 
+### USB drives and SD cards
+
+A USB drive or SD card mounts by itself when it's plugged in, as on a Steam
+Deck, at `/run/media/<user>/<label>` (Z:\run\media\... in Wine
+and Proton), and a notification says so. file_killer lists it under Devices.
+udisks2 does the mounting and `entropy-automount` (udiskie, in the session)
+asks it to; whoever is at the computer can mount, unmount and eject without
+the admin password. Internal disks, such as another system's partitions, are
+left alone, and encrypted drives aren't unlocked. To eject from a terminal:
+`udisksctl unmount -b /dev/sdX1`, then `udisksctl power-off -b /dev/sdX`.
+
 # Part 3: Hardware, firmware and drivers
 
 ## T13. What's included

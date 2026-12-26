@@ -73,6 +73,13 @@ let
   # Stands in for the installer's root helper: two disks, no installing.
   # play_killer's memory limit: a user scope with MemoryMax gets the ceiling
   # (the memory controller is delegated to the user's systemd).
+  # A small FAT card with a game folder on it, plugged in during the test.
+  sdCard = pkgs.runCommand "sd-card.img" { nativeBuildInputs = [ pkgs.dosfstools pkgs.mtools ]; } ''
+    mkfs.vfat -C -n SDCARD $out 16384
+    echo hello > game.txt
+    mmd -i $out ::/Games
+    mcopy -i $out game.txt ::/Games/game.txt
+  '';
   scopeLimit = pkgs.writeShellScript "scope-limit" ''
     systemd-run --user --scope --quiet --collect -p MemoryMax=64M -- \
       sh -c 'cat "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.max"'
@@ -175,6 +182,8 @@ pkgs.testers.runNixOSTest {
           "-audiodev none,id=snd0"
           "-device intel-hda"
           "-device hda-output,audiodev=snd0"
+          # A USB controller to plug the test's SD card into.
+          "-device qemu-xhci,id=xhci"
         ];
       };
     };
@@ -206,7 +215,7 @@ pkgs.testers.runNixOSTest {
             raise
 
     with subtest("shared session services run"):
-        for unit in ["entropy-desktop", "entropy-notifications", "entropy-idle", "entropy-polkit", "entropy-dock", "entropy-pad"]:
+        for unit in ["entropy-desktop", "entropy-notifications", "entropy-idle", "entropy-polkit", "entropy-dock", "entropy-pad", "entropy-automount"]:
             machine.wait_until_succeeds(as_alice(f"systemctl --user is-active {unit}"), timeout=120)
         machine.succeed(as_alice("systemctl --user is-active entropy-user-defaults"))
 
@@ -221,6 +230,21 @@ pkgs.testers.runNixOSTest {
         machine.succeed("getfacl -p /Games/Test/game.exe | grep -q '^mask::rw'")
         machine.succeed("getfacl -p /Games/Test | grep -qx 'default:group:users:rwx'")
         machine.succeed("rm -r /Games/Test")
+
+    with subtest("a USB drive or SD card mounts by itself, writable, and ejects"):
+        import os, shutil
+        card = os.path.join(machine.state_dir, "sd-card.img")
+        shutil.copyfile("${sdCard}", card)
+        os.chmod(card, 0o644)
+        machine.send_monitor_command(f"drive_add 0 if=none,id=card,format=raw,file={card}")
+        machine.send_monitor_command("device_add usb-storage,bus=xhci.0,drive=card,id=cardreader")
+        machine.wait_until_succeeds("findmnt /run/media/alice/SDCARD", timeout=60)
+        machine.succeed("grep -qx hello /run/media/alice/SDCARD/Games/game.txt")
+        machine.succeed("su alice -c 'touch /run/media/alice/SDCARD/Games/save.dat'")
+        # Unmount and power off, as an Eject button would, without a password.
+        machine.succeed(as_alice("udisksctl unmount -b $(findmnt -no SOURCE /run/media/alice/SDCARD)"))
+        machine.fail("findmnt /run/media/alice/SDCARD")
+        machine.send_monitor_command("device_del cardreader")
 
     with subtest("a game's memory limit (play_killer) takes effect"):
         assert machine.succeed(as_alice("${scopeLimit}")).strip() == str(64 * 1024 * 1024)
