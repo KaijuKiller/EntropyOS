@@ -28,9 +28,15 @@ in the boot menu.
 
 ## Install
 
-1. **Get the ISO.** Build it as described under "Building" below.
+1. **Get the ISO** from the [Releases](https://github.com/KaijuKiller/EntropyOS/releases)
+   page. GitHub limits file sizes, so it comes in parts: download every
+   `.part` file of one image and join them, then check it against `SHA256SUMS`:
+   `cat entropy-os-0.1.0-x86_64-linux.iso.part* > entropy-os-0.1.0-x86_64-linux.iso`
+   (on Windows: `copy /b` with the parts joined by `+`). Or build it, as
+   described under "Building" below. The **Gaming** edition adds 32-bit
+   graphics drivers and gamemode.
 2. **Write it to a USB stick** with any image writer, or
-   `dd if=entropy-os-x86_64-linux.iso of=/dev/sdX bs=4M status=progress`.
+   `dd if=entropy-os-0.1.0-x86_64-linux.iso of=/dev/sdX bs=4M status=progress`.
 3. **Boot from it.** The live system starts straight into the desktop
    (user `nixos`, no password). It boots on UEFI and BIOS computers;
    installing needs **UEFI** with Secure Boot turned off.
@@ -99,6 +105,7 @@ nix build .#checks.x86_64-linux.boot-splash -L    # the boot splash
 - [Developing](docs/developing.md): how the pieces fit together, the theme
   generator, and updating Pinnacle
 - [Status](docs/status.md): what works, what's in progress, what's next
+- [Releasing](docs/releasing.md) and the [changelog](CHANGELOG.md)
 
 ## The killer apps
 

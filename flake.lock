@@ -59,14 +59,14 @@
     "file_killer": {
       "flake": false,
       "locked": {
-        "lastModified": 1798248879,
-        "narHash": "sha256-vuOf4tTsECq47iQlAVJ/nQH5RdrtNaKzZXaQvENb/vk=",
+        "lastModified": 1798250255,
+        "narHash": "sha256-P+wrGA97a/T8VULvACbeK3svdN3iUD9dFQj6BDe/ioc=",
         "type": "tarball",
-        "url": "https://github.com/KaijuKiller/file_killer/archive/97dfbf85fd95bcdfb78eddbc2da892ab8a968c96.tar.gz"
+        "url": "https://github.com/KaijuKiller/file_killer/archive/21b9b3d6262ec50c8d4a589204dc65f255937e19.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/KaijuKiller/file_killer/archive/97dfbf85fd95bcdfb78eddbc2da892ab8a968c96.tar.gz"
+        "url": "https://github.com/KaijuKiller/file_killer/archive/21b9b3d6262ec50c8d4a589204dc65f255937e19.tar.gz"
       }
     },
     "flake-compat": {

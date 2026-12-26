@@ -251,8 +251,8 @@ how things should look is [style-guide.md](style-guide.md).
 ### Removable drives
 - [x] USB drives and SD cards mount by themselves (udisks2 + udiskie) at
       /run/media/<user>/<label>, with a notification; no password to eject
-- [x] file_killer: a Drives section with free space and Eject (mockup B; pinned
-      to its main branch until the next file_killer release)
+- [x] file_killer: a Drives section with free space and Eject (mockup B; in file_killer
+      0.4.0)
 
 ## In progress
 

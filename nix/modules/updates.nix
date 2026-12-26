@@ -61,6 +61,13 @@ let
   };
 in
 {
+  options.entropy.version = lib.mkOption {
+    type = lib.types.str;
+    default = lib.fileContents ../../VERSION;
+    readOnly = true;
+    description = "The Entropy_OS release this system comes from (VERSION in the repo).";
+  };
+
   options.entropy.updates = {
     revision = lib.mkOption {
       type = lib.types.str;
@@ -81,6 +88,7 @@ in
 
   config = lib.mkIf config.entropy.enable {
     environment.etc."entropy/revision".text = cfg.revision;
+    environment.etc."entropy/version".text = config.entropy.version + "\n";
     environment.systemPackages = [ update ];
 
     systemd.services.entropy-update-check = {

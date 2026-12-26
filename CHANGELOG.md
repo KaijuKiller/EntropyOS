@@ -1,0 +1,39 @@
+# Changelog
+
+Each release's section is its GitHub release description.
+
+## 0.1.0
+
+The first release of Entropy_OS on NixOS.
+
+- **Desktop:** Pinnacle, a tiling Wayland compositor, with Entropy's config,
+  and niri as a fallback session at the login screen. There's no taskbar: a
+  right-click **step menu** opens anywhere on the desktop (steps open on click,
+  with a "click to open" hint, and tear off into panels), and a **dock** sits in a corner.
+- **Settings:** appearance (six themes, wallpapers, live wallpapers), dock,
+  step menu, workspaces, displays (with night light and screen edges for TVs
+  that cut off the picture), sound, network (with extra firmware for older
+  Broadcom Wi-Fi and Bluetooth), Bluetooth (installed on demand), power,
+  users, controllers, and backups and updates.
+- **Apps:** the killer apps are the defaults: text_killer, video_killer,
+  file_killer 0.4.0, play_killer, chat_killer and chat_killer-agent,
+  bot_killer 1.1.0, app_killer 0.8.0 (with Flatpak set-up) and top_killer.
+  Ladybird and Firefox are both installed; Ghostty is the terminal.
+- **USB drives and SD cards** mount by themselves when plugged in, as on a
+  Steam Deck, and file_killer lists them under Drives with their free space and an
+  eject button.
+- **Games:** play_killer runs games through Proton and Wine, with a memory
+  limit per game; `/Games` (`Z:\Games` in Windows games) is shared by every
+  user. The Gaming edition adds 32-bit graphics drivers and gamemode.
+- **Controllers:** shortcuts for Steam Controller, DualSense, DualShock 4
+  and Xbox controllers (Guide held with another button), set in Settings ›
+  Controller; play_killer has the controllers to itself while it's open. Not
+  yet tried with real controllers.
+- **Installer:** joins Wi-Fi, then erases a disk (optionally encrypted) or
+  installs next to another system, and copies a ready-made system from the
+  USB stick: nothing is downloaded.
+- **Updates:** installed systems check for a newer commit once a day and
+  update from Settings, and every update is a new system version in the boot
+  menu, so a bad one is undone by starting the previous version.
+- **Look:** the Entropy boot splash, login screen, cursors and icons, IBM
+  Plex and Terminus fonts, red and black with square corners everywhere.

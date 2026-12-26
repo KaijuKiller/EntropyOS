@@ -2,6 +2,7 @@
 # "nixos" live user (no password). The installer (installer.nix) is first in
 # the dock and in Favorites.
 {
+  config,
   lib,
   pkgs,
   options,
@@ -64,7 +65,12 @@ in
       MENU COLOR SEL          7;37;41    #FFFFFFFF    #FF8A1420   std
     '';
   };
-  image.baseName = lib.mkForce "entropy-os-x86_64-linux";
+  # entropy-os-0.1.0-x86_64-linux.iso, or entropy-os-gaming-0.1.0-… for Gaming.
+  image.baseName = lib.mkForce (
+    "entropy-os-"
+    + lib.optionalString config.entropy.profiles.gaming.enable "gaming-"
+    + "${config.entropy.version}-x86_64-linux"
+  );
 
   # Log the live user straight into the desktop; the greeter shows after logout.
   services.greetd.settings.initial_session = {
