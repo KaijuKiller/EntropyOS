@@ -59,9 +59,11 @@ as the GPD Win Mini. NVIDIA graphics work with the open nouveau driver
 (slowly). Wi-Fi and Bluetooth firmware that isn't free, such as older
 Broadcom chips, is offered in **Settings › Network › Extra firmware**.
 
-**Raspberry Pi 5** (8 GB) support is in progress: an SD card image builds
-from this flake but hasn't been tried on a Pi yet. There, play_killer runs
-PC games through the FEX-Emu x86 emulator.
+**Raspberry Pi 5** (8 GB): an SD card image, `entropy-os-0.1.0-rpi5.img.zst`, is
+on the Releases page too. It's a **preview**: it hasn't been started on a real
+Pi yet. Write it to a microSD card (or NVMe or USB drive) of 16 GB or more and
+start the Pi from it; see the manual, T6a. There, play_killer runs PC games
+through the FEX-Emu x86 emulator, and Firefox is the browser.
 
 The full list, and fixes for common problems, is in the
 [manual](docs/manual.md) (T15 and T16).

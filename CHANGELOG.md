@@ -35,5 +35,9 @@ The first release of Entropy_OS on NixOS.
 - **Updates:** installed systems check for a newer commit once a day and
   update from Settings, and every update is a new system version in the boot
   menu, so a bad one is undone by starting the previous version.
+- **Raspberry Pi 5 (preview):** an SD card image with the same desktop and
+  apps, Raspberry Pi board support, and FEX-Emu so play_killer can run PC
+  games. It starts as the user `nixos` with no password: set one in Settings ›
+  Users. It hasn't been started on a real Pi yet.
 - **Look:** the Entropy boot splash, login screen, cursors and icons, IBM
   Plex and Terminus fonts, red and black with square corners everywhere.

@@ -183,6 +183,35 @@ If an install fails, the screen says which step, and everything it did is in
 `/tmp/entropy-install.log` on the live USB (gone after a restart). A finished
 install keeps its log in `/var/log/entropy-install.log`.
 
+### T6a. Raspberry Pi 5
+
+The Pi has its own image, `entropy-os-<version>-rpi5.img.zst`, instead of
+the live USB and installer: the image is the installed system.
+
+1. Unpack it (`zstd -d`, or 7-Zip on Windows) and write the `.img` to a
+   microSD card, NVMe drive or USB drive of 16 GB or more with Raspberry Pi
+   Imager ("Use custom") or balenaEtcher. On Linux, in one step:
+   `zstdcat entropy-os-<version>-rpi5.img.zst | sudo dd of=/dev/sdX bs=4M status=progress`.
+2. Start the Pi from it, with an HDMI screen on the port nearest the power
+   socket. On the first start the system grows to fill the card, then starts
+   the desktop as the user `nixos`, with no password.
+3. Set a password in **Settings › Users** (and add your own user there).
+   Until then anyone at the Pi can use it as an administrator.
+
+It's the same Entropy_OS as on a PC, with these differences:
+
+- Board support (kernel, firmware, `config.txt`) comes from
+  [nixos-raspberrypi](https://github.com/nvmd/nixos-raspberrypi); its kernel
+  updates come prebuilt from that project's cache.
+- **/etc/nixos** comes with the image (templates/rpi5), so Settings and
+  updates work as on a PC. Building an update on the Pi takes a long time
+  when Entropy's own programs change, since they compile on the Pi.
+- **Games:** play_killer runs PC games through **FEX-Emu**, which runs x86
+  programs on ARM. FEX needs an x86 root filesystem once: run
+  `FEXRootFSFetcher` in a terminal (play_killer's diagnostics say when it's missing).
+- **Browser:** Firefox. Ladybird isn't built for ARM yet.
+- **Bluetooth** is on from the start (it's built in).
+
 ## T7. /etc/nixos
 
 | File | Who changes it | What it holds |
@@ -368,7 +397,7 @@ Broadcom). Entropy_OS hasn't tested Pinnacle on NVIDIA's driver.
 | Screens that cut off the picture | Settings › Displays › Screen edges (T4) |
 | Secure Boot | not supported: turn it off in the firmware setup |
 | BIOS-only computers | the USB boots; installing needs UEFI |
-| Raspberry Pi 5 | in progress: an SD card image builds from this flake (`.#packages.aarch64-linux.rpi5-image`); not yet tried on a Pi |
+| Raspberry Pi 5 | preview: an SD card image (T6a); not yet tried on a real Pi |
 | Other ARM (older Pis, Apple Silicon) | not supported |
 
 ## T16. Hardware problems

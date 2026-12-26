@@ -105,7 +105,12 @@
           null;
       # The sources that lock names, kept on the computer: rebuilding then
       # needs no download of them (the repository is private for now).
-      flakeSources = lib.unique (map (i: i.outPath) (lib.attrValues inputs));
+      # Inputs' own inputs too (nixos-raspberrypi has some).
+      flakeSources =
+        let
+          all = ins: lib.concatMap (i: [ i.outPath ] ++ all (removeAttrs (i.inputs or { }) [ "self" ])) (lib.attrValues ins);
+        in
+        lib.unique ([ self.outPath ] ++ all (removeAttrs inputs [ "self" ]));
       # Each edition: its modules, and the same as Nix text for an installed
       # system's configuration.nix.
       editions = {
@@ -229,21 +234,31 @@
         entropy.updates.revision = self.rev or "unknown";
       };
 
+      # Entropy_OS on a Raspberry Pi 5, with its board support (nix/rpi/rpi5.nix).
+      nixosModules.rpi5 = import ./nix/rpi/rpi5.nix inputs.nixos-raspberrypi;
+
       # An installed system's /etc/nixos:  nix flake init -t <this flake>#system
       templates.system = {
         path = ./templates/system;
         description = "An installed Entropy_OS system, with entropy.json for the choices made in Settings";
+      };
+      templates.rpi5 = {
+        path = ./templates/rpi5;
+        description = "Entropy_OS on a Raspberry Pi 5, as its SD card image sets it up";
       };
       templates.default = self.templates.system;
 
       nixosConfigurations = {
         # Raspberry Pi 5 (aarch64), as an SD card image: packages.aarch64-linux.rpi5-image.
         rpi5 = lib.nixosSystem {
-          specialArgs = { inherit (inputs) nixos-raspberrypi; };
           modules = [
             self.nixosModules.default
-            ./nix/rpi/rpi5.nix
-            { nixpkgs.hostPlatform = "aarch64-linux"; }
+            self.nixosModules.rpi5
+            ./templates/rpi5/configuration.nix
+            {
+              nixpkgs.hostPlatform = "aarch64-linux";
+              entropy.system.settings = lib.importJSON ./templates/rpi5/entropy.json;
+            }
           ];
         };
         live = liveSystem editions.default;

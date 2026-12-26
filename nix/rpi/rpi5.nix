@@ -1,13 +1,16 @@
-# Entropy_OS on a Raspberry Pi 5 (work in progress; not yet booted on one).
+# Entropy_OS on a Raspberry Pi 5 (not yet booted on one).
 #
 # Board support (vendor kernel, firmware, config.txt, boot partition) comes
 # from github:nvmd/nixos-raspberrypi; everything else is the same Entropy_OS
 # as on a PC. The flake builds it as an SD card image (also fine for NVMe or
 # USB): flash it, boot, and the root partition grows to fill the card.
+# The flake applies this to its nixos-raspberrypi input first
+# (nixosModules.rpi5): the board modules are imported from it.
+nixos-raspberrypi:
 {
+  config,
   lib,
   pkgs,
-  nixos-raspberrypi,
   ...
 }:
 {
@@ -82,5 +85,28 @@
   };
   security.sudo.wheelNeedsPassword = false;
 
-  system.stateVersion = "26.11";
+  # entropy-os-0.1.0-rpi5.img.zst, beside the ISOs' names.
+  image.baseName = lib.mkForce "entropy-os-${config.entropy.version}-rpi5";
+
+  # The board modules take the flake as an argument too.
+  _module.args.nixos-raspberrypi = nixos-raspberrypi;
+
+  # /etc/nixos on the card, as the installer makes on a PC: Settings'
+  # system pages and updates rebuild from it. flake.lock pins Entropy_OS to
+  # the commit the image was built from, and the sources it names are in the
+  # image, so rebuilding needs no download.
+  sdImage.populateRootCommands = lib.mkAfter (
+    ''
+      mkdir -p ./files/etc/nixos
+      cp ${../../templates/rpi5/flake.nix} ./files/etc/nixos/flake.nix
+      cp ${../../templates/rpi5/configuration.nix} ./files/etc/nixos/configuration.nix
+      cp ${../../templates/rpi5/entropy.json} ./files/etc/nixos/entropy.json
+    ''
+    + lib.optionalString (config.entropy.flakeLock != null) ''
+      cp ${pkgs.writeText "flake.lock" config.entropy.flakeLock} ./files/etc/nixos/flake.lock
+    ''
+    + ''
+      chmod 644 ./files/etc/nixos/*
+    ''
+  );
 }

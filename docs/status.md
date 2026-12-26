@@ -258,9 +258,12 @@ how things should look is [style-guide.md](style-guide.md).
 
 - [ ] **Raspberry Pi 5 (8 GB):** `packages.aarch64-linux.rpi5-image`, an SD
       card image with board support from nvmd/nixos-raspberrypi (vendor
-      kernel and firmware, from its binary cache) and FEX-Emu registered for
-      play_killer's Proton and Wine. Ladybird is left out there for now
-      (Firefox is the default). Evaluates; not yet built in full or booted
+      kernel and firmware, from its binary cache), FEX-Emu registered for
+      play_killer's Proton and Wine, and /etc/nixos (templates/rpi5) so
+      Settings and updates work. Ladybird is left out there for now
+      (Firefox is the default). In 0.1.0 as a preview; not yet booted on a
+      Pi. Next: a first-start setup (user, password, time zone) instead of
+      the passwordless "nixos" user
 
 - [ ] **Style guide** grows into the reference for the OS and the apps
       (OS and application sections now exist; keep adding as things are built;
