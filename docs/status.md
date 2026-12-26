@@ -274,6 +274,14 @@ how things should look is [style-guide.md](style-guide.md).
 ## Next up
 
 - [ ] System monitor (first new app; see the software checklist)
+- [ ] **Raspberry Pi first-start setup:** name, password and time zone on
+      the first start, instead of the passwordless "nixos" user (the
+      installer's pages, without the disk step; mockup first)
+- [ ] **More themes, in one place:** gather the themes that only some apps
+      have (play_killer's, app_killer's and others' extra palettes) into
+      Settings › Appearance so every app and the desktop share them, and add
+      a few new ones, including a classic olive green in the style of the old
+      Steam look
 
 ## Later
 
