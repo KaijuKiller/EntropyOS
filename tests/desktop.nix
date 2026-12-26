@@ -624,10 +624,10 @@ pkgs.testers.runNixOSTest {
         # not its store path: unstyled, it is a blank light gray.
         machine.succeed("grep -qa /etc/swaylock/config $(dirname $(readlink -f /run/current-system/sw/bin/swaylock))/.swaylock-wrapped")
         spawn("swaylock")
-        machine.wait_until_succeeds("pgrep -u alice -x swaylock", timeout=30)
+        machine.wait_until_succeeds("pgrep -u alice swaylock", timeout=30)
         machine.sleep(5)
         machine.screenshot("lock")
         machine.send_chars("entropy\n")
-        machine.wait_until_fails("pgrep -u alice -x swaylock", timeout=60)
+        machine.wait_until_fails("pgrep -u alice swaylock", timeout=60)
   '';
 }
