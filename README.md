@@ -22,6 +22,7 @@ in the boot menu.
 | **Settings** | a terminal app for appearance, displays, sound, network, Bluetooth, power, users and updates |
 | **Apps** | text_killer, video_killer, file_killer, play_killer, chat_killer, bot_killer, app_killer, top_killer; Ladybird and Firefox; Ghostty as the terminal |
 | **Games** | play_killer runs games through Proton and Wine; `/Games` is shared by every user (`Z:\Games` in Windows games) |
+| **Other programs** | Linux programs downloaded from websites and AppImages run as on other distributions (PCs; the Raspberry Pi later); file_killer runs them (Enter → Run) |
 | **Drives** | USB drives and SD cards mount by themselves when plugged in, as on a Steam Deck |
 | **Controllers** | Steam Controller, DualSense, DualShock 4 and Xbox controllers can drive the desktop (not yet tried on real controllers) |
 | **Look** | six colour themes, the Entropy icon and cursor themes, IBM Plex fonts, square corners everywhere |

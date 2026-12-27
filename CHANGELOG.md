@@ -2,6 +2,16 @@
 
 Each release's section is its GitHub release description.
 
+## Unreleased
+
+- **Other programs:** Linux programs downloaded from websites (built for
+  other distributions) and AppImages now run on PCs. nix-ld provides the
+  usual loader and about 40 common libraries; AppImages start directly.
+  The Raspberry Pi gets this later.
+- **file_killer:** pressing Enter on a program asks whether to **Run** it,
+  **Run in terminal** or **Open** it, and scripts, programs and AppImages
+  that aren't executable yet get **Make executable** in the right-click menu.
+
 ## 0.1.0
 
 The first release of Entropy_OS on NixOS.
