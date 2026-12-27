@@ -8,62 +8,78 @@
 # - AppImages run directly (binfmt), through appimage-run.
 #
 # PCs only for now; the Raspberry Pi gets its own look later.
-{ config, lib, pkgs, ... }:
+#
+# On every system: Nix's flake commands are on, so `nix run .` in a project
+# with a flake.nix builds and starts it (and `nix profile add .` installs it).
 {
-  config = lib.mkIf (config.entropy.enable && pkgs.stdenv.hostPlatform.isx86_64) {
-    programs.nix-ld = {
-      enable = true;
-      # What downloaded programs most often need: the C++ runtime,
-      # compression, TLS, graphics, sound, fonts, windows (X11 and Wayland)
-      # and GTK.
-      libraries = with pkgs; [
-        stdenv.cc.cc
-        zlib
-        zstd
-        bzip2
-        xz
-        openssl
-        curl
-        libuuid
-        icu
-        expat
-        dbus
-        glib
-        gtk3
-        cairo
-        pango
-        gdk-pixbuf
-        atk
-        nss
-        nspr
-        fontconfig
-        freetype
-        libGL
-        libdrm
-        mesa
-        vulkan-loader
-        wayland
-        libxkbcommon
-        alsa-lib
-        libpulseaudio
-        pipewire
-        libx11
-        libxext
-        libxrender
-        libxcursor
-        libxrandr
-        libxi
-        libxfixes
-        libxcomposite
-        libxdamage
-        libxtst
-        libxscrnsaver
-        libxcb
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
+  config = lib.mkMerge [
+    (lib.mkIf config.entropy.enable {
+      nix.settings.experimental-features = [
+        "nix-command"
+        "flakes"
       ];
-    };
-    programs.appimage = {
-      enable = true;
-      binfmt = true;
-    };
-  };
+    })
+    (lib.mkIf (config.entropy.enable && pkgs.stdenv.hostPlatform.isx86_64) {
+      programs.nix-ld = {
+        enable = true;
+        # What downloaded programs most often need: the C++ runtime,
+        # compression, TLS, graphics, sound, fonts, windows (X11 and Wayland)
+        # and GTK.
+        libraries = with pkgs; [
+          stdenv.cc.cc
+          zlib
+          zstd
+          bzip2
+          xz
+          openssl
+          curl
+          libuuid
+          icu
+          expat
+          dbus
+          glib
+          gtk3
+          cairo
+          pango
+          gdk-pixbuf
+          atk
+          nss
+          nspr
+          fontconfig
+          freetype
+          libGL
+          libdrm
+          mesa
+          vulkan-loader
+          wayland
+          libxkbcommon
+          alsa-lib
+          libpulseaudio
+          pipewire
+          libx11
+          libxext
+          libxrender
+          libxcursor
+          libxrandr
+          libxi
+          libxfixes
+          libxcomposite
+          libxdamage
+          libxtst
+          libxscrnsaver
+          libxcb
+        ];
+      };
+      programs.appimage = {
+        enable = true;
+        binfmt = true;
+      };
+    })
+  ];
 }

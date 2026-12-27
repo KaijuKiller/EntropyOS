@@ -330,6 +330,7 @@ left alone, and encrypted drives aren't unlocked. To eject from a terminal:
 | Sound | PipeWire |
 | Boot | the USB: UEFI and BIOS; installed: UEFI only |
 | Other programs | Linux programs made for other distributions start: **nix-ld** gives them the usual loader (`/lib64/ld-linux-x86-64.so.2`) and about 40 common libraries (C++ runtime, zlib, OpenSSL, curl, GLib, GTK 3, OpenGL, Vulkan, X11, Wayland, ALSA, PulseAudio, PipeWire). **AppImages** run directly (binfmt through `appimage-run`). A program that needs a library outside the list says which; add it with `programs.nix-ld.libraries = [ pkgs.<name> ];` in `/etc/nixos/configuration.nix` (T7). PCs only for now |
+| Flakes | Nix's `nix-command` and `flakes` are on (every system). In a folder with a `flake.nix`: `nix run .` builds and starts it; `nix profile add .` installs it for you, and an app that ships a `.desktop` file appears in the app menu the next time the menu opens; `nix profile list` / `nix profile remove <name>` list and remove |
 
 Entropy_OS ships only firmware and drivers that may be passed on, so the USB
 image may be hosted and shared anywhere.

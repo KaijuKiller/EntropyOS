@@ -8,6 +8,9 @@ Each release's section is its GitHub release description.
   other distributions) and AppImages now run on PCs. nix-ld provides the
   usual loader and about 40 common libraries; AppImages start directly.
   The Raspberry Pi gets this later.
+- **Flakes:** Nix's flake commands are on, so in a project folder with a
+  `flake.nix`, `nix run .` builds and starts the app and `nix profile add .`
+  installs it into the app menu.
 - **file_killer:** pressing Enter on a program asks whether to **Run** it,
   **Run in terminal** or **Open** it, and scripts, programs and AppImages
   that aren't executable yet get **Make executable** in the right-click menu.
