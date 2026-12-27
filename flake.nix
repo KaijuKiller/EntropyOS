@@ -37,7 +37,7 @@
       flake = false;
     };
     file_killer = {
-      url = "https://github.com/KaijuKiller/file_killer/archive/21b9b3d6262ec50c8d4a589204dc65f255937e19.tar.gz";
+      url = "https://github.com/KaijuKiller/file_killer/archive/c414d282c0dcaaef5f4421b0ea0a438beededa7b.tar.gz";
       flake = false;
     };
     play_killer = {
