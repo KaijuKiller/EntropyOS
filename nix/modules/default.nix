@@ -14,6 +14,7 @@
     ./greeter.nix
     ./boot.nix
     ./system-settings.nix
+    ./compat.nix
     ./profiles/gaming.nix
   ];
 
