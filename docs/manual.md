@@ -16,7 +16,7 @@ built from the same commit is the same system.
 
 | Part | What it is |
 |---|---|
-| Base | NixOS 26.11, Linux 6.18 |
+| Base | NixOS 26.11; Linux 7.3 on PCs (the newest), 6.18 on the Raspberry Pi |
 | Compositor | **Pinnacle** (Rust, Smithay), pinned to one upstream commit, with Entropy's patches |
 | Fallback session | **niri**, chosen at the login screen if Pinnacle breaks |
 | Login | greetd + tuigreet, in Ghostty under a niri kiosk, with the on-screen keyboard |
