@@ -326,6 +326,7 @@ left alone, and encrypted drives aren't unlocked. To eject from a terminal:
 | What | Status |
 |---|---|
 | Processor | x86_64 (64-bit Intel and AMD); microcode updates for both are included |
+| Kernel | the newest Linux (`linuxPackages_latest`, 7.3 now), not the long-term one, so new AMD and Intel GPUs and their driver speed-ups arrive early; set `boot.kernelPackages = pkgs.linuxPackages;` in `/etc/nixos/configuration.nix` for the long-term kernel. The Raspberry Pi keeps its own kernel |
 | Firmware | the **linux-firmware** bundle: everything in it that may be passed on (Intel, AMD, Realtek, MediaTek, Qualcomm/Atheros, newer Broadcom Wi-Fi, …) |
 | Graphics | Intel and AMD through Mesa, their drivers loaded early (in the initrd) so the screen changes mode once, before the boot splash; NVIDIA through nouveau (slow, see T15) |
 | Wi-Fi | NetworkManager + iwd, as SteamOS |

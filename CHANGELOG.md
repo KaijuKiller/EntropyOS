@@ -11,6 +11,9 @@ Each release's section is its GitHub release description.
 - **Flakes:** Nix's flake commands are on, so in a project folder with a
   `flake.nix`, `nix run .` builds and starts the app and `nix profile add .`
   installs it into the app menu.
+- **Kernel:** PCs run the newest Linux (7.3) instead of the 6.18
+  long-term kernel, for new AMD and Intel GPUs and the latest graphics
+  driver work. Mesa 26.3 and November 2026 firmware.
 - **Controller:** Settings › Controller has a **Guide shortcuts** switch.
   Off, Entropy_OS leaves controllers alone, so a Steam Controller's
   trackpad moves the mouse again.
