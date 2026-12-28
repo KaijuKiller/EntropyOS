@@ -52,6 +52,7 @@ pub enum Field {
     PadLayout,
     /// A shortcut (index into controller::Action::ALL): Enter records, Del off.
     PadAction(usize),
+    PadEnabled,
     PadFullscreen,
     PadRumble,
 }
@@ -523,7 +524,18 @@ pub fn controller(
         Row::Blank,
         Row::Head("CONTROLLER".into(), String::new()),
         Row::Blank,
+        Row::Check {
+            label: "Guide shortcuts".into(),
+            on: c.enabled,
+            field: Field::PadEnabled,
+        },
+        Row::Blank,
     ];
+    if !c.enabled {
+        rows.push(Row::Note("Off: Entropy_OS leaves controllers alone, so each works as it".into()));
+        rows.push(Row::Note("does on its own (a Steam Controller's trackpad moves the mouse).".into()));
+        return rows;
+    }
     if pads.is_empty() {
         rows.push(Row::Info(
             "Connected".into(),
@@ -973,6 +985,7 @@ pub fn toggle(cfg: &mut ShellConfig, field: &Field) {
             cfg.power.lock_before_sleep = !cfg.power.lock_before_sleep
         }
         Field::Night(NightField::Enabled) => cfg.night.enabled = !cfg.night.enabled,
+        Field::PadEnabled => cfg.controller.enabled = !cfg.controller.enabled,
         Field::PadFullscreen => cfg.controller.in_fullscreen = !cfg.controller.in_fullscreen,
         Field::PadRumble => cfg.controller.rumble = !cfg.controller.rumble,
         _ => {}

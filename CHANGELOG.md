@@ -11,6 +11,9 @@ Each release's section is its GitHub release description.
 - **Flakes:** Nix's flake commands are on, so in a project folder with a
   `flake.nix`, `nix run .` builds and starts the app and `nix profile add .`
   installs it into the app menu.
+- **Controller:** Settings › Controller has a **Guide shortcuts** switch.
+  Off, Entropy_OS leaves controllers alone, so a Steam Controller's
+  trackpad moves the mouse again.
 - **file_killer:** pressing Enter on a program asks whether to **Run** it,
   **Run in terminal** or **Open** it, and scripts, programs and AppImages
   that aren't executable yet get **Make executable** in the right-click menu.

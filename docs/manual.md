@@ -120,7 +120,10 @@ controller) or be turned off. While play_killer is open, `entropy-pad` closes
 every controller and waits, so play_killer has them to itself. It reads the
 Steam Controller and Deck through SDL's own drivers (the only way to get the
 back buttons), which turn off their trackpad mouse ("lizard mode") while
-open; Steam, when running, draws its own mouse. Controllers can wake the
+open; Steam, when running, draws its own mouse. Turning **Guide shortcuts**
+off (the first row of Settings › Controller; `[controller] enabled = false`
+in `shell.toml`) closes every controller the same way, so each works as it
+does on its own, trackpad mouse included. Controllers can wake the
 computer from sleep (a udev rule allows wake-up from their USB port, their
 wireless dongle, and the Bluetooth adapter).
 

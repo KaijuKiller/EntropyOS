@@ -2,7 +2,8 @@
 //! Hold Guide and press another button: volume, workspaces, the on-screen
 //! keyboard. Guide on its own does nothing here (it's Steam's and games').
 //!
-//! Runs as a user service. It steps aside while play_killer is open, closing
+//! Runs as a user service. It steps aside while play_killer is open or the
+//! shortcuts are off in Settings, closing
 //! every controller so play_killer has them to itself, and comes back when
 //! it closes. It lists connected controllers in `$XDG_RUNTIME_DIR/entropy/pads`
 //! for Settings, and records a combination instead of running it when
@@ -34,10 +35,14 @@ fn main() {
     let _ = std::fs::create_dir_all(runtime_dir());
     let mut cfg = Config::load();
     loop {
-        if play_killer_open() {
+        // Off in Settings, or play_killer open: no controller is open here,
+        // so each works exactly as it would without entropy-pad (a Steam
+        // Controller's trackpad mouse included).
+        if play_killer_open() || !cfg.c.enabled {
             write_pads(&[]);
-            while play_killer_open() {
+            while play_killer_open() || !cfg.c.enabled {
                 std::thread::sleep(Duration::from_secs(2));
+                cfg.refresh();
             }
         }
         match Pads::new() {
@@ -265,6 +270,10 @@ impl Pads {
             if now - last_check >= Duration::from_secs(2) {
                 last_check = now;
                 cfg.refresh();
+                if !cfg.c.enabled {
+                    eprintln!("entropy-pad: shortcuts turned off; letting go of the controllers");
+                    return;
+                }
                 if play_killer_open() {
                     eprintln!("entropy-pad: play_killer is open; letting go of the controllers");
                     return;
