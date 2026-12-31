@@ -14,6 +14,8 @@ Each release's section is its GitHub release description.
 - **Kernel:** PCs run the newest Linux (7.3) instead of the 6.18
   long-term kernel, for new AMD and Intel GPUs and the latest graphics
   driver work. Mesa 26.3 and November 2026 firmware.
+- **Settings:** the busy sign in Settings (updates, Bluetooth, Wi-Fi…) is
+  a diamond whose filled half goes round, instead of a spinning circle.
 - **Controller:** Settings › Controller has a **Guide shortcuts** switch.
   Off, Entropy_OS leaves controllers alone, so a Steam Controller's
   trackpad moves the mouse again.

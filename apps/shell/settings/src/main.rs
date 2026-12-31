@@ -1550,8 +1550,10 @@ impl App {
         let mut lines = vec![Line::raw("")];
         let status = match &job.done {
             None => {
+                // The diamond's filled half goes round clockwise (top, right,
+                // bottom, left).
                 let spin =
-                    ["◐", "◓", "◑", "◒"][(job.started.elapsed().as_millis() / 250 % 4) as usize];
+                    ["⬘", "⬗", "⬙", "⬖"][(job.started.elapsed().as_millis() / 250 % 4) as usize];
                 let waiting = matches!(job.kind, sys::JobKind::Admin) && job.lines.is_empty();
                 Span::styled(
                     format!(
