@@ -1,4 +1,4 @@
-# Entropy_OS on a Raspberry Pi 5 (not yet booted on one).
+# Entropy_OS on a Raspberry Pi 5.
 #
 # Board support (vendor kernel, firmware, config.txt, boot partition) comes
 # from github:nvmd/nixos-raspberrypi; everything else is the same Entropy_OS
@@ -27,6 +27,20 @@ nixos-raspberrypi:
   ];
 
   networking.hostName = lib.mkDefault "entropy";
+
+  # The Pi 5's GPU driver (Mesa v3d) offers OpenGL 3.1 only: it lacks
+  # seamless cube maps, which 3.2 and up require. Ghostty needs 3.3 and
+  # wouldn't start, and with it every terminal app (Settings, the killer
+  # apps, the login screen). Ghostty doesn't use cube maps, so Mesa may
+  # report 3.3. Set for every session (and the login screen) through PAM.
+  environment.sessionVariables = {
+    MESA_GL_VERSION_OVERRIDE = "3.3";
+    MESA_GLSL_VERSION_OVERRIDE = "330";
+  };
+
+  # The display driver in the initrd, so Plymouth (the boot and shutdown
+  # animation) has a screen from the start, as i915/amdgpu give PCs.
+  boot.initrd.kernelModules = [ "vc4" ];
   # Both Entropy and the board module set this as a default: quiet boot wins.
   boot.consoleLogLevel = 3;
   # The SD image's base profile adds ZFS, which would need its own module
