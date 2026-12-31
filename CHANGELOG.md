@@ -5,9 +5,9 @@ Each release's section is its GitHub release description.
 ## Unreleased
 
 - **Other programs:** Linux programs downloaded from websites (built for
-  other distributions) and AppImages now run on PCs. nix-ld provides the
-  usual loader and about 40 common libraries; AppImages start directly.
-  The Raspberry Pi gets this later.
+  other distributions) and AppImages now run, on PCs and the Raspberry Pi
+  (built for that processor: x86_64 or ARM64). nix-ld provides the usual
+  loader and about 40 common libraries; AppImages start directly.
 - **Flakes:** Nix's flake commands are on, so in a project folder with a
   `flake.nix`, `nix run .` builds and starts the app and `nix profile add .`
   installs it into the app menu.

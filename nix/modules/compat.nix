@@ -7,7 +7,7 @@
 #   finds the libraries below.
 # - AppImages run directly (binfmt), through appimage-run.
 #
-# PCs only for now; the Raspberry Pi gets its own look later.
+# PCs and the Raspberry Pi (programs must be built for its processor).
 #
 # On every system: Nix's flake commands are on, so `nix run .` in a project
 # with a flake.nix builds and starts it (and `nix profile add .` installs it).
@@ -25,7 +25,7 @@
         "flakes"
       ];
     })
-    (lib.mkIf (config.entropy.enable && pkgs.stdenv.hostPlatform.isx86_64) {
+    (lib.mkIf (config.entropy.enable) {
       programs.nix-ld = {
         enable = true;
         # What downloaded programs most often need: the C++ runtime,
