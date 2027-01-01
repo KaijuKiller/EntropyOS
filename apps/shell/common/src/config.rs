@@ -833,7 +833,11 @@ pub struct Apps {
 impl Default for Apps {
     fn default() -> Self {
         Self {
-            terminal: "ghostty".into(),
+            // entropy.terminal in the NixOS config (Kitty on the Pi).
+            terminal: std::env::var("ENTROPY_TERMINAL")
+                .ok()
+                .filter(|t| !t.trim().is_empty())
+                .unwrap_or_else(|| "ghostty".into()),
         }
     }
 }

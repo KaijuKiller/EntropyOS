@@ -19,7 +19,7 @@ built from the same commit is the same system.
 | Base | NixOS 26.11; Linux 7.3 on PCs (the newest), 6.18 on the Raspberry Pi |
 | Compositor | **Pinnacle** (Rust, Smithay), pinned to one upstream commit, with Entropy's patches |
 | Fallback session | **niri**, chosen at the login screen if Pinnacle breaks |
-| Login | greetd + tuigreet, in Ghostty under a niri kiosk, with the on-screen keyboard |
+| Login | greetd + tuigreet, in Ghostty (Kitty on the Pi) under a niri kiosk, with the on-screen keyboard |
 | Shell | step menu, dock, desktop, Settings, on-screen keyboard (Rust, `apps/`) |
 | Networking | NetworkManager with **iwd** for Wi-Fi |
 | Boot | systemd-boot + Plymouth (installed); GRUB / syslinux on the USB |
@@ -63,7 +63,7 @@ The module's options all start with `entropy.`: `entropy.enable`,
 
 ## T3. Sessions and login
 
-greetd starts the login screen: tuigreet in Ghostty, inside a niri kiosk, with
+greetd starts the login screen: tuigreet in Ghostty (Kitty on the Pi), inside a niri kiosk, with
 the on-screen keyboard (`Super+Ctrl+K`). If that can't start, tuigreet runs on
 the text console instead. Two sessions are offered:
 
@@ -144,7 +144,7 @@ the default for their files:
 | top_killer | processes and system load |
 
 The browser is Ladybird or Firefox (both installed); the installer asks,
-and `entropy.browser.default` sets it. The terminal is Ghostty.
+and `entropy.browser.default` sets it. The terminal is Ghostty on PCs and Kitty on the Raspberry Pi 5 (`entropy.terminal`): the Pi's GPU driver offers OpenGL 3.1, which Kitty needs and Ghostty (3.3) doesn't get. Both speak the kitty graphics protocol, so image previews and video in the terminal work on both. `$ENTROPY_TERMINAL` tells Pinnacle, the step menu and Settings which one to start; Settings › Default apps can pick another.
 
 # Part 2: Installing and running
 

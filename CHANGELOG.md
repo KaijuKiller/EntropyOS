@@ -14,6 +14,11 @@ Each release's section is its GitHub release description.
 - **Kernel:** PCs run the newest Linux (7.3) instead of the 6.18
   long-term kernel, for new AMD and Intel GPUs and the latest graphics
   driver work. Mesa 26.3 and November 2026 firmware.
+- **Raspberry Pi:** the terminal is Kitty instead of Ghostty, which
+  doesn't start on the Pi 5's graphics (OpenGL 3.1). Settings and every
+  killer app open again; image previews and video in the terminal work as
+  on PCs. The display driver now loads early, so the boot and shutdown
+  animation shows.
 - **Settings:** the busy sign in Settings (updates, Bluetooth, Wi-Fi…) is
   a diamond whose filled half goes round, instead of a spinning circle.
 - **Controller:** Settings › Controller has a **Guide shortcuts** switch.

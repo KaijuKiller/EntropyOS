@@ -70,10 +70,14 @@ in
     ];
 
     # Opening a terminal app's file from another app (xdg-open, gio) starts
-    # it in Ghostty.
+    # it in the desktop's terminal (entropy.terminal).
     xdg.terminal-exec = {
       enable = true;
-      settings.default = [ "com.mitchellh.ghostty.desktop" ];
+      settings.default = [
+        (
+          if config.entropy.terminal == "kitty" then "kitty.desktop" else "com.mitchellh.ghostty.desktop"
+        )
+      ];
     };
 
     # play_killer: controllers through hidraw, and uinput for its remapper.

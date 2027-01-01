@@ -73,13 +73,40 @@ let
     mouse-hide-while-typing = true
   '';
 
-  # Runs inside the kiosk compositor: tuigreet in Ghostty, then quit the
+  # The same login screen in Kitty (entropy.terminal = "kitty", the Pi).
+  kittyConfig = pkgs.writeText "entropy-greeter-kitty.conf" ''
+    font_family Terminus (TTF)
+    font_size 12
+    disable_ligatures always
+    background ${palette.login.background}
+    foreground ${palette.fg.primary}
+    cursor ${palette.red.primary}
+    color0 ${palette.login.background}
+    ${lib.concatImapStringsSep "\n" (i: c: "color${toString i} ${c}") ansi}
+    hide_window_decorations yes
+    window_padding_width 0
+    placement_strategy center
+    confirm_os_window_close 0
+    shell_integration disabled
+    resize_debounce_time 0
+    mouse_hide_wait 0.5
+    update_check_interval 0
+    allow_remote_control no
+  '';
+
+  terminalCmd =
+    if config.entropy.terminal == "kitty" then
+      "${lib.getExe pkgs.kitty} --config=${kittyConfig}"
+    else
+      "${lib.getExe pkgs.ghostty} --config-default-files=false --config-file=${ghosttyConfig}";
+
+  # Runs inside the kiosk compositor: tuigreet in the terminal, then quit the
   # compositor (with $ENTROPY_GREETER_QUIT) so greetd can start the session.
   # The flag tells entropy-greeter the graphical login ran.
   kiosk = pkgs.writeShellScript "entropy-greeter-kiosk" ''
-    # Ghostty wants writable config and cache directories; the greeter has no home.
+    # The terminal wants writable config and cache directories; the greeter has no home.
     HOME=$(mktemp -d) && export HOME XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
-    ${lib.getExe pkgs.ghostty} --config-default-files=false --config-file=${ghosttyConfig} \
+    ${terminalCmd} \
       -e ${pkgs.writeShellScript "entropy-greeter-tuigreet" ''
         touch "$ENTROPY_GREETER_FLAG"
         exec ${tuigreet}
@@ -213,7 +240,9 @@ in
       pkgs.runCommand "entropy-greeter-configs" { } ''
         export HOME=$TMPDIR
         ${lib.getExe pkgs.niri} validate --config ${niriConfig}
-        ${lib.getExe pkgs.ghostty} +validate-config --config-file=${ghosttyConfig}
+        ${lib.optionalString (config.entropy.terminal == "ghostty") ''
+          ${lib.getExe pkgs.ghostty} +validate-config --config-file=${ghosttyConfig}
+        ''}
         touch $out
       ''
     );

@@ -51,6 +51,21 @@ in
     '';
   };
 
+  options.entropy.terminal = lib.mkOption {
+    type = lib.types.enum [
+      "ghostty"
+      "kitty"
+    ];
+    default = "ghostty";
+    description = ''
+      The desktop's terminal: Super+Return, the step menu, the login screen,
+      and the window every terminal app (Settings, the killer apps) opens in.
+      Kitty on the Raspberry Pi 5, whose GPU driver offers OpenGL 3.1: Kitty
+      needs 3.1, Ghostty 3.3. Both speak the kitty graphics protocol (images
+      and video in the terminal). Users can still pick another in Settings.
+    '';
+  };
+
   options.entropy.browser.ladybird = lib.mkOption {
     type = lib.types.bool;
     default = true;
@@ -121,9 +136,9 @@ in
       e.ladybird # the Entropy-styled build (nix/packages/ladybird.nix)
     ]
     ++ [
-      # The default terminal (Super+Return, the step menu, the dock). It
-      # draws the marks in Settings; alacritty stays as a lighter choice.
-      ghostty
+      # The default terminal (entropy.terminal). It draws the marks in
+      # Settings; alacritty stays as a lighter choice.
+      (if config.entropy.terminal == "kitty" then kitty else ghostty)
       alacritty
       brightnessctl
       fuzzel
@@ -144,6 +159,8 @@ in
       MOZ_ENABLE_WAYLAND = "1";
       QT_QPA_PLATFORM = "wayland;xcb";
       QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
+      # The terminal Pinnacle, the step menu and Settings start by default.
+      ENTROPY_TERMINAL = config.entropy.terminal;
     };
 
     # The default browser opens web links and HTML files.

@@ -20,7 +20,7 @@ in the boot menu.
 | **Desktop** | Pinnacle (a Rust Wayland compositor) with Entropy's config; niri as a fallback session at the login screen |
 | **Shell** | step menu (steps open on click, and tear off into panels), dock, desktop with live wallpapers, on-screen keyboard |
 | **Settings** | a terminal app for appearance, displays, sound, network, Bluetooth, power, users and updates |
-| **Apps** | text_killer, video_killer, file_killer, play_killer, chat_killer, bot_killer, app_killer, top_killer; Ladybird and Firefox; Ghostty as the terminal |
+| **Apps** | text_killer, video_killer, file_killer, play_killer, chat_killer, bot_killer, app_killer, top_killer; Ladybird and Firefox; Ghostty as the terminal (Kitty on the Raspberry Pi) |
 | **Games** | play_killer runs games through Proton and Wine; `/Games` is shared by every user (`Z:\Games` in Windows games) |
 | **Other programs** | Linux programs downloaded from websites and AppImages run as on other distributions (PCs and the Raspberry Pi; programs must be built for the machine's processor); file_killer runs them (Enter → Run) |
 | **Drives** | USB drives and SD cards mount by themselves when plugged in, as on a Steam Deck |

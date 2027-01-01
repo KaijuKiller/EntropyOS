@@ -29,7 +29,13 @@ mod frame;
 
 use palette::{bg, red, ui};
 
-const TERMINAL: &str = "ghostty";
+/// The desktop's terminal: $ENTROPY_TERMINAL (entropy.terminal), else Ghostty.
+fn terminal() -> String {
+    std::env::var("ENTROPY_TERMINAL")
+        .ok()
+        .filter(|t| !t.trim().is_empty())
+        .unwrap_or_else(|| "ghostty".into())
+}
 /// Opens the step menu (entropy-stepmenu, through the entropy-menu wrapper).
 const STEP_MENU: &str = "entropy-menu";
 const LAUNCHER: &str = "fuzzel";
@@ -112,7 +118,9 @@ fn app_binds(mod_key: Mod) {
         .description("Open the step menu");
 
     input::keybind(mod_key, Keysym::Return)
-        .on_press(spawn(TERMINAL))
+        .on_press(|| {
+            Command::new(terminal()).spawn();
+        })
         .group("Apps")
         .description("Open a terminal");
 

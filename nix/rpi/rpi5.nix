@@ -28,15 +28,12 @@ nixos-raspberrypi:
 
   networking.hostName = lib.mkDefault "entropy";
 
-  # The Pi 5's GPU driver (Mesa v3d) offers OpenGL 3.1 only: it lacks
-  # seamless cube maps, which 3.2 and up require. Ghostty needs 3.3 and
-  # wouldn't start, and with it every terminal app (Settings, the killer
-  # apps, the login screen). Ghostty doesn't use cube maps, so Mesa may
-  # report 3.3. Set for every session (and the login screen) through PAM.
-  environment.sessionVariables = {
-    MESA_GL_VERSION_OVERRIDE = "3.3";
-    MESA_GLSL_VERSION_OVERRIDE = "330";
-  };
+  # The Pi 5's GPU driver (Mesa v3d) offers OpenGL 3.1 only (no seamless
+  # cube maps, which 3.2 and up need). Ghostty needs 3.3 and doesn't start,
+  # even told that 3.3 is there; Kitty needs 3.1. It speaks the same kitty
+  # graphics protocol, so file_killer previews and video_killer's video work
+  # as with Ghostty on PCs.
+  entropy.terminal = "kitty";
 
   # The display driver in the initrd, so Plymouth (the boot and shutdown
   # animation) has a screen from the start, as i915/amdgpu give PCs.

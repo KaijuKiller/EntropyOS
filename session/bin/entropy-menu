@@ -59,7 +59,7 @@ session_menu() {
 choice="$(printf 'Applications  ›\nTerminal\nBrowser\nFiles\nScreenshot\nKeyboard\nSession  ›\n' | menu "$(status)" 7)"
 case "$choice" in
     Applications*) exec fuzzel ;;
-    Terminal)      exec ghostty ;;
+    Terminal)      exec "${ENTROPY_TERMINAL:-ghostty}" ;;
     Browser)       exec Ladybird ;;
     Files)         exec xdg-open "$HOME" ;;
     Screenshot)    sleep 0.2; grim -g "$(slurp -d)" - | wl-copy --type image/png ;;

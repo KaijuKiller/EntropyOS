@@ -115,11 +115,15 @@ in
       "xdg/fuzzel/fuzzel.ini".source = "${theme}/fuzzel/fuzzel.ini";
       "swaylock/config".source = "${theme}/swaylock/config";
       "xdg/alacritty/alacritty.toml".source = "${theme}/alacritty/alacritty.toml";
+      # Kitty reads $XDG_CONFIG_DIRS/kitty/kitty.conf when the user has none.
+      "xdg/kitty/kitty.conf".text = ''
+        include /etc/entropy/theme/kitty/entropy.conf
+      '';
     };
 
     # Ghostty only reads ~/.config/ghostty; the seeded config.ghostty points
     # it at the theme's file. Checked at build time like the greeter's.
-    system.checks = [
+    system.checks = lib.optionals (config.entropy.terminal == "ghostty") [
       (pkgs.runCommand "entropy-ghostty-config" { } ''
         export HOME=$TMPDIR
         ${lib.getExe pkgs.ghostty} +validate-config --config-file=${theme}/ghostty/entropy
